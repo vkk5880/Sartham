@@ -1,0 +1,31 @@
+{
+  "name": "@cms/sandbox",
+  "version": "1.0.0",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./runtime": "./src/runtime.ts",
+    "./pool": "./src/pool.ts",
+    "./manifest": "./src/manifest.ts",
+    "./permissionCache": "./src/permissionCache.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "test:smoke": "tsc --noEmit",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@sartham/sdk": "workspace:*",
+    "quickjs-emscripten": "0.32.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "22.10.2",
+    "typescript": "5.7.2",
+    "vitest": "3.0.7"
+  }
+}

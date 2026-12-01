@@ -1,0 +1,26 @@
+{
+  "name": "sartham-monorepo",
+  "version": "1.0.0",
+  "license": "MIT",
+  "private": true,
+  "engines": {
+    "node": ">=22.0.0",
+    "pnpm": ">=9.15.0"
+  },
+  "packageManager": "pnpm@9.15.4",
+  "scripts": {
+    "dev": "pnpm --filter cms dev",
+    "build": "pnpm recursive run build",
+    "test": "pnpm recursive run test",
+    "test:smoke": "pnpm recursive run test:smoke",
+    "lint": "pnpm recursive run --if-present lint",
+    "typecheck": "pnpm recursive run typecheck",
+    "check:licenses": "tsx scripts/check-theme-licenses.ts",
+    "check:workspace": "tsx scripts/test-workspace.ts"
+  },
+  "devDependencies": {
+    "glob": "11.0.1",
+    "tsx": "4.19.2",
+    "typescript": "5.7.2"
+  }
+}
