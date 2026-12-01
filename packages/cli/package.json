@@ -1,0 +1,43 @@
+{
+  "name": "@sartham/cli",
+  "version": "1.0.0",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./commands/build": "./src/commands/build.ts",
+    "./commands/migrate-server": "./src/commands/migrate-server.ts",
+    "./lib/validateManifest": "./src/lib/validateManifest.ts",
+    "./lib/securityScan": "./src/lib/securityScan.ts",
+    "./lib/bundleEsm": "./src/lib/bundleEsm.ts",
+    "./lib/compileTailwind": "./src/lib/compileTailwind.ts",
+    "./lib/sshSync": "./src/lib/sshSync.ts",
+    "./lib/migrationOrchestrator": "./src/lib/migrationOrchestrator.ts"
+  },
+  "bin": {
+    "mycms": "./bin/mycms.mjs"
+  },
+  "scripts": {
+    "test": "vitest run --passWithNoTests",
+    "test:smoke": "tsc --noEmit",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@cms/sandbox": "workspace:*",
+    "@sartham/sdk": "workspace:*",
+    "@tailwindcss/cli": "4.3.5",
+    "esbuild": "0.28.2",
+    "tailwindcss": "4.3.5",
+    "tar": "8.0.2",
+    "tsx": "4.19.2",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "22.10.2",
+    "typescript": "5.7.2",
+    "vitest": "3.0.7"
+  }
+}

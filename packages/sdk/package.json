@@ -1,0 +1,31 @@
+{
+  "name": "@sartham/sdk",
+  "version": "1.0.0",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./themes": "./src/themes/index.ts",
+    "./deploy/releaseManifest": "./src/deploy/releaseManifest.ts",
+    "./deploy/*": "./src/deploy/*.ts",
+    "./features/migrator": "./src/features/migrator.ts",
+    "./features/*": "./src/features/*.ts",
+    "./schemas/*": "./src/schemas/*.ts",
+    "./backups/*": "./src/backups/*.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "test:smoke": "tsc --noEmit",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "typescript": "5.7.2",
+    "vitest": "3.0.7"
+  }
+}

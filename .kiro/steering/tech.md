@@ -1,0 +1,34 @@
+---
+inclusion: always
+---
+
+# Tech Stack, Locked Manifests & Commands
+
+## Stack (exact pins, never widen)
+
+- Node `>=22.0.0`, pnpm `9.15.4`, TypeScript `5.7.2`, Vitest, `tsx`.
+- Next.js `16.4.6` (`output: 'standalone'`), Payload `3.94.0`, React 19, Tailwind CSS v4, Zod `4.6.7`.
+- Go `1.24+` for `/apps/gateway` (module `github.com/sartham/gateway`) and `/apps/analytics` (module `github.com/sartham/analytics`).
+- SQLite WAL and PostgreSQL 17.
+
+## Locked manifests
+
+The full V1+V2 dependency graph is pre-resolved. These files are never hand-written, regenerated, upgraded or downgraded:
+
+`/.npmrc`, `/package.json`, `/pnpm-lock.yaml`, `/pnpm-workspace.yaml`, `/tsconfig.base.json`, `/apps/cms/{package.json,tsconfig.json,vitest.config.ts}`, `/apps/gateway/{go.mod,go.sum}`, `/apps/analytics/{go.mod,go.sum}`, `/packages/sdk/{package.json,tsconfig.json}`, `/packages/sandbox/{package.json,tsconfig.json,vitest.config.ts}`, `/packages/cli/{package.json,tsconfig.json,vitest.config.ts}`.
+
+- All of these files are already in the repo, copied byte-for-byte from `/docs/prebuiltfiles/`. They are locked: see `locked-files.md`. Change one only when the user's prompt names the file and allows it.
+- Copy from `/docs/prebuiltfiles/` only when the prompt explicitly says to, and only the files it names.
+- Never run `pnpm add`, `pnpm update`, `go get` or `go mod tidy`. Install with `pnpm install --frozen-lockfile`.
+- No `^`, `~` or `@latest` anywhere. Workspace deps use `workspace:*`.
+
+## Verification (targeted only)
+
+- TS: `pnpm --filter <cms|@sartham/sdk|@cms/sandbox|@sartham/cli> test <test-path>` and `pnpm --filter <pkg> typecheck`.
+- Go: `go test ./<pkg>/...` run inside `/apps/gateway` or `/apps/analytics`.
+- Run only the tests that cover changed files. Run full suites, `next build` or E2E only when the task is a checkpoint, build or E2E gate.
+
+## Environment
+
+- The dev machine runs Windows and PowerShell. Plan verify commands are written in bash, so translate them to PowerShell (e.g. `test "$(pnpm -v)" = "9.15.4"` becomes `if ((pnpm -v) -ne '9.15.4') { exit 1 }`).
+- Use repo-relative paths that start with `/` in docs and reports. No `file:///` URIs or home paths.

@@ -1,0 +1,43 @@
+# Local-only planning source (plans, tasks, reviews, prebuilt files). Never commit.
+/docs/
+
+# Editor-local settings
+.vscode/
+
+# .kiro/ (steering, specs, hooks, settings) is tracked on purpose. Do not ignore it.
+
+# Zone 3 Runtime Storage (Single-VPS / Local disk state)
+data/*
+data/*.db*
+data/.installed
+data/uploads/*
+data/telemetry/*
+data/themes/*
+data/plugins/*
+!data/.gitkeep
+**/data/*.db
+**/data/*.db-wal
+**/data/*.db-shm
+**/data/uploads/
+**/data/telemetry/
+
+# Dependencies & Build artifacts
+node_modules/
+.next/
+out/
+dist/
+build/
+*.tsbuildinfo
+test-results/
+playwright-report/
+*.log
+gateway/gateway
+
+# Spikes and temporary scratchpads
+spikes/
+scratch/
+
+# Environment files
+.env*.local
+.env
+!.env.example
