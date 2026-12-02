@@ -4,3 +4,8 @@ packages:
   - 'spikes/*'
   - '!starters/**' # Zone 2 packages are isolated standalone kits
   - '!data/**' # Zone 3 runtime storage is excluded from workspace
+
+# pnpm 12 blocks dependency build scripts by default. Only these are approved.
+allowBuilds:
+  esbuild: true
+  '@parcel/watcher': true
