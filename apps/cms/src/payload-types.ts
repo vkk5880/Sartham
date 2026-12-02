@@ -79,6 +79,10 @@ export interface Config {
     'subscription-tiers': SubscriptionTier;
     subscriptions: Subscription;
     'billing-events': BillingEvent;
+    _custom_schemas: _CustomSchema;
+    custom_entries: CustomEntry;
+    custom_entry_unique_keys: CustomEntryUniqueKey;
+    plugin_records: PluginRecord;
     'puck-templates': PuckTemplate;
     forms: Form;
     'form-submissions': FormSubmission;
@@ -101,6 +105,10 @@ export interface Config {
     'subscription-tiers': SubscriptionTiersSelect<false> | SubscriptionTiersSelect<true>;
     subscriptions: SubscriptionsSelect<false> | SubscriptionsSelect<true>;
     'billing-events': BillingEventsSelect<false> | BillingEventsSelect<true>;
+    _custom_schemas: _CustomSchemasSelect<false> | _CustomSchemasSelect<true>;
+    custom_entries: CustomEntriesSelect<false> | CustomEntriesSelect<true>;
+    custom_entry_unique_keys: CustomEntryUniqueKeysSelect<false> | CustomEntryUniqueKeysSelect<true>;
+    plugin_records: PluginRecordsSelect<false> | PluginRecordsSelect<true>;
     'puck-templates': PuckTemplatesSelect<false> | PuckTemplatesSelect<true>;
     forms: FormsSelect<false> | FormsSelect<true>;
     'form-submissions': FormSubmissionsSelect<false> | FormSubmissionsSelect<true>;
@@ -959,6 +967,109 @@ export interface BillingEvent {
   createdAt: string;
 }
 /**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "_custom_schemas".
+ */
+export interface _CustomSchema {
+  id: number;
+  slug: string;
+  label: string;
+  description?: string | null;
+  storageEngine: string;
+  ownerKind: 'user' | 'plugin' | 'system';
+  ownerId?: string | null;
+  fields:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  rbacRules:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  indexes?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  puckTemplateSlug?: string | null;
+  liveSlotTemplate?: string | null;
+  isSystem?: boolean | null;
+  schemaVersion?: number | null;
+  status: 'draft' | 'published' | 'archived';
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "custom_entries".
+ */
+export interface CustomEntry {
+  id: number;
+  schemaSlug: string;
+  slug: string;
+  status: 'draft' | 'published' | 'archived';
+  data:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  aiBatchId?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "custom_entry_unique_keys".
+ */
+export interface CustomEntryUniqueKey {
+  id: number;
+  schemaSlug: string;
+  fieldName: string;
+  valueHash: string;
+  entryId: string;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "plugin_records".
+ */
+export interface PluginRecord {
+  id: number;
+  pluginId: string;
+  namespace: string;
+  recordKey: string;
+  payload:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * Reusable component templates for the visual editor
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1087,6 +1198,22 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'billing-events';
         value: number | BillingEvent;
+      } | null)
+    | ({
+        relationTo: '_custom_schemas';
+        value: number | _CustomSchema;
+      } | null)
+    | ({
+        relationTo: 'custom_entries';
+        value: number | CustomEntry;
+      } | null)
+    | ({
+        relationTo: 'custom_entry_unique_keys';
+        value: number | CustomEntryUniqueKey;
+      } | null)
+    | ({
+        relationTo: 'plugin_records';
+        value: number | PluginRecord;
       } | null)
     | ({
         relationTo: 'puck-templates';
@@ -1651,6 +1778,65 @@ export interface BillingEventsSelect<T extends boolean = true> {
   dedupKey?: T;
   type?: T;
   processedAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "_custom_schemas_select".
+ */
+export interface _CustomSchemasSelect<T extends boolean = true> {
+  slug?: T;
+  label?: T;
+  description?: T;
+  storageEngine?: T;
+  ownerKind?: T;
+  ownerId?: T;
+  fields?: T;
+  rbacRules?: T;
+  indexes?: T;
+  puckTemplateSlug?: T;
+  liveSlotTemplate?: T;
+  isSystem?: T;
+  schemaVersion?: T;
+  status?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "custom_entries_select".
+ */
+export interface CustomEntriesSelect<T extends boolean = true> {
+  schemaSlug?: T;
+  slug?: T;
+  status?: T;
+  data?: T;
+  aiBatchId?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "custom_entry_unique_keys_select".
+ */
+export interface CustomEntryUniqueKeysSelect<T extends boolean = true> {
+  schemaSlug?: T;
+  fieldName?: T;
+  valueHash?: T;
+  entryId?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "plugin_records_select".
+ */
+export interface PluginRecordsSelect<T extends boolean = true> {
+  pluginId?: T;
+  namespace?: T;
+  recordKey?: T;
+  payload?: T;
   updatedAt?: T;
   createdAt?: T;
 }
