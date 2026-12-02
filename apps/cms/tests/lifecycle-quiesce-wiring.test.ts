@@ -136,6 +136,11 @@ describe('exports and config wiring', () => {
     expect(() => assertWriteAdmissionAllowed()).not.toThrow();
     setQuiescing(true);
     expect(() => assertWriteAdmissionAllowed()).toThrow(QuiescingError);
+    setQuiescing(false);
+    env.WORKER_TOTAL = '2';
+    env.WORKER_INDEX = '1';
+    expect(() => assertWriteAdmissionAllowed()).toThrow(/primary/);
+    expect(() => assertWriteAdmissionAllowed('postgres')).not.toThrow();
   });
 });
 
@@ -294,14 +299,25 @@ describe('job leases', () => {
 
     setQuiescing(true);
     const gate = deferred();
-    const step = executeLeasedJobStep(async () => {
-      await gate.promise;
-      return 'done';
+    const step = executeLeasedJobStep({
+      db: rawDb(),
+      driver: 'sqlite',
+      job: job!,
+      workerId: 'w0',
+      leaseDurationMs: 1000,
+      step: async () => {
+        await gate.promise;
+        return 'done';
+      },
     });
     expect(getActiveWritersCount()).toBe(1);
-    const drained = drainWriters(3000);
+    const drained = drainWriters(5000);
+    await tick(1200); // at least one heartbeat renewal runs during the step
     gate.resolve();
-    await expect(step).resolves.toBe('done');
+    const outcome = await step;
+    expect(outcome.result).toBe('done');
+    expect(outcome.error).toBeUndefined();
+    expect(Date.parse(outcome.job.heartbeatAt!)).toBeGreaterThan(Date.parse(job!.heartbeatAt!));
     await expect(drained).resolves.toBe(true);
 
     const fence = { db: rawDb(), driver: 'sqlite' as const, jobId: job!.id, workerId: 'w0', leaseToken: job!.leaseToken };
@@ -311,14 +327,25 @@ describe('job leases', () => {
     expect(getActiveWritersCount()).toBe(0);
   });
 
-  it('a failing leased step still decrements', async () => {
-    await expect(executeLeasedJobStep(async () => Promise.reject(new Error('boom')))).rejects.toThrow('boom');
+  it('a failing leased step is returned as error and still decrements', async () => {
+    await insertJob();
+    const job = await claimNextJob({ db: rawDb(), driver: 'sqlite', workerId: 'w0', leaseDurationMs: 5000 });
+    const outcome = await executeLeasedJobStep({ db: rawDb(), driver: 'sqlite', job: job!, workerId: 'w0', step: async () => Promise.reject(new Error('boom')) });
+    expect(outcome.error?.message).toBe('boom');
+    expect(outcome.job.id).toBe(job!.id);
     expect(getActiveWritersCount()).toBe(0);
+    await expect(
+      executeLeasedJobStep({ db: rawDb(), driver: 'sqlite', job: job!, workerId: 'someone-else', step: () => 1 }),
+    ).rejects.toMatchObject({ status: 409 });
   });
 
   it('Payload writes inside a leased step are admitted while draining', async () => {
+    await insertJob();
+    const job = await claimNextJob({ db: rawDb(), driver: 'sqlite', workerId: 'w0', leaseDurationMs: 5000 });
     setQuiescing(true);
-    await expect(executeLeasedJobStep(() => payload.create(newUser()))).resolves.toBeTruthy();
+    const outcome = await executeLeasedJobStep({ db: rawDb(), driver: 'sqlite', job: job!, workerId: 'w0', step: () => payload.create(newUser()) });
+    expect(outcome.error).toBeUndefined();
+    expect(outcome.result).toBeTruthy();
     expect(getActiveWritersCount()).toBe(0);
   });
 });
@@ -344,7 +371,7 @@ describe('graceful shutdown', () => {
     const gate = deferred();
     const { trackActiveWriter } = await import('@/lib/lifecycle/quiesce');
     const writer = trackActiveWriter(() => gate.promise);
-    await expect(handleGracefulShutdownSignal('SIGTERM', { exit })).resolves.toBe(false);
+    await expect(handleGracefulShutdownSignal({ onExit: exit })).resolves.toBe(false);
     expect(exit).toHaveBeenCalledExactlyOnceWith(1);
     gate.resolve();
     await writer;
@@ -356,8 +383,9 @@ describe('graceful shutdown', () => {
     const gate = deferred();
     const writer = trackActiveWriter(() => gate.promise);
     const before = process.listenerCount('SIGTERM');
-    registerGracefulShutdownHandlers({ exit, timeoutMs: 3000 });
-    registerGracefulShutdownHandlers({ exit, timeoutMs: 3000 });
+    const registration = registerGracefulShutdownHandlers({ onExit: exit, timeoutMs: 3000 });
+    registerGracefulShutdownHandlers({ onExit: exit, timeoutMs: 3000 });
+    expect(registration.signals).toEqual(['SIGTERM']);
     expect(process.listenerCount('SIGTERM')).toBe(before + 1);
     process.emit('SIGTERM');
     await until(() => (globalThis as Record<symbol, unknown>)[Symbol.for('sartham.cms.quiescing')] === true);
@@ -366,7 +394,7 @@ describe('graceful shutdown', () => {
     await writer;
     await until(() => exit.mock.calls.length > 0);
     expect(exit).toHaveBeenCalledExactlyOnceWith(0);
-    unregisterGracefulShutdownHandlers();
+    registration.unregister();
     expect(process.listenerCount('SIGTERM')).toBe(before);
   });
 
