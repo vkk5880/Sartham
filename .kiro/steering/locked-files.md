@@ -4,6 +4,8 @@ inclusion: always
 
 # Locked Files (do not edit without permission)
 
+> Exception: `version-overrides.md` lets the master agent (never sub-agents) change these files, and create missing ones, when a version update requires it.
+
 These files are pre-placed in the repo and are locked. Do not edit, overwrite, regenerate, reformat, rename, move or delete any of them unless the user's prompt specifically names the file and allows the change. Permission given once does not carry over to later prompts or other files.
 
 ## The locked set

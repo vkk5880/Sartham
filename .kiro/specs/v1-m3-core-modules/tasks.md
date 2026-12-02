@@ -27,7 +27,7 @@ The plan files under `/docs/plans/milestone-v1-m3/` stay authoritative for step-
   - [ ] 1.1 Verify exact pins and the SDK features subpath (3.0.1)
     - **Files:** `/apps/cms/tests/features_pins.test.ts` (new). Locked, check-only: `/apps/cms/package.json`, `/packages/sdk/package.json`, `/pnpm-lock.yaml`.
     - **Depends on:** none. **Branch:** `wt/3.0.1`
-    - **Tests first:** parse both manifests. Assert exact pins for `@payloadcms/plugin-seo` and `@payloadcms/plugin-form-builder` (`3.94.0`), `@getbrevo/brevo` (`6.2.0`), `resend` (`6.38.1`), exact non-empty semver for `nodemailer` and `@types/nodemailer`, and `stripe` absent from both maps. Scan only the four dependency maps for `^`, `~`, `*`, `latest`, `next`, `canary` (allow `workspace:*`). Assert `exports['./features/*'] === './src/features/*.ts'`.
+    - **Tests first:** parse both manifests. Assert exact pins for `@payloadcms/plugin-seo` and `@payloadcms/plugin-form-builder` (`3.94.2`), `@getbrevo/brevo` (`6.2.0`), `resend` (`6.41.0`), exact non-empty semver for `nodemailer` and `@types/nodemailer`, and `stripe` absent from both maps. Scan only the four dependency maps for `^`, `~`, `*`, `latest`, `next`, `canary` (allow `workspace:*`). Assert `exports['./features/*'] === './src/features/*.ts'`.
     - **Implement:** write only the test file. Do not install or edit any manifest. If an assertion cannot hold, stop and ask.
     - **Anti-scope:** no `stripe`, no GPL-family or animation packages, no files under `src/features/`, no `next.config.ts` change.
     - **Gate verify:** `pnpm install --frozen-lockfile`; `pnpm tsx scripts/check-theme-licenses.ts`; `pnpm --filter cms test tests/features_pins.test.ts`; `pnpm --filter cms typecheck`.
@@ -94,10 +94,10 @@ The plan files under `/docs/plans/milestone-v1-m3/` stay authoritative for step-
     - **Files:** `/packages/sdk/src/features/seo.ts`, `/apps/cms/src/features/seo/plugin.ts`, `/apps/cms/src/payload.config.ts` (edit), `/apps/cms/tests/features_seo_plugin.test.ts`.
     - **Depends on:** 1.1, 2.2 (config order). **Branch:** `wt/3.2.1`
     - **Tests first:** `SeoDocumentMetaSchema` (media ID, object, null), `SeoMetaSchema`, `SitemapEntrySchema`; `seo-settings` registered; superadmin updates, editor and member denied; `sitemapChunkSize` rejects 0, -1, 50001 and floats; `robotsDisallow` rejects `\r`, `\n`, `\0`; `afterChange` calls `schedulePostCommitPurge`; `pages` and `posts` expose one extended `meta` group (`title`, `description`, `image`, `canonicalUrl`, `noIndex`, `focusKeyword`).
-    - **Implement:** inspect `@payloadcms/plugin-seo@3.94.0` types first, then the SDK file, plugin and global per Requirement 8. Register both.
+    - **Implement:** inspect `@payloadcms/plugin-seo@3.94.2` types first, then the SDK file, plugin and global per Requirement 8. Register both.
     - **Anti-scope:** do not edit `/packages/sdk/src/index.ts`, copy `lib/seo/*`, or build pipelines, dispatchers or sitemaps.
     - **Gate verify:** `pnpm --filter @sartham/sdk typecheck`; `pnpm --filter cms payload generate:types` (main session, OQ7); `pnpm --filter cms lint`; `pnpm --filter cms test tests/features_seo_plugin.test.ts`; `pnpm --filter cms typecheck`.
-    - **Commit:** `feat(seo): add SDK contracts, plugin-seo 3.94.0 wrapper, and SeoSettings global`
+    - **Commit:** `feat(seo): add SDK contracts, plugin-seo 3.94.2 wrapper, and SeoSettings global`
     - _Requirements: 8.1-8.7_
     - _Plan: /docs/plans/milestone-v1-m3/task-3.2-dual-mode-seo-sitemaps/task-3.2.1-sdk-seo-and-plugin-global.md_
   - [ ] 3.2 On-save SEO guard and 4-tier resolver (3.2.2)
@@ -159,7 +159,7 @@ The plan files under `/docs/plans/milestone-v1-m3/` stay authoritative for step-
     - **Implement:** inspect the installed plugin options (`formOverrides`, `formSubmissionOverrides`, `fields`, `beforeEmail`) first. Then per Requirement 14.
     - **Anti-scope:** no edit to `/packages/sdk/src/index.ts`, no submit API, guards, email pipeline or `FormIsland`, no REST bypass of the guards.
     - **Gate verify:** `pnpm --filter cms lint`; `pnpm --filter cms test tests/features_forms_plugin.test.ts`; `pnpm --filter cms typecheck`.
-    - **Commit:** `feat(forms): add SDK contracts and plugin-form-builder 3.94.0 configuration`
+    - **Commit:** `feat(forms): add SDK contracts and plugin-form-builder 3.94.2 configuration`
     - _Requirements: 14.1-14.8_
     - _Plan: /docs/plans/milestone-v1-m3/task-3.3-forms-honeypot-pipeline/task-3.3.1-sdk-forms-and-plugin.md_
   - [ ] 4.2 Honeypot and CSRF guards (3.3.2)

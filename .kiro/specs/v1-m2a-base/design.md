@@ -203,3 +203,12 @@ Exact exported names, prop shapes and variants for `button.tsx`/`badge.tsx`, `ca
 8. `pnpm check:workspace` and the full `pnpm --filter cms test` suite — exit `0`.
 9. Gate blocked while the V1-M1 Batch_Gate has not passed on `main` (Requirement 25.10).
 10. On full pass: sign off with browser tests listed as deferred; V1-M2B/C/D stay unstarted until asked; tag `v1.0.0-m2a-passed` only after explicit user confirmation; no root `/OUTPUTS.md` edit (Decisions D4).
+
+## Version overrides
+
+Applied from `/.kiro/steering/version-overrides.md`. Only versions changed.
+
+| Item | Old | New |
+| --- | --- | --- |
+| `payload`, `@payloadcms/live-preview-react` | `3.94.0` | `3.94.2` |
+| `@delmaredigital/payload-puck` | `0.12.1` | `0.12.4` |

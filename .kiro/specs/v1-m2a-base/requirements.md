@@ -24,7 +24,7 @@ Reconciliations with workspace rules (these override the plan text, and they are
 - **Batch_Gate**: The verification run on `main` after a batch of merged Tasks, as defined by the tech steering.
 - **Plan_Outputs**: `/docs/plans/<milestone>/OUTPUTS.md`, the read-only contract registry of a milestone.
 - **Locked_Manifest**: A file in the locked-files set, for this spec `/apps/cms/package.json`, `/apps/cms/vitest.config.ts`, `/packages/sdk/package.json` and `/pnpm-lock.yaml`.
-- **CMS**: The Next.js 16.4.6 and Payload 3.94.0 application in `/apps/cms`.
+- **CMS**: The Next.js 16.4.6 and Payload 3.94.2 application in `/apps/cms`.
 - **SDK**: The `@sartham/sdk` package in `/packages/sdk`.
 - **License_Guard**: The script `/scripts/check-theme-licenses.ts`.
 - **Cms_Utils**: `/apps/cms/src/lib/utils.ts`, which exports `cn`.
@@ -83,7 +83,7 @@ _Plan: tasks 2A.1.1, 2A.1.2 (vitest part), 2A.4.1 (manifest part) and 2A.4.4 (ma
 
 1. THE Spec_Executor SHALL NOT edit, regenerate, reformat or delete any Locked_Manifest.
 2. THE Spec_Executor SHALL NOT run `pnpm add`, `pnpm update`, `pnpm dlx shadcn@latest`, `go get` or `go mod tidy`.
-3. WHEN the baseline test in `/apps/cms/tests/theme_baseline.test.ts` runs, THE Baseline_Test SHALL assert that `/apps/cms/package.json` pins `next` `16.4.6`, `react` `19.3.1`, `react-dom` `19.3.1`, `tailwindcss` `4.3.5`, `payload` `3.94.0`, `@payloadcms/live-preview-react` `3.94.0`, `@delmaredigital/payload-puck` `0.12.1`, `@puckeditor/core` `0.24.0`, `payload-inline-visual-editor` `1.0.1`, `@payload-inline-visual-editor/react` `1.0.1` and `@tailwindcss/postcss` `4.3.5`.
+3. WHEN the baseline test in `/apps/cms/tests/theme_baseline.test.ts` runs, THE Baseline_Test SHALL assert that `/apps/cms/package.json` pins `next` `16.4.6`, `react` `19.3.1`, `react-dom` `19.3.1`, `tailwindcss` `4.3.5`, `payload` `3.94.2`, `@payloadcms/live-preview-react` `3.94.2`, `@delmaredigital/payload-puck` `0.12.4`, `@puckeditor/core` `0.24.0`, `payload-inline-visual-editor` `1.0.1`, `@payload-inline-visual-editor/react` `1.0.1` and `@tailwindcss/postcss` `4.3.5`.
 4. THE Baseline_Test SHALL assert that `@base-ui/react`, `clsx`, `tailwind-merge`, `class-variance-authority`, `lucide-react`, `tw-animate-css`, `eslint`, `eslint-config-next`, `@playwright/test`, `@axe-core/playwright`, `@lhci/cli`, `@testing-library/react` and `jsdom` each have a non-empty exact version string.
 5. THE Baseline_Test SHALL assert that `/apps/cms/package.json` defines the script `lint` with the value `eslint .`.
 6. THE Baseline_Test SHALL assert that no entry in `dependencies` or `devDependencies` of `/apps/cms/package.json` starts with `@radix-ui/`, and that no version string contains `^`, `~`, `*`, `latest`, `next` or `canary`.
