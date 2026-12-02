@@ -261,7 +261,7 @@ function toCardItem(a: CollectionQueryItem) {
     title: a.title,
     slug: a.slug,
     excerpt: a.excerpt,
-    href: a.href ?? null,
+    href: a.href,
     imageUrl: a.featuredImage?.url ?? null,
     publishedAt: a.publishedAt,
   }

@@ -65,7 +65,7 @@ export function FeatureSplit({
       data-slot="block-feature-split"
       data-variant={resolvedVariant}
       data-media-position={position}
-      className={getBlockSurfaceClasses(resolvedVariant, cn('px-6 py-16 md:py-24', className))}
+      className={cn('px-6 py-16 md:py-24', getBlockSurfaceClasses(resolvedVariant), className)}
     >
       <div className="mx-auto grid max-w-6xl items-center gap-10 md:grid-cols-2">
         <div className={cn('flex flex-col gap-4', position === 'left' ? 'md:order-last' : 'md:order-first')}>
