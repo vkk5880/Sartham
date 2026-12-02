@@ -87,7 +87,9 @@ export const validateThemeTokensBeforeValidate: GlobalBeforeValidateHook = ({ da
 };
 
 /** One signed `version_bump` purge so the gateway cache invalidates in O(1). */
-export const purgeThemeTokensAfterChange: GlobalAfterChangeHook = async ({ doc }) => {
+export const purgeThemeTokensAfterChange: GlobalAfterChangeHook = async ({ doc, req }) => {
+  // `activateTheme` sets this flag so it can dispatch the purge itself with bounded retries after commit.
+  if ((req as { context?: Record<string, unknown> } | undefined)?.context?.skipThemeTokensPurge === true) return doc;
   await purgeGateway({ mode: 'version_bump', reason: 'theme_tokens_updated' });
   return doc;
 };
@@ -108,6 +110,8 @@ export const ThemeTokens: GlobalConfig = {
   },
   fields: [
     { name: 'activeThemeSlug', type: 'text', defaultValue: DEFAULTS.activeThemeSlug, required: true },
+    { name: 'activeThemeVersion', type: 'text', defaultValue: '1.0.0' },
+    { name: 'activeThemeRevision', type: 'text', defaultValue: '' },
     { name: 'presetId', type: 'text', defaultValue: DEFAULTS.presetId, required: true },
     { name: 'lightTokens', type: 'json', defaultValue: DEFAULTS.lightTokens },
     { name: 'darkTokens', type: 'json', defaultValue: DEFAULTS.darkTokens },
