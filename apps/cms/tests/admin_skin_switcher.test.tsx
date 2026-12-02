@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const refresh = vi.fn();
@@ -40,10 +40,9 @@ afterEach(() => {
 async function pick(label: string) {
   fireEvent.click(screen.getByRole('combobox'));
   const option = await screen.findByRole('option', { name: label });
-  // Base UI Select ignores item clicks that land right after the popup opens.
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 500));
-  });
+  // Base UI Select only commits a click on an item the pointer has moved over, like a real user.
+  fireEvent.pointerMove(option);
+  fireEvent.mouseMove(option);
   fireEvent.click(option);
 }
 
