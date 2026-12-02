@@ -47,6 +47,8 @@ type upstream struct {
 	srv   *httptest.Server
 	hits  atomic.Int64
 	paths sync.Map
+	// delay slows /herd* so a burst is fully attached before the origin answers.
+	delay time.Duration
 }
 
 func newUpstream(t *testing.T) *upstream {
@@ -67,6 +69,9 @@ func newUpstream(t *testing.T) *upstream {
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		u.hits.Add(1)
 		u.paths.Store(r.URL.RequestURI(), true)
+		if strings.HasPrefix(r.URL.Path, "/herd") && u.delay > 0 {
+			time.Sleep(u.delay)
+		}
 		if r.Header.Get("RSC") == "1" {
 			w.Header().Set("Content-Type", "text/x-component")
 			_, _ = w.Write([]byte("0:rsc-payload"))
@@ -129,7 +134,7 @@ type fixture struct {
 	data string
 }
 
-func testConfig(t *testing.T, ups []*upstream, dataDir string) config.GatewayConfig {
+func testConfig(t testing.TB, ups []*upstream, dataDir string) config.GatewayConfig {
 	t.Helper()
 	cfg := config.GatewayConfig{
 		DBDriver: "sqlite", DataDir: dataDir, CMSMode: "visual", HTTPPort: 18080, HTTPSPort: 18443, CacheMaxMB: 16, L2DiskMaxMB: 64, L2MaxEntryMB: 2,
