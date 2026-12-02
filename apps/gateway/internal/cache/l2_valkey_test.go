@@ -202,7 +202,7 @@ func TestNewL2StoreFactory(t *testing.T) {
 		t.Fatalf("empty VALKEY_URL must select disk, got %T", s)
 	}
 	_ = s.Close()
-	if _, err := os.Stat(dir + "/cache/l2"); err != nil {
+	if _, err := os.Stat(dir + "/cache-l2"); err != nil {
 		t.Fatal("disk store directory missing")
 	}
 	n := len(mustReadDir(t, dir))
