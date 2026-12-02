@@ -305,7 +305,7 @@ The plan files under `/docs/plans/milestone-v1-m3/` stay authoritative for step-
     - _Requirements: 28.1-28.8_
     - _Plan: /docs/plans/milestone-v1-m3/task-3.4-paywalls-stripe-email/task-3.4.6a-member-auth-and-paywall-host-wiring.md_
 
-- [ ] 6. Checkpoint 3: native core modules sign-off
+- [x] 6. Checkpoint 3: native core modules sign-off
   - **Depends on:** every task above merged and both wave gates passed. **Branch:** none (runs on `main`).
   - **Run, in order, stopping at the first non-zero exit:** `pnpm install --frozen-lockfile`; `pnpm tsx scripts/check-theme-licenses.ts`; `pnpm --filter @sartham/sdk test`; `pnpm --filter @sartham/sdk typecheck`; `pnpm --filter cms lint`; `pnpm --filter cms typecheck`; `pnpm --filter cms test` with the 30-file list in section 2 of the checkpoint plan; `pnpm --filter cms build`. Set `TEST_POSTGRES_URI` for PostgreSQL parity, otherwise report the parity checks as skipped (OQ9). A listed file that does not exist yet is reported as skipped (OQ8).
   - **Confirm:** the seven exit standards in Requirement 29.2, and a scan of `.next/static` showing no `payload`, `nodemailer`, `@getbrevo/brevo`, `resend` or `@/db/*` module and no `stripe` dependency.
@@ -333,6 +333,7 @@ Items found during implementation that belong to a later task or milestone go he
 - **OQ6 / migrations:** the 8 migration files named in tasks 1.2, 5.1, 5.2 and 5.4 are produced per the user's answer. The `door1` part of the `m3_m4_schemas_and_door1` name is unconfirmed.
 - **OQ9 / PostgreSQL parity:** reported as skipped until `TEST_POSTGRES_URI` points at a PostgreSQL 17 instance.
 - **Checkpoint tag:** `v1.0.0-m3-passed` is created only after the user confirms. The root `/OUTPUTS.md` is not updated.
+- **Checkpoint 3 re-run (FEAT-006, after M6 6.0.2 and the M2D type fixes, task 6 checked):** this replaces the earlier "not signed off" note. `pnpm install --frozen-lockfile` exit 0; `pnpm tsx scripts/check-theme-licenses.ts` 0 violations; `@sartham/sdk` tests 158 passed and typecheck exit 0; `pnpm --filter cms lint` exit 0 (0 errors); `pnpm --filter cms typecheck` exit 0; the M3 test files named in this `tasks.md` pass (35 files, 457 passed, 1 skipped; `tests/features_menus.test.ts` is an SDK file and passes in the SDK run); `pnpm --filter cms build` exit 0 with `PAYLOAD_SECRET`, `CMS_DATA_DIR` and `DB_DRIVER=sqlite` set. A scan of `.next/static` found no `payload`, `@payloadcms`, `nodemailer`, `@getbrevo/brevo`, `resend`, `src/db/` or `stripe` strings. The home canonical case in `features_seo_host_wiring.test.ts` now runs and passes. PostgreSQL parity is reported skipped (OQ9). The 30-file list in the checkpoint plan was not readable (`/docs` is absent), so the list in this file was used. `blog_post_seo` was fixed by the M2D owner in the same run.
 - **V1-M4, V1-M5, V1-M6:** not started. Catch-all doors and backups, the Go gateway and supervisor, and the setup wizard are out of scope for this spec.
 
 ## Notes
