@@ -12,7 +12,6 @@ export default defineConfig({
   test: {
     environment: 'node',
     testTimeout: 15000,
-    minWorkers: 1,
     maxWorkers: 6,
     exclude: ['**/*.spec.ts', '**/node_modules/**', '**/.next/**'],
   },

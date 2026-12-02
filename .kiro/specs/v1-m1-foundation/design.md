@@ -4,7 +4,7 @@
 
 Milestone V1-M1 lays the foundation that every later Sartham milestone builds on. It delivers the pinned monorepo checks, shared SDK contracts, the license and workspace guards, runtime path and worker helpers, the SQLite WAL and PostgreSQL adapters behind one factory, `CMS_MODE` gating in `proxy.ts`, the purpose-bound internal HMAC protocol, the seven core Payload collections with baseline migrations, the multi-worker quiesce lifecycle, the read-only DuckDB Parquet telemetry reader, and the nine-gate Checkpoint 1 runner.
 
-Implementation language: TypeScript for `/apps/cms`, `/packages/sdk` and `/scripts`; Go 1.24 for `/apps/analytics`.
+Implementation language: TypeScript for `/apps/cms`, `/packages/sdk` and `/scripts`; Go 1.27.4 for `/apps/analytics`.
 
 Sources: `/docs/plans/milestone-v1-m1/` (README, OUTPUTS, CHECKPOINT-1-VERIFICATION, 41 task files). The plan files stay authoritative for step detail. This document is the single place that restates the `OUTPUTS.md` contracts for this spec. The plan is implemented as written. Where the plan cannot be followed without breaking a workspace rule, a locked file or reality, the item goes through the conflict mechanism described below. It is never resolved silently.
 
@@ -73,7 +73,7 @@ Each entry restates the plan's `OUTPUTS.md` entry for the task. "In" is the inpu
 | :--- | :--- |
 | M1-R009 | `GET /api/health`, `Cache-Control: no-store`. `200` when `db === 'connected' && schema === 'current' && !draining`, else `503`. Consumer: M5 supervisor. |
 | M1-R016 | Single-owner SQLite and Postgres migrations. `push: false` in production. Non-production skips `pushDevSchema` once a row with `batch > 0` exists. SQLite runs `wal_checkpoint(TRUNCATE)` on close. |
-| M1-R022 | Payload 3.94.0 token order `JWT`, `Bearer`, cookie. Cookie `payload-token`: `HttpOnly`, `SameSite=Lax`, `Secure` in production. Expiry `7200` s. |
+| M1-R022 | Payload 3.94.2 token order `JWT`, `Bearer`, cookie. Cookie `payload-token`: `HttpOnly`, `SameSite=Lax`, `Secure` in production. Expiry `7200` s. |
 | M1-R023 | `v1` HMAC envelope, `+/-30` s skew, replay `NonceStore`. Consumers: M5 gateway signer and verifier. |
 | M1-R027 | Post-commit `POST /internal/purge`, purpose `cache_purge`, body `{ mode, paths, reason, actorId?, reloadRoutes? }`. |
 | M1-R028 | `Posts.content` gated fail-closed for `isPaid: true`. |
@@ -105,7 +105,7 @@ Each entry restates the plan's `OUTPUTS.md` entry for the task. "In" is the inpu
 
 **1.1.4 Workspace integrity and peers** (`/scripts/test-workspace.ts`)
 - Route: CLI `pnpm tsx scripts/test-workspace.ts` (`check:workspace`).
-- In: manifests, workspace file, `.gitignore`, `node >= 22`, `go >= 1.24`, `pnpm -r ls --depth -1 --json`.
+- In: manifests, workspace file, `.gitignore`, `node >= 24`, `go >= 1.27`, `pnpm -r ls --depth -1 --json`.
 - Out: exit `0` when engine, Zone 3 ignore rules, DFS cycle check, peer check, zero-range check and negative fixtures all pass. Otherwise `1`.
 
 ### Workstream 1.2: Next.js and Payload baseline
@@ -478,3 +478,29 @@ For any URI or DSN containing a user and password, `redactPostgresUri` output co
 - **Write admission wiring (1.6.1a).** `assertWriteAdmissionAllowed(driverOverride?, req?)`: the second argument is internal. A request already admitted, or one whose `transactionID` was admitted by `beginTransaction`, keeps going after quiescing starts, because Payload opens the transaction before `beforeOperation` runs. Admission errors reach clients as Payload `APIError` `503` with `data.code` set to `NODE_QUIESCING` or `NON_PRIMARY_WRITER`. `wrapPayloadDbWithQuiesceAdmission` and `wrapPayloadLocalWriteMethods` are idempotent and return their argument (the contract says `void`). They run in `onInit`. The wrapped DB adapter holds one writer slot from `beginTransaction` until commit or rollback settles. Non-transactional adapter writes (`disableTransaction: true`) are counted for the length of each call. `payload.config.ts` exports `onInitLifecycle` (preflight, wrapping, signal registration). It skips signal registration when `VITEST` is set. `claimNextJob` and `canAcquireLease` now also check `isQuiescing()` and `assertPrimaryWriterAllowed()` themselves, and return `null`/`false` for a secondary SQLite worker. Every lease statement (`claimNextJob`, `renewLease`, `checkpointJob`, `completeJob`, `failJob`, `cancelJob`) runs inside `trackActiveWriter(..., { allowDuringQuiesce: true })`. `executeLeasedJobStep({ db, driver, job, workerId, leaseDurationMs?, step })` takes `step(job)` and checks the job is leased by `workerId`, throwing `JobLeaseConflictError` if not. When `leaseDurationMs` is set it renews the lease every half duration. It returns `{ job, result }`, or `{ job, error }` when the step throws. Completion or failure stays with the caller (`completeJob`/`failJob`). `handleGracefulShutdownSignal({ timeoutMs?, onExit? })` coalesces repeat signals. It calls `onExit` on the next event-loop turn after the drain, so a response queued right after the last commit is written first. `registerGracefulShutdownHandlers({ timeoutMs?, onExit?, signals? })` returns `{ signals, unregister }`. `DRAIN_TIMEOUT_MS` accepts any non-negative integer, `0` included. `resolveGracefulShutdownTimeoutMs()` is exported.
 - **Quiesce endpoint (1.6.2).** `QUIESCE_HMAC_PURPOSE`, `QUIESCE_MAX_BODY_BYTES`, `DEFAULT_QUIESCE_TIMEOUT_MS`, `MIN_QUIESCE_TIMEOUT_MS` and `MAX_QUIESCE_TIMEOUT_MS` are exported from `@/lib/lifecycle/quiesce`. The route exports only `POST` and `dynamic`, because Next.js rejects any other export from a route file at build time. The order of checks is: loopback (`403`), bounded read (`413`), HMAC (`401`), body (`400`). This matches the task (non-loopback callers are refused before any body is read). If no `timeoutMs` is given, the default is `DRAIN_TIMEOUT_MS` or `8000`, clamped to `100..30000`. Fractional values are truncated. JSON that is not an object, or a non-number `timeoutMs`, gives `400`. When worker env is invalid, `workerPort` and `workerIndex` are `null`.
 - **Multi-worker gate (1.6.3).** Workers are real OS processes that run the real Payload config, `onInit` wiring, SIGTERM handler, `GET /api/health` and `POST /api/internal/quiesce` handlers. They run under the tsx loader with a small Node `http` launcher written to the temp dir. They do not use the Next standalone server. Next's HTTP shell is not exercised, and test-only `/t/*` endpoints start held transactions and leased steps. In-flight writes are real Payload writes inside real SQLite transactions that stay open until the test releases them. The launcher preloads `payload`, `@payloadcms/richtext-lexical`, `sharp`, `@payloadcms/db-sqlite` and `next/server` one at a time. Without that, module evaluation under the tsx loader on Node 22 deadlocks now and then. The suite takes about 53 s, which is over the 30 s quick-test budget. The PostgreSQL variant is an `it.todo` that is skipped unless `TEST_POSTGRES_URI` is set. It has not been implemented or verified.
+
+## Version overrides
+
+Applied from `/.kiro/steering/version-overrides.md`. Only versions changed. No behavior, scope or contract changed.
+
+| Item | Old | New |
+| --- | --- | --- |
+| Node minimum | `>=22.0.0` | `>=24.0.0` |
+| Go | `1.24` | `1.27.4` |
+| `payload`, `@payloadcms/*` | `3.94.0` | `3.94.2` |
+| `sharp` | `0.35.5` | `0.35.6` |
+| `typescript` | `5.7.2` | `7.0.2` |
+| `vitest` | `3.0.7` | `5.1.2` |
+| `modernc.org/sqlite` | `v1.46.1` | `v1.62.0` |
+| `@types/node` | `22.10.2` | `26.6.11` |
+| `@types/react` / `@types/react-dom` | `19.0.2` | `19.3.3` / `19.3.0` |
+| `tsx` | `4.19.2` | `4.23.15` |
+| `glob` | `11.0.1` | `15.0.0` |
+
+The locked manifests, `pnpm-lock.yaml`, `go.mod` and `go.sum` now hold these pins (commit `chore(deps): apply version overrides`).
+
+Changes forced by the new major versions, with no behavior change:
+
+- TypeScript 7 removed `compilerOptions.baseUrl`. It was deleted from `/apps/cms`, `/packages/sdk`, `/packages/sandbox` and `/packages/cli` `tsconfig.json`. Every `paths` entry was already `./`-relative, so resolution is unchanged.
+- Vitest 4+ removed `test.minWorkers`. It was deleted from `/apps/cms/vitest.config.ts`. `maxWorkers: 6` is unchanged.
+- Version literals were updated in `PAYLOAD_AUTH_CONTRACT.payloadVersion` (`/apps/cms/src/lib/auth/access.ts`), the pin assertions in `/apps/cms/tests/{access,payload.config,postgres}.test.ts`, and the Node and Go minimums in `/scripts/test-workspace.ts` (Node `>= 24`, Go `>= 1.27`; the `go 1.27.4` directive in `go.mod` selects the exact toolchain).

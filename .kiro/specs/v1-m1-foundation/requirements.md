@@ -23,7 +23,7 @@ Reconciliations with workspace rules (these override the plan text):
 - **License_Guard**: The script `/scripts/check-theme-licenses.ts`.
 - **Workspace_Verifier**: The script `/scripts/test-workspace.ts`.
 - **Gate_Runner**: The script `/scripts/verify-milestone-v1.ts`.
-- **CMS**: The Next.js 16.4.6 and Payload 3.94.0 application in `/apps/cms`.
+- **CMS**: The Next.js 16.4.6 and Payload 3.94.2 application in `/apps/cms`.
 - **Paths_Module**: `/apps/cms/src/lib/paths.ts`.
 - **Worker_Module**: `/apps/cms/src/lib/worker.ts`.
 - **Payload_Config**: `/apps/cms/src/payload.config.ts`.
@@ -62,7 +62,7 @@ _Plan: tasks 1.1.1 and the manifest portion of 1.1.2a._
 #### Acceptance Criteria
 
 1. WHEN the workspace scaffold task runs, THE Workspace_Verifier SHALL confirm that `/pnpm-workspace.yaml`, `/.npmrc`, `/package.json`, `/.gitignore` and `/tsconfig.base.json` exist and match their sources in `/docs/prebuiltfiles/` without writing to them.
-2. THE Workspace SHALL pin `pnpm` to exactly `12.25.1` through `packageManager: "pnpm@12.25.1"` and require Node `>=22.0.0`.
+2. THE Workspace SHALL pin `pnpm` to exactly `12.25.1` through `packageManager: "pnpm@12.25.1"` and require Node `>=24.0.0`.
 3. THE Workspace SHALL define the root scripts `dev`, `build`, `test`, `test:smoke`, `lint`, `typecheck`, `check:licenses` and `check:workspace`.
 4. THE `/.npmrc` SHALL set `shamefully-hoist=false`, `strict-peer-dependencies=false`, `auto-install-peers=true`, `engine-strict=true`, `dedupe-peer-dependents=true`, `link-workspace-packages=true` and `prefer-frozen-lockfile=true`.
 5. THE `/pnpm-workspace.yaml` SHALL include `apps/*`, `packages/*` and `spikes/*` and SHALL exclude `starters/**` and `data/**`.
@@ -112,7 +112,7 @@ _Plan: task 1.1.3._
 11. IF a manifest depends on `framer-motion`, `motion`, `lottie-web` or `three`, THEN THE License_Guard SHALL report `[HEAVY_ANIMATION]`.
 12. IF `/apps/cms/package.json` `dependencies` lists `esbuild`, `tsx`, `tailwindcss-cli`, `@tailwindcss/cli`, `webpack`, `vite` or `rollup`, THEN THE License_Guard SHALL report a violation.
 13. WHERE the environment variable `TEST_SCAN_DIR` is set, THE License_Guard SHALL scan that directory instead of the current working directory.
-14. THE License_Guard SHALL use the Node 22 built-in `globSync` from `node:fs`, SHALL make no network request, and SHALL leave the locked `/package.json` and `/pnpm-lock.yaml` unchanged (the root `check:licenses` script is verified present, not rewritten).
+14. THE License_Guard SHALL use the Node 24 built-in `globSync` from `node:fs`, SHALL make no network request, and SHALL leave the locked `/package.json` and `/pnpm-lock.yaml` unchanged (the root `check:licenses` script is verified present, not rewritten).
 
 ### Requirement 4: Workspace Health Verifier
 
@@ -123,7 +123,7 @@ _Plan: task 1.1.4._
 #### Acceptance Criteria
 
 1. WHEN Workspace_Verifier runs, THE Workspace_Verifier SHALL print `OK` or `FAILED` for each check and SHALL exit with code `1` on any failed check.
-2. THE Workspace_Verifier SHALL fail when the Node major version is below `22` or the Go version is below `1.24`.
+2. THE Workspace_Verifier SHALL fail when the Node major version is below `24` or the Go version is below `1.27` (the `go 1.27.4` directive in each `go.mod` selects the exact toolchain).
 3. THE Workspace_Verifier SHALL verify that `.gitignore` contains `data/*`, `!data/.gitkeep`, `data/*.db*`, `data/uploads/*`, `data/telemetry/*`, `data/themes/*` and `data/plugins/*`, and SHALL NOT require a bare `data/` entry.
 4. THE Workspace_Verifier SHALL build the internal dependency graph of `apps/*` and `packages/*` and run a three-colour depth-first cycle check that reports the exact cycle chain on a back-edge.
 5. THE Workspace_Verifier SHALL validate peer dependencies across all workspace packages through `pnpm -r ls --depth -1 --json` and manifest peer checks, and SHALL fail on any unmet or mismatched peer.
@@ -160,7 +160,7 @@ _Plan: task 1.2.2 (`M1-R008`, partial)._
 #### Acceptance Criteria
 
 1. WHEN the CMS baseline task runs, THE Workspace_Verifier SHALL confirm that `/apps/cms/package.json`, `/apps/cms/tsconfig.json` and `/pnpm-lock.yaml` exist and match `/docs/prebuiltfiles/` without writing to them.
-2. THE CMS `package.json` SHALL pin `payload`, `@payloadcms/next`, `@payloadcms/ui` and `@payloadcms/richtext-lexical` to `3.94.0`, `next` to `16.4.6`, `react` and `react-dom` to `19.3.1`, `tailwindcss` to `4.3.5`, `zod` to `4.6.7`, `sharp` to `0.35.5`, `typescript` to `5.7.2` and `vitest` to `3.0.7`, and SHALL reference `@sartham/sdk` as `workspace:*`.
+2. THE CMS `package.json` SHALL pin `payload`, `@payloadcms/next`, `@payloadcms/ui` and `@payloadcms/richtext-lexical` to `3.94.2`, `next` to `16.4.6`, `react` and `react-dom` to `19.3.1`, `tailwindcss` to `4.3.5`, `zod` to `4.6.7`, `sharp` to `0.35.6`, `typescript` to `7.0.2` and `vitest` to `5.1.2`, and SHALL reference `@sartham/sdk` as `workspace:*`.
 3. THE CMS `tsconfig.json` SHALL extend `../../tsconfig.base.json`, map `@/*` to `./src/*` and map `@payload-config` to `./src/payload.config.ts`.
 4. THE `/apps/cms/next.config.ts` SHALL be wrapped by `withPayload` and SHALL set `output: 'standalone'` and `outputFileTracingRoot` to the workspace root.
 5. THE `/apps/cms/next.config.ts` SHALL set `outputFileTracingExcludes['*']` to include `../../data/**/*`, `../../starters/**/*` and `../../spikes/**/*`.
@@ -231,7 +231,7 @@ _Plan: task 1.3.2 (`M1-R012`, `M1-R013`)._
 
 #### Acceptance Criteria
 
-1. THE CMS `package.json` SHALL pin `@payloadcms/db-sqlite` to `3.94.0`, and the SQLite task SHALL verify this pin (locked file, check-only).
+1. THE CMS `package.json` SHALL pin `@payloadcms/db-sqlite` to `3.94.2`, and the SQLite task SHALL verify this pin (locked file, check-only).
 2. THE SQLite_Adapter SHALL build a clean `file:` URL for `getDbPath()` that contains no Go-only query parameter (`_journal_mode`, `_busy_timeout`, `_synchronous`, `_journal_size_limit`, `_pragma`).
 3. WHEN a SQLite connection opens, THE SQLite_Adapter SHALL apply `PRAGMA busy_timeout = 5000` first, then `journal_mode = WAL`, `synchronous = FULL` and `journal_size_limit = 67108864`.
 4. WHEN live PRAGMA values are read back from a real temporary database, THE SQLite_Adapter SHALL report `journal_mode` `wal`, `busy_timeout` `5000`, `synchronous` `2` and `journal_size_limit` `67108864`.
@@ -253,7 +253,7 @@ _Plan: task 1.3.3 (`M1-R014`)._
 
 #### Acceptance Criteria
 
-1. THE CMS `package.json` SHALL pin `@payloadcms/db-postgres` to `3.94.0`, and the Postgres task SHALL verify this pin (locked file, check-only).
+1. THE CMS `package.json` SHALL pin `@payloadcms/db-postgres` to `3.94.2`, and the Postgres task SHALL verify this pin (locked file, check-only).
 2. THE Postgres_Adapter SHALL read `DATABASE_URI` and fall back to `DATABASE_URL`.
 3. IF both URIs are missing or unparseable, THEN THE Postgres_Adapter SHALL throw an error prefixed `[POSTGRES CONFIG ERROR]`.
 4. THE Postgres_Adapter SHALL pass every URI that appears in an error or log through `redactPostgresUri()` so that `user:password@` never appears.
@@ -370,7 +370,7 @@ _Plan: task 1.4.3 (`M1-R021`, `M1-R022`)._
 8. THE `withUserAccess` and `assertSafeLocalApiContext` helpers SHALL require `overrideAccess: false` with an explicit `user` or `req` on untrusted Local API calls.
 9. IF a helper call sets `overrideAccess: true` without `allowSystemOverride: true` and a non-empty `internalReason`, THEN THE Access_Module SHALL reject it.
 10. THE `isAdminField` and `isAdminOrSelfField` guards and `sanitizePublicUserRelation` (with `PRIVATE_USER_FIELDS` and `PUBLIC_SAFE_USER_FIELDS`) SHALL prevent `email`, auth tokens, reset tokens, API keys, `sessions` and `roles` from leaking through nested relation reads of public and non-admin callers.
-11. THE `PAYLOAD_AUTH_CONTRACT` SHALL record the Payload 3.94.0 token extraction order `JWT`, `Bearer`, cookie, the `payload-token` cookie, per-request database hydration and a `7200` second expiration.
+11. THE `PAYLOAD_AUTH_CONTRACT` SHALL record the Payload 3.94.2 token extraction order `JWT`, `Bearer`, cookie, the `payload-token` cookie, per-request database hydration and a `7200` second expiration.
 12. THE `getHardenedAuthCookieOptions` and `assertHardenedAuthCookies` helpers SHALL require `HttpOnly`, `SameSite=Lax` and `Secure` when `NODE_ENV` is `production`.
 13. THE `isTrustedOriginForCookieMutation` helper SHALL evaluate `Origin` and `Sec-Fetch-Site` for cookie-authenticated mutations.
 14. THE Access_Module SHALL store no session state in server memory and SHALL implement no custom password hashing.
@@ -407,7 +407,7 @@ _Plan: task 1.5.1b (`M1-R026`)._
 
 #### Acceptance Criteria
 
-1. THE CMS `package.json` SHALL pin `sharp` to `0.35.5`, and THE Payload_Config SHALL pass `sharp` to `buildConfig(...)` (pin verified, locked file check-only).
+1. THE CMS `package.json` SHALL pin `sharp` to `0.35.6`, and THE Payload_Config SHALL pass `sharp` to `buildConfig(...)` (pin verified, locked file check-only).
 2. THE Media_Collection SHALL use slug `media`, `upload.staticDir` from `getUploadsDir()`, and a required `alt` text field plus an optional `caption`.
 3. THE Media_Collection SHALL set `resizeOptions` to width `2560`, height `2560`, `fit: 'inside'` and `withoutEnlargement: true`, and WebP `formatOptions` quality `85`.
 4. THE Media_Collection SHALL define `imageSizes` `thumbnail` (400x300 WebP), `card` (768x512 WebP), `card_avif` (768x512 AVIF), `hero` (1920x1080 WebP) and `hero_avif` (1920x1080 AVIF), with `adminThumbnail` set to `thumbnail`.
@@ -755,7 +755,7 @@ _Plan: task 1.7.2 (`M1-R037`, `M1-R038`)._
 
 #### Acceptance Criteria
 
-1. THE analytics module SHALL be `github.com/sartham/analytics` with `go 1.24` and SHALL pin `github.com/duckdb/duckdb-go/v2` at `v2.20001.0`, and the reader task SHALL verify `go.mod` and `go.sum` (locked files, check-only) and SHALL NOT run `go get` or `go mod tidy`.
+1. THE analytics module SHALL be `github.com/sartham/analytics` with `go 1.27.4` and SHALL pin `github.com/duckdb/duckdb-go/v2` at `v2.20001.0`, and the reader task SHALL verify `go.mod` and `go.sum` (locked files, check-only) and SHALL NOT run `go get` or `go mod tidy`.
 2. WHEN `NewTelemetryReader(root)` runs, THE Telemetry_Reader SHALL open an in-memory DuckDB instance, SHALL canonicalize `root` with `filepath.EvalSymlinks`, and SHALL execute `SET allowed_directories` for that root before `SET enable_external_access = false`, `SET autoinstall_known_extensions = false` and `SET autoload_known_extensions = false`.
 3. THE Telemetry_Reader SHALL read only finalized `.parquet` files whose canonical path stays inside the canonical root with a `root + os.PathSeparator` prefix check.
 4. IF a path uses `http://`, `https://`, `s3://`, `gs://` or another remote scheme, uses `..` traversal, or resolves through a symlink outside the root, THEN THE Telemetry_Reader SHALL reject it.
@@ -784,7 +784,7 @@ _Plan: task 1.7.3 (`M1-R037`)._
 6. WHEN warmup passes have completed, THE benchmark SHALL assert a `p95` below `15` ms over repeated `GetSummaryMetrics` runs, `TotalRequests` equal to `10000` and `P95TTFBMs` greater than `0`.
 7. THE benchmark SHALL assert that no `cms.db` path is opened, using a non-existent `cms.db` path and a `/proc/self/fd` scan on Linux.
 8. THE benchmark SHALL compare baseline and concurrent SQLite write throughput while DuckDB queries run, and SHALL assert `0` `SQLITE_BUSY` or lock errors and no material throughput degradation.
-9. THE benchmark SHALL use `modernc.org/sqlite v1.46.1` only as the test harness (verified in the locked `go.mod`, check-only), SHALL leave no temporary Parquet or SQLite file after the test, and SHALL stop its goroutines through `context.WithCancel` and `sync.WaitGroup`.
+9. THE benchmark SHALL use `modernc.org/sqlite v1.62.0` only as the test harness (verified in the locked `go.mod`, check-only), SHALL leave no temporary Parquet or SQLite file after the test, and SHALL stop its goroutines through `context.WithCancel` and `sync.WaitGroup`.
 10. THE benchmark SHALL NOT use an external load generator or a production database, and SHALL commit no Parquet fixture.
 
 ### Requirement 37: Checkpoint 1 Gate Runner

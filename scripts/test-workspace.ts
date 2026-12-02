@@ -165,16 +165,16 @@ function licenseGuard(dir: string): number {
 
 /* ---------------------------------- checks -------------------------------- */
 
-runCheck('Node >= 22', () => {
+runCheck('Node >= 24', () => {
   const major = Number(process.versions.node.split('.')[0])
-  assert(major >= 22, `Node ${process.versions.node}`)
+  assert(major >= 24, `Node ${process.versions.node}`)
 })
 
-runCheck('Go >= 1.24', () => {
+runCheck('Go >= 1.27', () => {
   const r = spawnSync('go', ['version'], { encoding: 'utf8' })
   assert(r.status === 0, 'go is not installed')
   const m = /go(\d+)\.(\d+)/.exec(r.stdout)
-  assert(m && (Number(m[1]) > 1 || Number(m[2]) >= 24), `got ${r.stdout.trim()}`)
+  assert(m && (Number(m[1]) > 1 || Number(m[2]) >= 27), `got ${r.stdout.trim()}`)
 })
 
 runCheck('.gitignore Zone 3 entries', () => {
