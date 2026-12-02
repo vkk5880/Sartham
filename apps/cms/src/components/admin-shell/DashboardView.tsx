@@ -1,9 +1,11 @@
 import * as React from 'react'
 
 import { QuickDraftCard } from '@/components/admin-shell/QuickDraftCard'
+import { SiteHealthCard, SiteHealthSkeleton } from '@/components/admin-shell/SiteHealthCard'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { normalizeUserRoles } from '@/lib/admin/requireAdminRole'
+import { fetchSiteHealth } from '@/lib/admin/telemetryClient'
 
 const RECENT_ACTIVITY_LIMIT = 8
 
@@ -82,6 +84,12 @@ async function loadRecentActivity(payload: DashboardPayload, user: unknown): Pro
   }
 }
 
+/** Streams in after the dashboard shell. `fetchSiteHealth` never throws and settles within ~550 ms. */
+async function SiteHealthLoader({ detailed }: { detailed: boolean }) {
+  const health = await fetchSiteHealth()
+  return <SiteHealthCard health={health} detailed={detailed} />
+}
+
 function CountRow({ label, count, testId }: { label: string; count: number | null; testId: string }) {
   return (
     <li className="flex items-center justify-between gap-3 text-sm" data-glance={testId}>
@@ -149,7 +157,9 @@ export async function DashboardView(props: DashboardViewProps) {
 
       <section data-slot="site-health">
         {/* slot:site-health */}
-        <React.Suspense fallback={null} />
+        <React.Suspense fallback={<SiteHealthSkeleton />}>
+          <SiteHealthLoader detailed={isSuperadmin} />
+        </React.Suspense>
       </section>
 
       {isSuperadmin && hasCollection(payload, 'audit-logs') ? (
