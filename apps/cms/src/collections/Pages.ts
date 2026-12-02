@@ -92,7 +92,7 @@ export const purgePagesAfterDelete: CollectionAfterDeleteHook = ({ doc, req }) =
 
 export const Pages: CollectionConfig = {
   slug: 'pages',
-  admin: { useAsTitle: 'title', defaultColumns: ['title', 'slug', '_status', 'updatedAt'] },
+  admin: { useAsTitle: 'title', defaultColumns: ['title', 'slug', '_status', 'quickActions', 'updatedAt'] },
   versions: { drafts: true },
   access: {
     create: isEditorOrAdmin,
@@ -123,5 +123,13 @@ export const Pages: CollectionConfig = {
     { name: 'blocks', type: 'json', custom: { blocksAsJSON: true } },
     { name: 'puckData', type: 'json' },
     { name: 'aiBatchId', type: 'text', index: true, admin: { readOnly: true, position: 'sidebar' } },
+    {
+      name: 'quickActions',
+      type: 'ui',
+      admin: {
+        disableListColumn: false,
+        components: { Cell: '@/components/admin-shell/RowQuickActions#RowQuickActions' },
+      },
+    },
   ],
 };
