@@ -105,9 +105,25 @@ describe('preview layout', () => {
     expect(mod.dynamic).toBe('force-dynamic');
     expect(mod.THEME_PREVIEW_CHANNEL_ID).toBe('cms-theme-preview');
     expect(mod.metadata.robots).toEqual({ index: false, follow: false });
-    const html = renderToStaticMarkup(createElement(mod.default, null, createElement('p', null, 'x')));
+    const html = renderToStaticMarkup(await mod.default({ children: createElement('p', null, 'x') }));
     expect(html).toContain('<html');
     expect(html).toContain('data-preview-shell="true"');
+    expect(html).toContain('id="cms-theme-tokens"');
+  });
+
+  it('%5F_preview layout re-exports the preview layout', () => {
+    const src = read(path.join(previewDir, '%5F_preview', 'layout.tsx'));
+    expect(src).toContain("@/app/(frontend-preview)/__preview/layout");
+    expect(src).toMatch(/export const dynamic = 'force-dynamic'/);
+  });
+
+  it('proxy rewrites same-origin iframe theme and live preview intent for verified editors only', () => {
+    const src = read(path.resolve(__dirname, '../src/proxy.ts'));
+    expect(src).toContain("params.get('themePreview') === '1'");
+    expect(src).toContain("params.get('livePreview') === '1'");
+    expect(src).toContain("'sec-fetch-dest') === 'iframe'");
+    expect(src).toContain("'sec-fetch-site') === 'same-origin'");
+    expect(src).toMatch(/hasPreviewIntent\(request\) &&\s+isVerifiedEditorToken/);
   });
 });
 
