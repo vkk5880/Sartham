@@ -12,6 +12,7 @@ import { Posts } from '@/collections/Posts';
 import { TemplateRoutes } from '@/collections/TemplateRoutes';
 import { Users } from '@/collections/Users';
 import { createCmsFormsPlugin } from '@/features/forms/plugin';
+import { Footer, Header, NavigationMenus } from '@/features/menus/collection';
 import { createInlineVisualEditorPlugin } from '@/features/inline-editor/plugin';
 import { createCmsPuckPlugin } from '@/features/puck/plugin';
 import { createLexicalEditor } from '@/fields/lexicalEditor';
@@ -86,6 +87,9 @@ export function getBasePayloadConfig(): Pick<Config, 'db' | 'editor' | 'onInit' 
 /** The seven V1-M1 core collections. Later milestones append their own. */
 export const CORE_COLLECTIONS = [Users, Media, Pages, Posts, AuditLogs, PendingApprovals, Jobs, TemplateRoutes];
 
+/** V1-M3 first-party collections. Plugin collections (forms, form-submissions) come from their plugins. */
+export const M3_COLLECTIONS = [NavigationMenus];
+
 export default buildConfig({
   ...getBasePayloadConfig(),
   admin: {
@@ -104,7 +108,7 @@ export default buildConfig({
       },
     },
   },
-  collections: applyPayloadLifecycleHooks(CORE_COLLECTIONS),
-  globals: [ThemeTokens, SiteSettings, SystemSettings],
+  collections: applyPayloadLifecycleHooks([...CORE_COLLECTIONS, ...M3_COLLECTIONS]),
+  globals: [ThemeTokens, SiteSettings, SystemSettings, Header, Footer],
   plugins: [createCmsPuckPlugin(), createInlineVisualEditorPlugin(), createCmsFormsPlugin()],
 });
