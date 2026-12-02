@@ -1,0 +1,358 @@
+{
+  "version": 1,
+  "description": "Shared TS/Go LiveSlot key grammar vectors (V1-M2C 2C.4.2, consumed by V1-M5 Go hydrator tests).",
+  "encode": [
+    {
+      "raw": "VIP",
+      "encoded": "VIP"
+    },
+    {
+      "raw": "VIP Member",
+      "encoded": "VIP%20Member"
+    },
+    {
+      "raw": "a:b",
+      "encoded": "a%3Ab"
+    },
+    {
+      "raw": "a,b",
+      "encoded": "a%2Cb"
+    },
+    {
+      "raw": "tier~1.0",
+      "encoded": "tier~1.0"
+    },
+    {
+      "raw": "é",
+      "encoded": "%C3%A9"
+    },
+    {
+      "raw": "100%",
+      "encoded": "100%25"
+    },
+    {
+      "raw": "a/b",
+      "encoded": "a%2Fb"
+    },
+    {
+      "raw": "",
+      "encoded": ""
+    }
+  ],
+  "build": [
+    {
+      "name": "standard post views",
+      "input": {
+        "collection": "posts",
+        "field": "views",
+        "id": "1"
+      },
+      "expected": "posts:views:1"
+    },
+    {
+      "name": "standard auth",
+      "input": {
+        "collection": "users",
+        "field": "wallet_balance",
+        "id": "auth"
+      },
+      "expected": "users:wallet_balance:auth"
+    },
+    {
+      "name": "camelCase field",
+      "input": {
+        "collection": "team",
+        "field": "jobTitle",
+        "id": "abc-1"
+      },
+      "expected": "team:jobTitle:abc-1"
+    },
+    {
+      "name": "custom with args",
+      "input": {
+        "collection": "custom",
+        "field": "x",
+        "id": "x",
+        "customKey": "member_discount",
+        "customArgs": "VIP"
+      },
+      "expected": "custom:member_discount:VIP"
+    },
+    {
+      "name": "custom prefix normalized",
+      "input": {
+        "collection": "custom",
+        "field": "x",
+        "id": "x",
+        "customKey": "custom:member_discount"
+      },
+      "expected": "custom:member_discount"
+    },
+    {
+      "name": "custom suffix args",
+      "input": {
+        "collection": "custom",
+        "field": "x",
+        "id": "x",
+        "customKey": "member_discount:VIP"
+      },
+      "expected": "custom:member_discount:VIP"
+    },
+    {
+      "name": "custom space and colon",
+      "input": {
+        "collection": "custom",
+        "field": "x",
+        "id": "x",
+        "customKey": "member_discount",
+        "customArgs": "VIP Member:1,2"
+      },
+      "expected": "custom:member_discount:VIP%20Member%3A1%2C2"
+    },
+    {
+      "name": "custom unicode",
+      "input": {
+        "collection": "custom",
+        "field": "x",
+        "id": "x",
+        "customKey": "member_discount",
+        "customArgs": "é"
+      },
+      "expected": "custom:member_discount:%C3%A9"
+    },
+    {
+      "name": "custom unreserved args",
+      "input": {
+        "collection": "custom",
+        "field": "x",
+        "id": "x",
+        "customKey": "tier",
+        "customArgs": "tier~1.0"
+      },
+      "expected": "custom:tier:tier~1.0"
+    },
+    {
+      "name": "custom empty args",
+      "input": {
+        "collection": "custom",
+        "field": "x",
+        "id": "x",
+        "customKey": "member_discount",
+        "customArgs": ""
+      },
+      "expected": "custom:member_discount"
+    },
+    {
+      "name": "custom max args",
+      "input": {
+        "collection": "custom",
+        "field": "x",
+        "id": "x",
+        "customKey": "m",
+        "customArgs": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "expected": "custom:m:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "name": "reject double prefix",
+      "input": {
+        "collection": "custom",
+        "field": "x",
+        "id": "x",
+        "customKey": "custom:custom:member_discount"
+      },
+      "expected": null
+    },
+    {
+      "name": "reject invalid name",
+      "input": {
+        "collection": "custom",
+        "field": "x",
+        "id": "x",
+        "customKey": "Member-Discount"
+      },
+      "expected": null
+    },
+    {
+      "name": "reject control char",
+      "input": {
+        "collection": "custom",
+        "field": "x",
+        "id": "x",
+        "customKey": "member_discount",
+        "customArgs": "a\u0000b"
+      },
+      "expected": null
+    },
+    {
+      "name": "reject newline",
+      "input": {
+        "collection": "custom",
+        "field": "x",
+        "id": "x",
+        "customKey": "member_discount",
+        "customArgs": "a\nb"
+      },
+      "expected": null
+    },
+    {
+      "name": "reject over-length args",
+      "input": {
+        "collection": "custom",
+        "field": "x",
+        "id": "x",
+        "customKey": "member_discount",
+        "customArgs": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "expected": null
+    },
+    {
+      "name": "reject traversal args",
+      "input": {
+        "collection": "custom",
+        "field": "x",
+        "id": "x",
+        "customKey": "bad",
+        "customArgs": ".."
+      },
+      "expected": null
+    },
+    {
+      "name": "reject slash args",
+      "input": {
+        "collection": "custom",
+        "field": "x",
+        "id": "x",
+        "customKey": "bad",
+        "customArgs": "../etc"
+      },
+      "expected": null
+    },
+    {
+      "name": "reject reserved collection",
+      "input": {
+        "collection": "custom",
+        "field": "views",
+        "id": "1"
+      },
+      "expected": null
+    },
+    {
+      "name": "reject uppercase collection",
+      "input": {
+        "collection": "Posts",
+        "field": "views",
+        "id": "1"
+      },
+      "expected": null
+    },
+    {
+      "name": "reject bad field",
+      "input": {
+        "collection": "posts",
+        "field": "1views",
+        "id": "1"
+      },
+      "expected": null
+    },
+    {
+      "name": "reject bad id",
+      "input": {
+        "collection": "posts",
+        "field": "views",
+        "id": "a:b"
+      },
+      "expected": null
+    }
+  ],
+  "wire": [
+    {
+      "key": "posts:views:1",
+      "valid": true
+    },
+    {
+      "key": "users:wallet_balance:auth",
+      "valid": true
+    },
+    {
+      "key": "custom:member_discount",
+      "valid": true
+    },
+    {
+      "key": "custom:member_discount:VIP%20Member",
+      "valid": true
+    },
+    {
+      "key": "custom:tier:tier~1.0",
+      "valid": true
+    },
+    {
+      "key": "custom:bad:../etc",
+      "valid": false
+    },
+    {
+      "key": "custom:bad:%2fetc",
+      "valid": false
+    },
+    {
+      "key": "custom:bad:%2Fetc",
+      "valid": false
+    },
+    {
+      "key": "custom:bad:%2E%2E",
+      "valid": false
+    },
+    {
+      "key": "custom:bad:%5C",
+      "valid": false
+    },
+    {
+      "key": "custom:bad:%zz",
+      "valid": false
+    },
+    {
+      "key": "custom:bad:VIP Member",
+      "valid": false
+    },
+    {
+      "key": "custom:bad:a,b",
+      "valid": false
+    },
+    {
+      "key": "custom:bad:a\nb",
+      "valid": false
+    },
+    {
+      "key": "custom:custom:x",
+      "valid": false
+    },
+    {
+      "key": "custom:bad:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "valid": false
+    },
+    {
+      "key": "custom:",
+      "valid": false
+    },
+    {
+      "key": "custom:x:y:z",
+      "valid": false
+    },
+    {
+      "key": "posts:views",
+      "valid": false
+    },
+    {
+      "key": "posts:views:1:2",
+      "valid": false
+    },
+    {
+      "key": "Posts:views:1",
+      "valid": false
+    },
+    {
+      "key": "",
+      "valid": false
+    }
+  ]
+}
