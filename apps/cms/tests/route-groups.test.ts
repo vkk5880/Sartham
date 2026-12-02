@@ -38,7 +38,10 @@ describe('(payload) route group scaffold', () => {
     for (const file of walk(frontendDir)) {
       const src = readFileSync(file, 'utf8');
       expect(src, file).not.toMatch(/@payloadcms\//);
-      expect(src, file).not.toMatch(/\.css['"]/);
+      // Only the frontend-only sibling stylesheet is allowed (M2A req. 10).
+      const withoutAllowed = src.replace(/^import '\.\/globals\.css';\s*$/m, '');
+      expect(withoutAllowed, file).not.toMatch(/\.css['"]/);
+      expect(src, file).not.toMatch(/custom\.css|\(payload\)/);
     }
   });
 });
