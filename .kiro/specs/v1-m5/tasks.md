@@ -226,7 +226,7 @@ Latency benchmarks, the full `go build`, the full `go test -race ./...` and the 
     - **Commit:** `feat(gateway): implement Radix route_tree, template_routes loader, and X-Render-Mode policy`
     - _Requirements: 10.1, 10.2, 10.3, 10.4, 10.5, 10.6, 10.7_
     - _Plan: /docs/plans/milestone-v1-m5/task-5.2-cache-route-tree-and-singleflight/task-5.2.4-dynamic-route-tree-and-render-mode.md_
-  - [ ] 2.6 5.2.5 10,000:1 singleflight herd collapse and dynamic micro-TTL
+  - [x] 2.6 5.2.5 10,000:1 singleflight herd collapse and dynamic micro-TTL
     - **Files:** `/apps/gateway/internal/singleflight/flight.go`, `/apps/gateway/internal/singleflight/flight_test.go`.
     - **Depends on (merge order only):** 2.4, 2.5. **Wave:** 3. **Branch:** `wt/5.2.5`
     - **Tests first:** with a barrier and a fake upstream counter, concurrent callers for one key give exactly one upstream execution, caller 1 cancelling early does not abort the other waiters, and a waiter cancelling its own context exits at once. A leader response with `Set-Cookie`, `Cache-Control: private` or `X-Render-Mode: complete_ssr` goes only to the leader, nothing is stored in L1 or L2, and waiters run independent bypass requests. Caps on distinct keys (4096), waiters per key (16384) and loader bytes (10 MiB) return the documented error or bypass cleanly. An upstream error reaches the waiters and clears the flight key at once. `ResolveTTL` returns `min(route or origin TTL, micro-TTL)` for query paths, and `0` means bypass and never infinite. Each caller gets cloned headers. Non-`GET` and `always_bypass` requests are not coalesced. `BenchmarkSingleflightHerd` (10,000 goroutines on `GET /search?q=shoes`, zero dropped, zero `502` or `504`) exists but the gate does not run it.
