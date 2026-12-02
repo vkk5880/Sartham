@@ -312,8 +312,8 @@ export function SetupWizardClient({ cmsMode = 'visual' }: SetupWizardClientProps
           method: 'POST',
           credentials: 'same-origin',
           cache: 'no-store',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify(candidate()),
+          // A typed Blob sets `Content-Type: application/json` on the request.
+          body: new Blob([JSON.stringify(candidate())], { type: 'application/json' }),
         })
       } catch {
         if (!(await reconcileInstalled())) setFormError('The server could not be reached. Check that it is running, then try again.')
