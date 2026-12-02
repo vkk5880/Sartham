@@ -190,7 +190,7 @@ export async function takePostgresSnapshot(options: PostgresSnapshotOptions = {}
         let exited: { code: number | null; signal: NodeJS.Signals | null } | null = null;
         let finished = false;
         let killTimer: ReturnType<typeof setTimeout> | undefined;
-        const child = spawnFn(cmd.command, cmd.args, { shell: false, env, stdio: ['ignore', 'pipe', 'pipe'] });
+        const child = spawnFn(cmd.command, cmd.args, { shell: false, env: env as NodeJS.ProcessEnv, stdio: ['ignore', 'pipe', 'pipe'] });
 
         const terminate = () => {
           if (child.exitCode !== null || child.signalCode !== null) return;
