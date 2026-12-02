@@ -66,7 +66,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. `tests/
   - Browser-safe contracts, the `.installed` marker, the mutex, the bootstrap token and the `CMS_MODE`, CSP and first-user boot guard.
   - _Requirements: 2.1-2.8, 3.1-3.11, 4.1-4.9_
 
-  - [ ] 0.1 6.0.1 Setup contracts, archetype metadata and password validation
+  - [x] 0.1 6.0.1 Setup contracts, archetype metadata and password validation
     - **Files:** `/apps/cms/src/lib/setup/contracts.ts`, `/apps/cms/tests/setup_contracts.test.ts`.
     - **Depends on (merge order only):** none (reads M2A zod pin and M2C preset IDs). **Wave:** 0. **Branch:** `wt/6.0.1`
     - **Upstream not yet on main:** none expected. The test may import `THEME_PRESETS` from `@/lib/themes/presets` (on `main`).
