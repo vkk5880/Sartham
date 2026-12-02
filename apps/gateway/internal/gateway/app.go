@@ -1,0 +1,718 @@
+// Package gateway composes every layer into the importable edge gateway: the
+// public router (TLS, static assets, LiveSlot API, cache pipeline, hydrator and
+// proxy), the loopback internal router (signed purge and metrics) and a
+// deterministic four-phase shutdown. cmd/gateway/main.go only loads config and
+// calls Run.
+package gateway
+
+import (
+	"context"
+	"errors"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+
+	"github.com/sartham/gateway/internal/cache"
+	"github.com/sartham/gateway/internal/config"
+	"github.com/sartham/gateway/internal/egress"
+	"github.com/sartham/gateway/internal/hydrator"
+	"github.com/sartham/gateway/internal/proxy"
+	"github.com/sartham/gateway/internal/singleflight"
+	"github.com/sartham/gateway/internal/supervisor"
+	"github.com/sartham/gateway/internal/telemetry"
+)
+
+// Server timeouts (Requirement 7.7).
+const (
+	ReadHeaderTimeout = 10 * time.Second
+	IdleTimeout       = 120 * time.Second
+	maxCaptureBytes   = singleflight.DefaultMaxRespBytes
+)
+
+// Shutdown phase names, in execution order.
+const (
+	PhaseListeners       = "listeners"
+	PhaseBackgroundLoops = "background_loops"
+	PhaseDrainWorkers    = "drain_workers"
+	PhaseDBCache         = "db_cache"
+)
+
+// Options.
+type appOptions struct {
+	getenv      config.Getenv
+	runner      supervisor.WorkerRunner
+	coordinator proxy.BuildCoordinator
+}
+
+// AppOption customizes NewApp.
+type AppOption func(*appOptions)
+
+// WithGetenv replaces os.Getenv for the TLS and host settings.
+func WithGetenv(g config.Getenv) AppOption { return func(o *appOptions) { o.getenv = g } }
+
+// WithWorkerRunner replaces the OS process runner used when no CMS_UPSTREAM_URLS is set.
+func WithWorkerRunner(r supervisor.WorkerRunner) AppOption {
+	return func(o *appOptions) { o.runner = r }
+}
+
+// WithBuildCoordinator sets the Next.js build id coordination hook that runs
+// before every invalidation or version bump that carries a buildId or revalidate.
+func WithBuildCoordinator(c proxy.BuildCoordinator) AppOption {
+	return func(o *appOptions) { o.coordinator = c }
+}
+
+type tlsSettings struct {
+	mode    proxy.TLSMode
+	email   string
+	staging bool
+	hosts   string
+}
+
+// App is the composition root.
+type App struct {
+	cfg  config.GatewayConfig
+	tls  tlsSettings
+	opts appOptions
+
+	pool    *proxy.UpstreamPool
+	pm      *supervisor.PoolManager
+	proxyH  *proxy.ReverseProxyHandler
+	static  *proxy.StaticAssetsHandler
+	cache   *cache.TwoTierCache
+	l2      cache.L2CacheStore
+	tree    *cache.RouteTree
+	routes  *cache.RouteStore
+	coal    *singleflight.RequestCoalescer
+	reader  *deferredReader
+	custom  *hydrator.CustomSlotRegistry
+	hydr    *hydrator.EdgeHydrator
+	live    *hydrator.LiveSlotsAPIHandler
+	purge   *proxy.PurgeHandler
+	metrics *telemetry.GatewayMetrics
+	version cache.VersionStore
+
+	mu       sync.Mutex
+	servers  []*http.Server
+	bundle   *proxy.TLSBundle
+	closers  []func()
+	phases   []string
+	shutOnce sync.Once
+	shutErr  error
+}
+
+// deferredReader opens cms.db the first time it exists (first-boot support).
+type deferredReader struct {
+	mu    sync.RWMutex
+	inner hydrator.LiveSlotReader
+	open  func() (hydrator.LiveSlotReader, error)
+}
+
+var errNoReader = errors.New("gateway: database is not attached yet")
+
+// Attach opens the underlying reader if it is not open. It reports whether a reader is available.
+func (d *deferredReader) Attach() error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.inner != nil {
+		return nil
+	}
+	r, err := d.open()
+	if err != nil {
+		return err
+	}
+	d.inner = r
+	return nil
+}
+
+// Attached reports whether the reader is open.
+func (d *deferredReader) Attached() bool {
+	d.mu.RLock()
+	defer d.mu.RUnlock()
+	return d.inner != nil
+}
+
+func (d *deferredReader) get() hydrator.LiveSlotReader {
+	d.mu.RLock()
+	defer d.mu.RUnlock()
+	return d.inner
+}
+
+func (d *deferredReader) GetBatch(ctx context.Context, keys []hydrator.LiveSlotKey, uid string) (map[string]any, error) {
+	if r := d.get(); r != nil {
+		return r.GetBatch(ctx, keys, uid)
+	}
+	return map[string]any{}, nil
+}
+
+func (d *deferredReader) QueryRows(ctx context.Context, q string, maxRows int, args ...any) ([]map[string]any, error) {
+	if r := d.get(); r != nil {
+		return r.QueryRows(ctx, q, maxRows, args...)
+	}
+	return nil, errNoReader
+}
+
+func (d *deferredReader) Dialect() string {
+	if r := d.get(); r != nil {
+		return r.Dialect()
+	}
+	return "sqlite"
+}
+
+func (d *deferredReader) Close() error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.inner == nil {
+		return nil
+	}
+	err := d.inner.Close()
+	d.inner = nil
+	return err
+}
+
+// NewApp builds every component. It starts no listener and no worker.
+func NewApp(cfg config.GatewayConfig, options ...AppOption) (*App, error) {
+	o := appOptions{getenv: os.Getenv}
+	for _, f := range options {
+		f(&o)
+	}
+	a := &App{cfg: cfg, opts: o}
+
+	mode := strings.TrimSpace(o.getenv("GATEWAY_TLS_MODE"))
+	if mode == "" {
+		mode = strings.TrimSpace(o.getenv("TLS_MODE"))
+	}
+	resolved, err := proxy.ResolveTLSMode(mode, cfg.IsProduction)
+	if err != nil {
+		return nil, err
+	}
+	stg := strings.TrimSpace(o.getenv("ACME_STAGING"))
+	a.tls = tlsSettings{mode: resolved, email: strings.TrimSpace(o.getenv("ACME_EMAIL")), staging: strings.EqualFold(stg, "true") || stg == "1", hosts: o.getenv("GATEWAY_ALLOWED_HOSTS")}
+	if err := proxy.ValidateTLSOptions(proxy.TLSOptions{Mode: resolved, IsProduction: cfg.IsProduction, Domain: cfg.TLSDomain}); err != nil {
+		return nil, err
+	}
+
+	if err := a.buildDataLayer(); err != nil {
+		a.closeAll()
+		return nil, err
+	}
+	if err := a.buildProxyLayer(); err != nil {
+		a.closeAll()
+		return nil, err
+	}
+	a.buildPipelineLayer()
+	// The first load fails closed to bypass when the database does not exist yet.
+	_ = a.routes.Reload(context.Background())
+	_ = a.custom.Reload(context.Background())
+	return a, nil
+}
+
+func (a *App) addCloser(f func()) { a.closers = append(a.closers, f) }
+
+func (a *App) closeAll() {
+	for i := len(a.closers) - 1; i >= 0; i-- {
+		a.closers[i]()
+	}
+	a.closers = nil
+}
+
+func (a *App) dbPath() string { return filepath.Join(a.cfg.DataDir, "cms.db") }
+
+func (a *App) buildDataLayer() error {
+	cfg := a.cfg
+	a.reader = &deferredReader{open: func() (hydrator.LiveSlotReader, error) {
+		return hydrator.NewLiveSlotReader(context.Background(), cfg.DBDriver, a.dbPath(), cfg.DatabaseURL)
+	}}
+	if cfg.DBDriver == "postgres" || fileExists(a.dbPath()) {
+		if err := a.reader.Attach(); err != nil {
+			return errors.New("gateway: cannot open the LiveSlot database")
+		}
+	}
+	a.addCloser(func() { _ = a.reader.Close() })
+
+	l2, err := cache.NewL2Store(cache.L2Config{ValkeyURL: cfg.ValkeyURL, DataDir: cfg.DataDir, DiskMaxMB: cfg.L2DiskMaxMB, MaxEntryMB: cfg.L2MaxEntryMB})
+	if err != nil {
+		return err
+	}
+	a.l2 = l2
+	a.addCloser(func() { _ = l2.Close() })
+
+	tc := cache.TwoTierConfig{CacheMaxMB: cfg.CacheMaxMB, L2: l2, MaxEntryBytes: cfg.L2MaxEntryMB << 20}
+	if cfg.ValkeyURL != "" {
+		vs, err := cache.NewValkeyVersionStore(cfg.ValkeyURL)
+		if err != nil {
+			return err
+		}
+		a.version, tc.Versions, tc.VersionPollInterval = vs, vs, time.Second
+		a.addCloser(vs.Close)
+	} else {
+		fs := cache.NewFileVersionStore(filepath.Join(cfg.DataDir, "cache-l2", "global_version"))
+		a.version, tc.Versions = fs, fs
+	}
+	c, err := cache.NewTwoTierCache(tc)
+	if err != nil {
+		return err
+	}
+	a.cache = c
+	a.addCloser(c.Close)
+
+	a.tree = cache.NewRouteTree()
+	var src cache.RouteSource = cache.NewSQLiteRouteSource(a.dbPath())
+	if cfg.DBDriver == "postgres" {
+		src = cache.NewPostgresRouteSource(cfg.DatabaseURL)
+	}
+	a.routes = cache.NewRouteStore(a.tree, src)
+	return nil
+}
+
+func (a *App) buildProxyLayer() error {
+	cfg := a.cfg
+	pcfg := proxy.UpstreamPoolConfig{DBDriver: cfg.DBDriver, HealthProbeIntervalMs: 5000, HealthProbeTimeoutMs: 2000}
+	pool, err := proxy.NewUpstreamPool(pcfg, cfg.UpstreamURLs)
+	if err != nil {
+		return err
+	}
+	a.pool = pool
+	if len(cfg.UpstreamURLs) == 0 {
+		if err := a.buildSupervisor(); err != nil {
+			return err
+		}
+	}
+	a.proxyH = proxy.NewReverseProxyHandler(pool, proxy.ProxyOptions{AllowedHosts: ResolveProxyAuthorities(cfg, a.tls.hosts)})
+
+	sc := proxy.StaticAssetsConfig{DataDir: cfg.DataDir, R2PublicURL: cfg.R2PublicURL}
+	if cfg.R2PublicURL != "" {
+		u, err := url.Parse(cfg.R2PublicURL)
+		if err != nil || u.Host == "" {
+			return errors.New("gateway: invalid R2_PUBLIC_URL")
+		}
+		sc.HTTPClient = egress.NewSafeHTTPClient(egress.Options{AllowedOrigins: []string{u.Scheme + "://" + u.Host}})
+	}
+	if err := os.MkdirAll(cfg.DataDir, 0o700); err != nil {
+		return errors.New("gateway: cannot create the data directory")
+	}
+	static, err := proxy.NewStaticAssetsHandler(sc)
+	if err != nil {
+		return err
+	}
+	a.static = static
+	a.addCloser(func() { _ = static.Close() })
+	return nil
+}
+
+// buildSupervisor wires the worker pool used when CMS_UPSTREAM_URLS is empty.
+func (a *App) buildSupervisor() error {
+	cfg := a.cfg
+	src := supervisor.SettingsSource{Driver: cfg.DBDriver, SQLitePath: a.dbPath(), PostgresDSN: cfg.DatabaseURL}
+	settings, err := supervisor.LoadSystemSettings(context.Background(), src)
+	if err != nil {
+		return err
+	}
+	host := supervisor.ReadHostMemoryMb(nil)
+	db := supervisor.DefaultSQLiteDBBudgetMb
+	if cfg.DBDriver == "postgres" {
+		db = 0
+	}
+	override := settings.MaxWorkerCountOverride
+	if cfg.Workers > 0 {
+		override = cfg.Workers
+	}
+	budget := supervisor.CalculateWorkerCount(supervisor.SizingInput{
+		EffectiveRamMb: supervisor.ReadEffectiveMemoryLimitMb(host, nil), CPUCount: numCPU(), CacheMaxMB: cfg.CacheMaxMB,
+		DBBudgetMb: db, OSReserveMb: supervisor.MinOSReserveMb, WorkerHeapLimitMb: settings.WorkerMemoryLimitMb, Override: override,
+	})
+	runner := a.opts.runner
+	if runner == nil {
+		runner = supervisor.ExecRunner{Cmd: cfg.WorkerCmd, Dir: filepath.Dir(cfg.DataDir), Stderr: os.Stderr}
+	}
+	env := []string{"CMS_DATA_DIR=" + cfg.DataDir, "DB_DRIVER=" + cfg.DBDriver, "CMS_MODE=" + cfg.CMSMode}
+	for k, v := range map[string]string{"DATABASE_URL": cfg.DatabaseURL, "PAYLOAD_SECRET": cfg.PayloadSecret, "INTERNAL_HMAC_SECRET": cfg.InternalHMACSecret,
+		"GATEWAY_HMAC_SECRET": cfg.GatewayHMACSecret, "VALKEY_URL": cfg.ValkeyURL, "R2_PUBLIC_URL": cfg.R2PublicURL} {
+		if v != "" {
+			env = append(env, k+"="+v)
+		}
+	}
+	a.pm = supervisor.NewPoolManager(supervisor.PoolManagerConfig{
+		Budget: budget, DiskDirs: []string{cfg.DataDir}, WorkerEnv: env, HeapLimitMb: settings.WorkerMemoryLimitMb,
+		InternalHMACSecret: cfg.InternalHMACSecret, Runner: runner,
+	})
+	a.pm.OnPoolChange(func(eps []*url.URL) { a.pool.SetTargets(eps) })
+	return nil
+}
+
+func (a *App) buildPipelineLayer() {
+	cfg := a.cfg
+	a.coal = singleflight.NewRequestCoalescer(a.cache, singleflight.Config{MicroTTL: time.Duration(cfg.DynamicMicroTTLS) * time.Second})
+	a.custom = hydrator.NewCustomSlotRegistry(a.reader, cfg.DataDir)
+	a.metrics = telemetry.NewGatewayMetrics(a.cache.Stats, filepath.Join(cfg.DataDir, "cms.db-wal"))
+	a.hydr = hydrator.NewEdgeHydrator(hydrator.HydratorConfig{
+		Reader: a.reader, Custom: a.custom, Checker: hydrator.ReaderSessionChecker{Reader: a.reader}, Secret: cfg.PayloadSecret, Observe: a.metrics.ObserveDuration,
+	})
+	a.live = hydrator.NewLiveSlotsAPIHandler(hydrator.LiveSlotsAPIConfig{Reader: a.reader, Custom: a.custom, Observe: a.metrics.ObserveDuration})
+	a.purge, _ = proxy.NewPurgeHandler(proxy.PurgeConfig{
+		Secret: cfg.InternalHMACSecret, Cache: a.cache, Routes: appReloader{a}, Coordinator: a.opts.coordinator, Nonces: proxy.NewInMemoryNonceStore(),
+	})
+}
+
+// appReloader is the RouteReloader behind a signed reloadRoutes, template_routes_updated
+// or setup_completed purge. It runs after the affected paths were hard-revoked.
+type appReloader struct{ a *App }
+
+func (r appReloader) Reload(ctx context.Context) error {
+	if !r.a.reader.Attached() {
+		// First boot finished: the database now exists. A missing file is not an error yet.
+		if fileExists(r.a.dbPath()) || r.a.cfg.DBDriver == "postgres" {
+			if err := r.a.reader.Attach(); err != nil {
+				return err
+			}
+		}
+	}
+	if err := r.a.custom.Reload(ctx); err != nil {
+		return err
+	}
+	return r.a.routes.Reload(ctx)
+}
+
+func fileExists(p string) bool {
+	fi, err := os.Stat(p)
+	return err == nil && fi.Mode().IsRegular()
+}
+
+// ResolveProxyAuthorities lists the Host values the proxy accepts: the
+// canonical TLS domain, GATEWAY_ALLOWED_HOSTS, and loopback names outside
+// production (including the IPv6 literal [::1]).
+func ResolveProxyAuthorities(cfg config.GatewayConfig, extra string) []string {
+	var out []string
+	if cfg.TLSDomain != "" {
+		out = append(out, strings.ToLower(cfg.TLSDomain))
+	}
+	for _, h := range strings.Split(extra, ",") {
+		if h = strings.ToLower(strings.TrimSpace(h)); h != "" {
+			out = append(out, h)
+		}
+	}
+	if !cfg.IsProduction {
+		out = append(out, "localhost", "127.0.0.1", "[::1]")
+	}
+	return out
+}
+
+// --- request pipeline -------------------------------------------------------
+
+// BuildPublicHandler returns the public router wrapped in W3C trace propagation.
+func (a *App) BuildPublicHandler() http.Handler {
+	return telemetry.TraceparentMiddleware(a.BuildPublicRouter())
+}
+
+// BuildPublicRouter mounts, in order: the internal-path guard, static assets,
+// the LiveSlot API, the /setup bypass and the dynamic pipeline. It never mounts
+// /internal/* routes.
+func (a *App) BuildPublicRouter() http.Handler {
+	r := chi.NewRouter()
+	r.Use(internalGuard)
+	r.Handle("/_themes/*", http.HandlerFunc(a.static.ServeThemes))
+	r.Handle("/_plugins/*", http.HandlerFunc(a.static.ServePlugins))
+	r.Handle("/api/live-slots", a.live)
+	r.Handle("/setup", http.HandlerFunc(a.serveSetup))
+	r.Handle("/setup/*", http.HandlerFunc(a.serveSetup))
+	r.Handle("/*", http.HandlerFunc(a.serveDynamic))
+	return r
+}
+
+func internalGuard(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		for _, p := range []string{r.URL.EscapedPath(), r.URL.Path} {
+			internal, ok := proxy.IsInternalPath(p)
+			if internal {
+				w.Header().Set("Cache-Control", "no-store")
+				http.NotFound(w, r)
+				return
+			}
+			if !ok {
+				http.Error(w, "Bad Request", http.StatusBadRequest)
+				return
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// noStoreWriter forces Cache-Control: no-store on the response head.
+type noStoreWriter struct{ http.ResponseWriter }
+
+func (w noStoreWriter) WriteHeader(code int) {
+	w.Header().Set("Cache-Control", "no-store")
+	w.ResponseWriter.WriteHeader(code)
+}
+
+func (w noStoreWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+
+func (a *App) serveSetup(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("X-Gateway-Cache", "bypass")
+	a.proxyH.ServeHTTP(noStoreWriter{w}, r)
+}
+
+var errNotCapturable = errors.New("gateway: response is not capturable")
+
+func isHTMLNonRSC(r *http.Request, h http.Header) bool {
+	return strings.HasPrefix(strings.ToLower(h.Get("Content-Type")), "text/html") && !cache.IsRSCRequest(r)
+}
+
+func (a *App) serveDynamic(w http.ResponseWriter, r *http.Request) {
+	decision := a.tree.Match(r)
+	if decision.Action == cache.ActionBypass {
+		w.Header().Set("X-Gateway-Cache", "bypass")
+		a.proxyH.ServeHTTP(w, r)
+		return
+	}
+	authority, err := a.proxyH.CanonicalAuthority(r.Host)
+	if err != nil {
+		a.proxyH.ServeHTTP(w, r) // answers 400 or 421
+		return
+	}
+	origin := r
+	if decision.StripTokens {
+		stripped, ok := cache.PreparePublicShellOriginRequest(r, decision.CacheMode)
+		if !ok {
+			w.Header().Set("X-Gateway-Cache", "bypass")
+			a.proxyH.ServeHTTP(w, r)
+			return
+		}
+		origin = stripped
+	}
+	key, err := cache.BuildCacheKey(r, authority, nil)
+	if err != nil {
+		w.Header().Set("X-Gateway-Cache", "bypass")
+		a.proxyH.ServeHTTP(w, r)
+		return
+	}
+	loader := func(ctx context.Context) (*cache.CachedResponse, error) {
+		cr, err := a.proxyH.ForwardAndCapture(origin.WithContext(ctx), maxCaptureBytes)
+		if err != nil {
+			if errors.Is(err, proxy.ErrCaptureTooLarge) {
+				return nil, errNotCapturable
+			}
+			return nil, err
+		}
+		return &cache.CachedResponse{StatusCode: cr.StatusCode, Header: stripHop(cr.Header), Body: cr.Body}, nil
+	}
+	out, err := a.coal.ExecuteWithPolicy(r.Context(), singleflight.Request{
+		Key: key, Path: cache.CanonicalPath(r), Method: r.Method, HasQuery: r.URL.RawQuery != "",
+		RouteTTL: time.Duration(decision.TTLSeconds) * time.Second,
+	}, loader)
+	if err != nil {
+		switch {
+		case errors.Is(err, errNotCapturable), errors.Is(err, singleflight.ErrMaxKeysExceeded), errors.Is(err, singleflight.ErrMaxWaitersExceeded),
+			errors.Is(err, singleflight.ErrResponseTooLarge):
+			w.Header().Set("X-Gateway-Cache", "bypass")
+			a.proxyH.ServeHTTP(w, origin)
+		case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
+			http.Error(w, "Gateway Timeout", http.StatusGatewayTimeout)
+		case errors.Is(err, proxy.ErrNoHealthyUpstreams):
+			http.Error(w, "Service Unavailable", http.StatusServiceUnavailable)
+		default:
+			http.Error(w, "Bad Gateway", http.StatusBadGateway)
+		}
+		return
+	}
+	a.writeResponse(w, r, out)
+}
+
+var hopHeaders = []string{"Connection", "Proxy-Connection", "Keep-Alive", "Te", "Trailer", "Transfer-Encoding", "Upgrade", "Content-Length"}
+
+func stripHop(h http.Header) http.Header {
+	c := h.Clone()
+	for _, k := range hopHeaders {
+		c.Del(k)
+	}
+	return c
+}
+
+func cacheLabel(o singleflight.Outcome) string {
+	switch {
+	case o.Source == singleflight.SourceCache && o.Stale:
+		return "stale"
+	case o.Source == singleflight.SourceCache:
+		return "hit"
+	case o.Source == singleflight.SourceBypass:
+		return "bypass"
+	default:
+		return "miss"
+	}
+}
+
+// writeResponse hydrates after the cache read, so no :auth value ever reaches the cache.
+func (a *App) writeResponse(w http.ResponseWriter, r *http.Request, out singleflight.Outcome) {
+	resp := out.Resp
+	body := resp.Body
+	h := w.Header()
+	for k, vs := range resp.Header {
+		h[k] = append([]string(nil), vs...)
+	}
+	h.Set("X-Gateway-Cache", cacheLabel(out))
+	if isHTMLNonRSC(r, resp.Header) {
+		res := a.hydr.HydrateHTMLResult(r.Context(), r, body)
+		body = res.Body
+		hydrator.ApplyHydratedHeaders(h, res)
+	}
+	h.Set("Content-Length", strconv.Itoa(len(body)))
+	w.WriteHeader(resp.StatusCode)
+	if r.Method != http.MethodHead {
+		_, _ = w.Write(body)
+	}
+}
+
+// BuildInternalHandler mounts only POST /internal/purge and GET|HEAD /internal/metrics.
+// It must be served on the loopback address only.
+func (a *App) BuildInternalHandler() http.Handler {
+	mux := http.NewServeMux()
+	mux.Handle("POST /internal/purge", a.purge)
+	mux.Handle("GET /internal/metrics", a.metrics.Handler())
+	return mux
+}
+
+// --- lifecycle ----------------------------------------------------------------
+
+func newServer(addr string, h http.Handler) *http.Server {
+	return &http.Server{Addr: addr, Handler: h, ReadHeaderTimeout: ReadHeaderTimeout, IdleTimeout: IdleTimeout}
+}
+
+// Start starts the workers (when supervised), the health prober and every
+// listener, then returns. The internal router listens on the loopback address only.
+func (a *App) Start(ctx context.Context) error {
+	if a.pm != nil {
+		if err := a.pm.Start(ctx); err != nil {
+			return err
+		}
+	}
+	a.pool.Start(ctx)
+	if err := config.ValidateLoopbackAddr(a.cfg.InternalAddr); err != nil {
+		return err
+	}
+	public := a.BuildPublicHandler()
+	httpAddr := net.JoinHostPort("", strconv.Itoa(a.cfg.HTTPPort))
+	httpsAddr := net.JoinHostPort("", strconv.Itoa(a.cfg.HTTPSPort))
+	var servers []*http.Server
+	var tlsSrv *http.Server
+	switch a.tls.mode {
+	case proxy.TLSModeDirect:
+		bundle, err := proxy.BuildCertmagicConfig(proxy.TLSOptions{Mode: a.tls.mode, IsProduction: a.cfg.IsProduction, Domain: a.cfg.TLSDomain,
+			DataDir: a.cfg.DataDir, Email: a.tls.email, Staging: a.tls.staging, HTTPSPort: a.cfg.HTTPSPort})
+		if err != nil {
+			return err
+		}
+		a.bundle = bundle
+		if err := bundle.Manage(ctx); err != nil {
+			return errors.New("gateway: certificate management failed")
+		}
+		tlsSrv = newServer(httpsAddr, public)
+		tlsSrv.TLSConfig = bundle.TLSConfig()
+		redirect := proxy.HTTPChallengeOrRedirectHandler(bundle.Issuer.HandleHTTPChallenge, a.cfg.TLSDomain, a.cfg.HTTPSPort, false)
+		servers = append(servers, tlsSrv, newServer(httpAddr, redirect))
+	default:
+		servers = append(servers, newServer(httpAddr, public))
+	}
+	servers = append(servers, newServer(a.cfg.InternalAddr, a.BuildInternalHandler()))
+
+	listeners := make([]net.Listener, 0, len(servers))
+	for _, s := range servers {
+		ln, err := net.Listen("tcp", s.Addr)
+		if err != nil {
+			for _, l := range listeners {
+				_ = l.Close()
+			}
+			return errors.New("gateway: cannot bind " + s.Addr)
+		}
+		listeners = append(listeners, ln)
+	}
+	a.mu.Lock()
+	a.servers = servers
+	a.mu.Unlock()
+	for i, s := range servers {
+		go func(s *http.Server, ln net.Listener) {
+			if s == tlsSrv {
+				_ = s.ServeTLS(ln, "", "")
+				return
+			}
+			_ = s.Serve(ln)
+		}(s, listeners[i])
+	}
+	return nil
+}
+
+// Run starts the gateway and blocks until ctx ends, then shuts down.
+func (a *App) Run(ctx context.Context) error {
+	if err := a.Start(ctx); err != nil {
+		sctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		_ = a.Shutdown(sctx)
+		return err
+	}
+	<-ctx.Done()
+	sctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	return a.Shutdown(sctx)
+}
+
+// Phases returns the shutdown phases that ran, in order.
+func (a *App) Phases() []string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return append([]string(nil), a.phases...)
+}
+
+func (a *App) phase(name string) {
+	a.mu.Lock()
+	a.phases = append(a.phases, name)
+	a.mu.Unlock()
+}
+
+// Shutdown runs listeners, background_loops, drain_workers and db_cache in that
+// order, each exactly once. Calling it again returns the first result.
+func (a *App) Shutdown(ctx context.Context) error {
+	a.shutOnce.Do(func() {
+		var errs []error
+		// 1. Stop accepting and finish in-flight requests.
+		a.phase(PhaseListeners)
+		a.mu.Lock()
+		servers := a.servers
+		a.mu.Unlock()
+		for _, s := range servers {
+			if err := s.Shutdown(ctx); err != nil {
+				errs = append(errs, err)
+				_ = s.Close()
+			}
+		}
+		// 2. Stop probes, SWR refreshes, version polling and certificate maintenance.
+		a.phase(PhaseBackgroundLoops)
+		a.pool.Close()
+		a.cache.Close()
+		if a.bundle != nil {
+			a.bundle.Close()
+		}
+		// 3. Quiesce and stop the workers.
+		a.phase(PhaseDrainWorkers)
+		if a.pm != nil {
+			if err := a.pm.Stop(ctx); err != nil {
+				errs = append(errs, err)
+			}
+		}
+		// 4. Close the databases and the L2 store last.
+		a.phase(PhaseDBCache)
+		a.closeAll()
+		a.shutErr = errors.Join(errs...)
+	})
+	return a.shutErr
+}
+
+var _ proxy.PurgeCache = (*cache.TwoTierCache)(nil)
+
+// Cache exposes the cache for wiring tests.
+func (a *App) Cache() *cache.TwoTierCache { return a.cache }
