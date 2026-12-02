@@ -7,6 +7,8 @@ const dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const nextConfig: NextConfig = {
   output: 'standalone',
+  // The public-plane CSP hook must hash plaintext HTML, so Next must not gzip below it. The gateway compresses.
+  compress: false,
   outputFileTracingRoot: path.join(dirname, '../../'),
   outputFileTracingExcludes: {
     '*': ['../../data/**/*', '../../starters/**/*', '../../spikes/**/*'],
