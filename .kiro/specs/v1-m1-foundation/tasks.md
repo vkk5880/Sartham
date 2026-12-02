@@ -180,7 +180,7 @@ The plan files under `/docs/plans/milestone-v1-m1/` stay authoritative for step-
     - _Requirements: 13.1, 13.2, 13.9_
     - _Plan: /docs/plans/milestone-v1-m1/task-1.4-cms-mode-auth/task-1.4.1a-frontend-route-group.md_
 
-  - [ ] 1.4.1b Payload route group
+  - [x] 1.4.1b Payload route group
     - **Files:** `/apps/cms/src/app/(payload)/admin/[[...segments]]/page.tsx`, `/apps/cms/src/app/(payload)/api/[...slug]/route.ts`, `/apps/cms/tests/route-groups.test.ts`.
     - **Depends on:** 1.4.1a. **Branch:** `wt/1.4.1b`
     - **Tests first:** the admin page exists, default-exports a component and does not import `importMap.js`; the API route exports `GET`, `POST`, `PATCH`, `PUT`, `DELETE`, `OPTIONS` through `@payloadcms/next/routes`; there is no `(payload)/layout.tsx` wired to a missing import map; `(frontend)` has no `@payloadcms/*` import or CSS.
@@ -191,7 +191,7 @@ The plan files under `/docs/plans/milestone-v1-m1/` stay authoritative for step-
     - _Requirements: 13.3, 13.4, 13.9_
     - _Plan: /docs/plans/milestone-v1-m1/task-1.4-cms-mode-auth/task-1.4.1b-payload-route-group.md_
 
-  - [ ] 1.4.2 CMS_MODE tri-mode proxy
+  - [x] 1.4.2 CMS_MODE tri-mode proxy
     - **Files:** `/apps/cms/src/lib/cms-mode.ts`, `/apps/cms/src/proxy.ts`, `/apps/cms/tests/cms-mode-lib.test.ts`.
     - **Depends on:** 1.4.1b. **Branch:** `wt/1.4.2`
     - **Tests first:** `getCmsMode()` returns `visual` only for `undefined` or `''`, the exact values otherwise, and throws for `headles`, `invalid`, `VISUAL`. In `visual`, `/`, `/blog/post-1` and `/admin` are not blocked. In `headless` and `studio`, `/` and `/blog/post-1` are blocked and `/admin`, `/admin/collections/posts`, `/api/posts`, `/api/health`, `/_next/static/app.js`, `/favicon.ico` are not. Blocked lookalikes: `/adminx`, `/api-docs`, `/_nextfoo`, `/favicon.ico.txt`. Allowed after normalization: `//admin/`, `/admin///`, `/api/posts/`. Traversal and encoding cannot bypass blocking: `/admin/../posts`, `/admin/%2e%2e/posts`, `/%61dminx`, `/%ZZ`, `/%61dmin`. `proxy` and `config` are exported; blocked paths get `404` with `Cache-Control: no-store`, allowed paths `NextResponse.next()`. Property tests: `normalizePathname` idempotence, and mode gating partitions paths (Properties 6 and 7).
@@ -202,7 +202,7 @@ The plan files under `/docs/plans/milestone-v1-m1/` stay authoritative for step-
     - _Requirements: 14.1-14.10_
     - _Plan: /docs/plans/milestone-v1-m1/task-1.4-cms-mode-auth/task-1.4.2-cms-mode-middleware.md_
 
-  - [ ] 1.4.2a Internal HMAC verifier
+  - [x] 1.4.2a Internal HMAC verifier
     - **Files:** `/apps/cms/src/lib/lifecycle/hmac.ts`, `/apps/cms/tests/hmac.test.ts`.
     - **Depends on:** 1.4.2. **Branch:** `wt/1.4.2a`
     - **Tests first:** missing, empty, whitespace and under-32-character `INTERNAL_HMAC_SECRET` fails closed on sign and verify. Bodies up to `65536` bytes pass and `65537` are rejected before hashing. Uppercase, 63-, 65-character and non-hex signatures are rejected without `RangeError`. Timestamps at `now`, `now - 30`, `now + 30` pass; `now - 31`, `now + 31`, floats and non-numeric fail. First nonce passes, second fails; a custom async `NonceStore` set through `setSharedNonceStore` receives `claim(<purpose>:<nonce>, ttl >= 60)`. Flipping purpose (`quiesce` to `internal_service`), method, path or one body byte invalidates the signature. Purposes with whitespace or `:` are rejected. Golden vectors (fixed secret and inputs) give the exact body digest, `v1` canonical string and 64-character digest. Property test: sign-then-verify round trip and single-field mutation rejection (Property 5).
@@ -213,7 +213,7 @@ The plan files under `/docs/plans/milestone-v1-m1/` stay authoritative for step-
     - _Requirements: 15.1-15.15_
     - _Plan: /docs/plans/milestone-v1-m1/task-1.4-cms-mode-auth/task-1.4.2a-internal-hmac-verifier.md_
 
-  - [ ] 1.4.3 Stateless access control
+  - [x] 1.4.3 Stateless access control
     - **Files:** `/apps/cms/src/lib/auth/access.ts`, `/apps/cms/tests/access.test.ts`.
     - **Depends on:** 1.4.2a. **Branch:** `wt/1.4.3`
     - **Tests first:** `isAdmin` true only for `superadmin`; `isEditorOrAdmin` true for `superadmin` and `editor`, false for `member`, null and malformed `roles`; `isAuthenticated` and `isPublic`; the legacy singular `role` is read only when `roles` is `undefined`. `isInternalOrAdmin` delegates to `verifyInternalHmac` with `purpose: 'internal_service'` and rejects missing, forged, expired, replayed and wrong-purpose (`quiesce`) signatures. Field guards and `sanitizePublicUserRelation` deny `email`, tokens, `sessions`, `roles` to public and non-admin callers (Property 8). `withUserAccess` and `assertSafeLocalApiContext` require `overrideAccess: false` with an explicit user, and reject `overrideAccess: true` without `allowSystemOverride: true` and a non-empty `internalReason`. `PAYLOAD_AUTH_CONTRACT` records order `JWT`, `Bearer`, cookie, `payload-token`, per-request hydration, `7200` s. Cookie options require `HttpOnly`, `SameSite=Lax`, `Secure` in production; `isTrustedOriginForCookieMutation` checks `Origin` and `Sec-Fetch-Site`.
@@ -224,7 +224,7 @@ The plan files under `/docs/plans/milestone-v1-m1/` stay authoritative for step-
     - _Requirements: 16.1-16.14_
     - _Plan: /docs/plans/milestone-v1-m1/task-1.4-cms-mode-auth/task-1.4.3-stateless-access-control.md_
 
-  - [ ] 1.4.4 Route-policy and RBAC unit matrix
+  - [x] 1.4.4 Route-policy and RBAC unit matrix
     - **Files:** `/apps/cms/tests/cms-mode-policy.test.ts` (tests only).
     - **Depends on:** 1.4.3. **Branch:** `wt/1.4.4`
     - **Tests first:** a `createProxyRequest(path, headers)` helper builds `NextRequest` objects. Cover `headless` (404 for `/`, `/posts/welcome`, `/blog/post-1`; pass-through for `/admin`, `/admin/collections/posts`, `/api/posts`, `/api/health`, `/_next/static/chunk.js`, `/favicon.ico`), `studio`, `visual` and the unset or empty default, invalid modes (`headles`, `invalid`, `PRODUCTION`) throwing, the normalization and segment-boundary matrix (`/adminx`, `/api-docs`, `/_nextdata`, `/favicon.ico.bak`, `//admin/`, `/admin///`, `///api/health/`, `/admin/../posts`, `/admin/%2e%2e/posts`, `/%61dmin`, `/%61dminx`, `/%ZZ`), and pure RBAC and shared-HMAC guard cases with mock `PayloadRequest` objects (null, `member`, `editor`, `superadmin`, missing, forged, replayed HMAC).
