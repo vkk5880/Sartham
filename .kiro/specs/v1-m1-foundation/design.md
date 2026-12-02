@@ -496,6 +496,7 @@ Applied from `/.kiro/steering/version-overrides.md`. Only versions changed. No b
 | `@types/react` / `@types/react-dom` | `19.0.2` | `19.3.3` / `19.3.0` |
 | `tsx` | `4.19.2` | `4.23.15` |
 | `glob` | `11.0.1` | `15.0.0` |
+| `@lhci/cli` | `0.15.1` | `0.15.1` (held back; `0.16.1` fails `pnpm check:licenses`) |
 
 The locked manifests, `pnpm-lock.yaml`, `go.mod` and `go.sum` now hold these pins (commit `chore(deps): apply version overrides`).
 
