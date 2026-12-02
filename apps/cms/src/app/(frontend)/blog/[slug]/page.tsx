@@ -13,7 +13,10 @@ import {
   resolveNavigationData,
   type EditorialPayloadLike,
 } from '@/lib/themes/editorialMapper';
-import { constructArticleMetadata } from '@/lib/seo/metadata';
+import { LexicalRenderer } from '@/components/lexical/LexicalRenderer';
+import { resolveDynamicMetadata } from '@/features/seo/onRequest';
+import { buildBreadcrumbJsonLd, buildNewsArticleJsonLd, serializeJsonLd } from '@/features/seo/jsonLd';
+import { PaywallBarrierIsland } from '@/features/paywalls/client';
 
 export interface BlogPostPageProps {
   params: Promise<{ slug: string }>;
@@ -61,10 +64,59 @@ function toPaywallSafePostRecord(doc: Rec): Rec {
   return rest;
 }
 
-function siteUrl(): string {
-  return (
-    process.env.NEXT_PUBLIC_SERVER_URL || process.env.NEXT_PUBLIC_SITE_URL || process.env.CMS_PUBLIC_URL || 'http://localhost:3000'
-  ).replace(/\/+$/, '');
+/**
+ * Validated site origin (R032). Never derived from request headers; localhost is allowed only
+ * outside the production runtime. Malformed non-empty values always throw.
+ */
+function resolveValidatedSiteUrl(settingsUrl: unknown): string {
+  const candidates = [settingsUrl, process.env.NEXT_PUBLIC_SERVER_URL].filter(
+    (v): v is string => typeof v === 'string' && v.trim() !== '',
+  );
+  for (const raw of candidates) {
+    let url: URL;
+    try {
+      url = new URL(raw.trim());
+    } catch {
+      throw new Error(`[SEO CONFIG ERROR] Invalid site URL: ${JSON.stringify(raw)}`);
+    }
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+      throw new Error(`[SEO CONFIG ERROR] Site URL must use http or https: ${JSON.stringify(raw)}`);
+    }
+    return `${url.origin}${url.pathname}`.replace(/\/+$/, '');
+  }
+  const productionRuntime = process.env.NODE_ENV === 'production' && process.env.NEXT_PHASE !== 'phase-production-build';
+  if (productionRuntime) {
+    throw new Error('[SEO CONFIG ERROR] SiteSettings.siteUrl or NEXT_PUBLIC_SERVER_URL must be set in production.');
+  }
+  return 'http://localhost:3000';
+}
+
+async function readGlobalSafe(payload: Payload, slug: string): Promise<Rec | undefined> {
+  try {
+    const g = await (payload as unknown as { findGlobal: (a: Rec) => Promise<Rec> }).findGlobal({
+      slug,
+      overrideAccess: false,
+      depth: 0,
+    });
+    return g && typeof g === 'object' ? g : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+async function findActiveTiers(payload: Payload): Promise<unknown[]> {
+  try {
+    const res = await payload.find({
+      collection: 'subscription-tiers',
+      where: { active: { equals: true } },
+      overrideAccess: false,
+      depth: 0,
+      limit: 50,
+    } as never);
+    return res.docs as unknown[];
+  } catch {
+    return [];
+  }
 }
 
 async function findPublishedPost(payload: Payload, slug: string): Promise<Rec | null> {
@@ -98,11 +150,34 @@ export async function generateMetadata({ params }: BlogPostPageProps): Promise<M
   const slug = normalizeSlug((await params).slug);
   if (!slug) notFound();
   const payload = await getPayload({ config });
+  const siteSettings = await readGlobalSafe(payload, 'site-settings');
+  const siteUrl = resolveValidatedSiteUrl(siteSettings?.siteUrl);
   const doc = await findPublishedPost(payload, slug);
   if (!doc) notFound();
+  const seoSettings = await readGlobalSafe(payload, 'seo-settings');
   const article = mapPayloadPostToArticle(doc);
-  delete (article as { content?: unknown }).content;
-  return constructArticleMetadata({ article, siteUrl: siteUrl(), siteName: 'Sartham' });
+  const isPaid = doc.isPaid !== false;
+  // Only the manual excerpt feeds SEO; body and AST-derived teasers never do (R031).
+  const manualExcerpt = typeof doc.excerpt === 'string' && doc.excerpt.trim() !== '' ? doc.excerpt : undefined;
+  return resolveDynamicMetadata({
+    pathname: `/blog/${slug}`,
+    siteUrl,
+    siteName: typeof siteSettings?.siteName === 'string' && siteSettings.siteName ? siteSettings.siteName : 'Sartham',
+    doc: {
+      title: article.title,
+      slug,
+      excerpt: manualExcerpt,
+      description: manualExcerpt,
+      featuredImage: article.featuredImage,
+      publishedAt: article.publishedAt,
+      updatedAt: article.updatedAt,
+      isPaid,
+      meta: doc.meta,
+    },
+    seoDefaults: seoSettings,
+    siteDefaults: siteSettings,
+    openGraphType: 'article',
+  } as never);
 }
 
 export default async function BlogPostPage({ params }: BlogPostPageProps) {
@@ -110,6 +185,9 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
   if (!slug) notFound();
 
   const payload = await getPayload({ config });
+  const siteSettings = await readGlobalSafe(payload, 'site-settings');
+  const siteUrl = resolveValidatedSiteUrl(siteSettings?.siteUrl);
+  const siteName = typeof siteSettings?.siteName === 'string' && siteSettings.siteName ? siteSettings.siteName : 'Sartham';
   const doc = await findPublishedPost(payload, slug);
   if (!doc) notFound();
   const related = await findRelatedPosts(payload, slug);
@@ -129,16 +207,49 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
     return card;
   });
 
+  const isPaid = doc.isPaid !== false;
+  const canonicalUrl = `${siteUrl}/blog/${slug}`;
+  const seoArticle = { ...article } as typeof article;
+  delete (seoArticle as { content?: unknown }).content;
+
+  const jsonLd = serializeJsonLd([
+    buildNewsArticleJsonLd({ article: seoArticle, canonicalUrl, siteName } as never),
+    buildBreadcrumbJsonLd([
+      { name: 'Home', url: siteUrl },
+      { name: 'Blog', url: `${siteUrl}/blog` },
+      { name: seoArticle.title, url: canonicalUrl },
+    ]),
+  ]);
+
+  let paywallSlot: React.ReactNode = undefined;
+  let body: React.ReactNode = undefined;
+  if (isPaid) {
+    const tiers = await findActiveTiers(payload);
+    paywallSlot = (
+      <PaywallBarrierIsland articleSlug={slug} articleTitle={seoArticle.title} tiers={tiers as never} loginHref="/login" />
+    );
+  } else {
+    body = (
+      <LexicalRenderer data={doc.content} typesetSize={settings.typesetSize} typesetLeading={settings.typesetLeading} />
+    );
+  }
+
   const Template =
     settings.postLayout === 'post-banner' ? PostBanner : settings.postLayout === 'post-simple' ? PostSimple : PostLayout;
 
   return (
-    <Template
-      article={article}
-      navigation={navigation}
-      settings={settings}
-      relatedPosts={relatedPosts}
-      inlineEdit={false}
-    />
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />
+      <Template
+        article={article}
+        navigation={navigation}
+        settings={settings}
+        relatedPosts={relatedPosts}
+        inlineEdit={false}
+        paywallSlot={paywallSlot}
+      >
+        {body}
+      </Template>
+    </>
   );
 }
