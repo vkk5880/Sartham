@@ -260,7 +260,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. `tests/
     - **Commit:** `test(setup): add 5x2 dual-DB wizard integration and <30s performance gate`
     - _Requirements: 12.1-12.8_
     - _Plan: /docs/plans/milestone-v1-m6/task-6.3-setup-wizard-ui-and-e2e/task-6.3.3a-dual-db-integration-and-perf-gate.md_
-  - [ ] 3.3b 6.3.3b Playwright WCAG 2.2 AA, keyboard-only and post-install HTTP `404` E2E
+  - [x] 3.3b 6.3.3b Playwright WCAG 2.2 AA, keyboard-only and post-install HTTP `404` E2E
     - **Files:** `/apps/cms/tests/setup_wizard.spec.ts`.
     - **Depends on (merge order only):** 3.1, 3.2, 3.3a. Reads `runMigrations` and `/api/health` from M1. **Wave:** 2. **Branch:** `wt/6.3.3b`
     - **Upstream not yet on main:** none beyond the wizard tasks. The spec runs only at the checkpoint after `pnpm --filter cms build`.
