@@ -406,6 +406,44 @@ func TestHardRevocationPropagatesL2Errors(t *testing.T) {
 	}
 }
 
+func TestHardRevocationRoutePatterns(t *testing.T) {
+	l2 := diskL2(t)
+	c := newTestCache(t, func(c *TwoTierConfig) { c.L2 = l2 })
+	mustStore(t, c, "rsc=false:h/blog/a?|ae=gzip", "/blog/a", "a")
+	mustStore(t, c, "rsc=true:h/blog/a?|ae=gzip", "/blog/a", "a-rsc")
+	mustStore(t, c, "rsc=false:h/blog/b/c?|ae=gzip", "/blog/b/c", "bc")
+	mustStore(t, c, "rsc=false:h/products/shoes?|ae=gzip", "/products/shoes", "shoes")
+	mustStore(t, c, "rsc=false:h/about?|ae=gzip", "/about", "about")
+	tok := c.Begin()
+	if err := c.InvalidateRoutePatterns(context.Background(), []string{"/blog/*", "/products/:slug"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range []string{"rsc=false:h/blog/a?|ae=gzip", "rsc=true:h/blog/a?|ae=gzip", "rsc=false:h/blog/b/c?|ae=gzip", "rsc=false:h/products/shoes?|ae=gzip"} {
+		if c.Lookup(context.Background(), k, nil).Hit {
+			t.Errorf("%s must be revoked", k)
+		}
+		if _, ok, _ := l2.Get(context.Background(), k); ok {
+			t.Errorf("%s must be gone from L2", k)
+		}
+	}
+	if !c.Lookup(context.Background(), "rsc=false:h/about?|ae=gzip", nil).Hit {
+		t.Fatal("non-matching pages must survive")
+	}
+	if ok, _ := c.Store(context.Background(), tok, "rsc=false:h/blog/z?|ae=gzip", "/blog/z", page("late"), time.Minute); ok {
+		t.Fatal("a load begun before the pattern revoke must not repopulate")
+	}
+	// An entry that only L2 still holds is hidden by the fence.
+	e := page("ghost")
+	e.Path, e.StoredAtUnixNano, e.Version = "/blog/ghost", 1, 0
+	_ = l2.Set(context.Background(), "rsc=false:h/blog/ghost?|ae=gzip", e, time.Minute)
+	if c.Lookup(context.Background(), "rsc=false:h/blog/ghost?|ae=gzip", nil).Hit {
+		t.Fatal("a revoked L2-only entry must never be served")
+	}
+	if err := c.InvalidateRoutePatterns(context.Background(), []string{"blog"}); err == nil {
+		t.Fatal("an invalid pattern must be reported")
+	}
+}
+
 func TestPathMatchesPattern(t *testing.T) {
 	yes := [][2]string{{"/blog/*", "/blog/a"}, {"/blog/*", "/blog/a/b"}, {"/products/:slug", "/products/x"}, {"/a/b", "/a/b"}, {"/", "/"}}
 	no := [][2]string{{"/blog/*", "/blog"}, {"/products/:slug", "/products/x/y"}, {"/a/b", "/a"}, {"/a", "/a/b"}, {"/", "/x"}}
