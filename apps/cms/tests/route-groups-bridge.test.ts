@@ -116,7 +116,10 @@ describe('(frontend) isolation', () => {
       const src = read(file);
       expect(src, file).not.toMatch(/@payloadcms\//);
       expect(src, file).not.toMatch(/@payload-config|payload\.config|from 'payload'/);
-      expect(src, file).not.toMatch(/import\s+['"][^'"]+\.css['"]/);
+      // Only the frontend-only sibling stylesheet is allowed (M2A req. 10).
+      const withoutAllowed = src.replace(/^import '\.\/globals\.css';\s*$/m, '');
+      expect(withoutAllowed, file).not.toMatch(/import\s+['"][^'"]+\.css['"]/);
+      expect(src, file).not.toMatch(/custom\.css|\(payload\)/);
     }
   });
 });
