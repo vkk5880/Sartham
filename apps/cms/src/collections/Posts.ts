@@ -4,9 +4,12 @@ import type {
   CollectionAfterReadHook,
   CollectionConfig,
   FieldAccess,
+  FieldHook,
 } from 'payload';
+import { ValidationError } from 'payload';
 import { canReadPublishedVersions } from '@/collections/Pages';
-import { createLexicalEditor } from '@/fields/lexicalEditor';
+import { createLexicalEditor, findUnsafeLexicalContent } from '@/fields/lexicalEditor';
+import { findUnsafeJsonLdUrl } from '@/lib/seo/jsonLd';
 import { isAdmin, isEditorOrAdmin, sanitizePublicUserRelation } from '@/lib/auth/access';
 import { schedulePostCommitPurge } from '@/lib/cache/purge';
 import { ensureUniqueDuplicateSlug, forceDuplicateDraftBeforeOperation } from '@/hooks/duplicateSlug';
@@ -37,6 +40,25 @@ export function validatePostSlug(value: string | null | undefined): true | strin
 export function normalizePostPath(slug: string): string {
   return `/blog/${String(slug ?? '').trim().replace(/^\/+|\/+$/g, '')}`;
 }
+
+function rejectField(path: string, message: string): never {
+  throw new ValidationError({ collection: 'posts', errors: [{ path, message }] });
+}
+
+/** Rejects unsafe URLs, raw script and unsafe HTML in Lexical content on save and publish. */
+export const validatePostContentSafety: FieldHook = ({ value }) => {
+  const problem = findUnsafeLexicalContent(value);
+  if (problem) rejectField('content', problem);
+  return value;
+};
+
+/** Rejects an unsafe featured image URL that feeds JSON-LD. A bare id or missing value passes. */
+export const validatePostJsonLdUrls: FieldHook = ({ value }) => {
+  const url = value && typeof value === 'object' ? (value as { url?: unknown }).url : undefined;
+  const problem = findUnsafeJsonLdUrl({ 'Featured image URL': url });
+  if (problem) rejectField('featuredImage', problem);
+  return value;
+};
 
 /** Fail closed. Only editors and admins read paid content, or free content whose flag is verifiably `false`. */
 export const canReadPostContent: FieldAccess = ({ req, doc, siblingData }) => {
@@ -160,8 +182,19 @@ export const Posts: CollectionConfig = {
       },
     },
     { name: 'excerpt', type: 'textarea' },
-    { name: 'content', type: 'richText', editor: createLexicalEditor(), access: { read: canReadPostContent } },
-    { name: 'featuredImage', type: 'upload', relationTo: 'media' },
+    {
+      name: 'content',
+      type: 'richText',
+      editor: createLexicalEditor(),
+      access: { read: canReadPostContent },
+      hooks: { beforeValidate: [validatePostContentSafety] },
+    },
+    {
+      name: 'featuredImage',
+      type: 'upload',
+      relationTo: 'media',
+      hooks: { beforeValidate: [validatePostJsonLdUrls] },
+    },
     { name: 'publishedAt', type: 'date' },
     { name: 'tags', type: 'json' },
     { name: 'categories', type: 'json' },
