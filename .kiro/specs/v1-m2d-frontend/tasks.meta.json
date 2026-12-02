@@ -1,0 +1,407 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 2D.1.1 `ThemeToggle`, `SearchTrigger` and `SkipToContent`": [
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796229560542
+      },
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796229618279
+      },
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796229901960
+      }
+    ],
+    "1.2 2D.1.2 `MobileDrawer` and semantic `Footer`": [
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796229560545
+      },
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796229618329
+      },
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796229902617
+      }
+    ],
+    "1.3 2D.1.3 `Header` with three layouts and `SearchModalIsland`": [
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796229560548
+      },
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796229618855
+      },
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796229903315
+      }
+    ],
+    "2.1 2D.2.1 `editorialNewsroomManifest` and `editorialMapper`": [
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796229560551
+      },
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796229619542
+      },
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796229903971
+      }
+    ],
+    "2.2 2D.2.2 `ArticleCard` and `AuthorCard`": [
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796229560559
+      },
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796229909620
+      },
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796229984593
+      }
+    ],
+    "2.3 2D.2.3 `PostHero` and `ReadingProgress`": [
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796229560566
+      },
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796229910233
+      },
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796229985164
+      }
+    ],
+    "2.4 2D.2.4 `NewsletterCallout` and `PaywallCTA`": [
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796229560569
+      },
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796229619782
+      },
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796229904312
+      }
+    ],
+    "2.5 2D.2.5 `RelatedPosts` and `Archive` template": [
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796229560576
+      },
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796229910442
+      },
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796229985511
+      }
+    ],
+    "3. 2D.3 Templates, public editorial routes and Dual-Bridge preview": [
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796229560581
+      },
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796229996088
+      },
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796230644566
+      }
+    ],
+    "3.7a 2D.3.7a Preview `Home` and `BlogIndex` (`/__preview`, `/__preview/blog`)": [
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796229560584
+      },
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796230017760
+      },
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796230283346
+      }
+    ],
+    "3.7b 2D.3.7b Preview post detail (`/__preview/blog/[slug]`)": [
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796229560588
+      },
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796230302714
+      },
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796230631214
+      }
+    ],
+    "3.1 2D.3.1 `PostLayout` and `PostBanner`": [
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796229560591
+      },
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796230009998
+      },
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796230281072
+      }
+    ],
+    "3.2 2D.3.2 `PostSimple` and `BlogIndex`": [
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796229560593
+      },
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796230016798
+      },
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796230281390
+      }
+    ],
+    "3.3 2D.3.3 `Home` template, cache-pure `(frontend)/page.tsx` and chrome E2E": [
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796229560596
+      },
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796230016894
+      },
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796230283058
+      }
+    ],
+    "3.4 2D.3.4 `Posts` draft lockout and `/blog`, `/blog/[slug]` routes": [
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796229560599
+      },
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796230017361
+      },
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796230282420
+      }
+    ],
+    "3.5 2D.3.5 `/blog/[slug]` prose, JSON-LD, metadata and paywall slot": [
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796229560602
+      },
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796230301053
+      },
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796230475512
+      }
+    ],
+    "3.6 2D.3.6 `/blog/tag/[slug]`, `/blog/author/[slug]` and editorial E2E": [
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796229560605
+      },
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796230301708
+      },
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796230475542
+      }
+    ],
+    "4.1 2D.4.1 Bind `getEditableFieldProps` in `PostHero`": [
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796229560607
+      },
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796230303658
+      },
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796230476008
+      }
+    ],
+    "4.2 2D.4.2 Bind `getEditableFieldProps` in `ArticleCard` and `Header`": [
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796229560610
+      },
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796230481259
+      },
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796230631809
+      }
+    ],
+    "4.3 2D.4.3 Bind `Footer` and the inline-editor E2E": [
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796229560613
+      },
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796230481958
+      },
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796230632807
+      }
+    ],
+    "4.4 2D.4.4 `editorial-newsroom` barrel and cache-pure SSR audit": [
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796229560619
+      },
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796230482474
+      },
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796230633123
+      }
+    ],
+    "5. Checkpoint 2D: editorial newsroom theme sign-off": [
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796229560622
+      }
+    ],
+    "1. 2D.1 Newsroom chrome and WCAG 2.2 AA navigation": [
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796229903322
+      }
+    ],
+    "2. 2D.2 Manifest, mapper and editorial partials": [
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796229985516
+      }
+    ],
+    "3.7c 2D.3.7c Preview tag and author archives": [
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796230297366
+      },
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796230303356
+      },
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796230475550
+      }
+    ],
+    "4. 2D.4 Inline bindings, theme barrel and cache-pure SSR gate": [
+      {
+        "executionId": "6b6a86f0-2923-4968-9dd3-054a5877cf58",
+        "chatSessionId": "sess_859ec3a7-dbda-4780-ba79-5bbdb1b0f3f8",
+        "timestamp": 1796230633314
+      }
+    ]
+  }
+}
