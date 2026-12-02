@@ -122,7 +122,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. `tests/
     - **Commit:** `feat(setup): add shared archetype seed types and editorial-newsroom builder`
     - _Requirements: 5.1, 5.2, 5.4-5.6_
     - _Plan: /docs/plans/milestone-v1-m6/task-6.1-universal-archetype-seeds/task-6.1.1a-seed-types-and-editorial-archetype.md_
-  - [ ] 1.1b 6.1.1b `business-agency` builder
+  - [x] 1.1b 6.1.1b `business-agency` builder
     - **Files:** `/apps/cms/src/lib/setup/archetypes/businessAgencySeed.ts`, `/apps/cms/tests/setup_archetypes_business.test.ts`.
     - **Depends on (merge order only):** 1.1a (reads `ArchetypeSeedPlan`, `SeedBuildContext`). Reads M2A, M2C, M2D and M3 contracts. **Wave:** 0. **Branch:** `wt/6.1.1b`
     - **Upstream not yet on main:** M3 `FormDefinitionSchema` (stand-in schema in the test).
