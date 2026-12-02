@@ -1,4 +1,16 @@
-// Compilable admin catch-all shell. The Payload RootPage and generated import map are wired in task 1.4.1c.
-export default function AdminPage() {
-  return null;
+import type { Metadata } from 'next';
+import { generatePageMetadata, RootPage } from '@payloadcms/next/views';
+import config from '@/payload.config';
+import { importMap } from '../importMap.js';
+
+type PageProps = {
+  params: Promise<{ segments: string[] }>;
+  searchParams: Promise<{ [key: string]: string | string[] }>;
+};
+
+export const generateMetadata = ({ params, searchParams }: PageProps): Promise<Metadata> =>
+  generatePageMetadata({ config, params, searchParams });
+
+export default function AdminPage({ params, searchParams }: PageProps) {
+  return RootPage({ config, params, searchParams, importMap });
 }
