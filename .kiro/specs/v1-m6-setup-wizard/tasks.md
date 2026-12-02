@@ -135,7 +135,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. `tests/
     - **Commit:** `feat(setup): add business-agency archetype seed builder`
     - _Requirements: 5.3-5.6_
     - _Plan: /docs/plans/milestone-v1-m6/task-6.1-universal-archetype-seeds/task-6.1.1b-business-agency-archetype.md_
-  - [ ] 1.2a 6.1.2a `directory-listings` builder
+  - [x] 1.2a 6.1.2a `directory-listings` builder
     - **Files:** `/apps/cms/src/lib/setup/archetypes/directoryListingsSeed.ts`, `/apps/cms/tests/setup_archetype_directory.test.ts`.
     - **Depends on (merge order only):** 0.1, 1.1a. Reads M2A, M2C and M4 (`CustomSchemaDefinitionSchema`, `validator.ts`). **Wave:** 0. **Branch:** `wt/6.1.2a`
     - **Upstream not yet on main:** M4 `CustomSchemaDefinitionSchema` and the Door 2 compiler. The test uses stand-ins and is re-run against the real modules at the gate.
