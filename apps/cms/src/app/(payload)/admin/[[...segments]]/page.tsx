@@ -1,7 +1,10 @@
 import type { Metadata } from 'next';
 import { generatePageMetadata, RootPage } from '@payloadcms/next/views';
 import config from '@/payload.config';
-import { importMap } from '../importMap.js';
+import { createGuardedAdminImportMap } from '@/lib/admin/guardCustomAdminView';
+import { importMap as generatedImportMap } from '../importMap.js';
+
+const importMap = createGuardedAdminImportMap(generatedImportMap);
 
 type PageProps = {
   params: Promise<{ segments: string[] }>;

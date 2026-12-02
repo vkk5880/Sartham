@@ -11,6 +11,7 @@ import { Pages } from '@/collections/Pages';
 import { Posts } from '@/collections/Posts';
 import { TemplateRoutes } from '@/collections/TemplateRoutes';
 import { Users } from '@/collections/Users';
+import { createCmsPuckPlugin } from '@/features/puck/plugin';
 import { createLexicalEditor } from '@/fields/lexicalEditor';
 import { getDatabaseAdapter, runDatabasePreflight } from '@/db';
 import { ThemeTokens } from '@/globals/ThemeTokens';
@@ -98,4 +99,5 @@ export default buildConfig({
   },
   collections: applyPayloadLifecycleHooks(CORE_COLLECTIONS),
   globals: [ThemeTokens],
+  plugins: [createCmsPuckPlugin()],
 });
