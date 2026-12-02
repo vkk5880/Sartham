@@ -47,13 +47,7 @@ export interface SignInternalRequestInput {
   maxBodyBytes?: number;
 }
 
-export interface SignedInternalRequestHeaders {
-  'x-internal-version': string;
-  'x-internal-hmac': string;
-  'x-internal-timestamp': string;
-  'x-internal-nonce': string;
-  'x-internal-purpose': string;
-}
+export type SignedInternalRequestHeaders = Record<(typeof INTERNAL_HMAC_HEADERS)[keyof typeof INTERNAL_HMAC_HEADERS], string>;
 
 export interface SignedInternalRequestResult {
   version: typeof HMAC_ENVELOPE_VERSION;
