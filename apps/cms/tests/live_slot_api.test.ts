@@ -81,7 +81,13 @@ describe('/api/live-slots', () => {
     const res = await get('posts:views:2,posts:slug:1,users:password:1,users:email:1,users:name:auth,posts:views:auth');
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ values: {} });
-    expect(state.finds).toHaveLength(0);
+    // Only the allowlisted `posts:views:2` key can reach the DB (the draft is unknown until queried),
+    // and that read is published-only and selects nothing else.
+    expect(state.finds).toHaveLength(1);
+    const only = state.finds[0] as { collection: string; select: Record<string, true>; where: unknown };
+    expect(only.collection).toBe('posts');
+    expect(only.select).toEqual({ views: true });
+    expect(JSON.stringify(only.where)).toContain('"_status":{"equals":"published"}');
   });
 
   it('returns 400 for malformed, empty and oversized key sets', async () => {

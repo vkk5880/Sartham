@@ -102,6 +102,7 @@ describe('guarded /admin/puck-editor view', () => {
     expect(page).toContain('createGuardedAdminImportMap');
     const config = fs.readFileSync(path.join(root, 'payload.config.ts'), 'utf8');
     expect(config).toContain('createCmsPuckPlugin()');
-    expect(config).not.toMatch(/inline-editor/);
+    // 2C.6.1 registers the inline editor plugin next to Puck; Puck must stay registered first.
+    expect(config.indexOf('createCmsPuckPlugin()')).toBeLessThan(config.indexOf('createInlineVisualEditorPlugin()'));
   });
 });

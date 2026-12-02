@@ -21,11 +21,13 @@ describe('cache purity (source scan)', () => {
     });
   }
 
-  it('layout emits the token style tag and semantic body classes, with no import map', () => {
+  // 2C.7.4 adds the import map; it must come only from the serializer, never as an inline literal.
+  it('layout emits the token style tag and semantic body classes, with the import map from the serializer only', () => {
     expect(layoutSrc).toContain('id="cms-theme-tokens"');
     expect(layoutSrc).toContain('bg-background text-foreground');
     expect(layoutSrc).toContain("import './globals.css'");
-    expect(layoutSrc).not.toContain('importmap');
+    expect(layoutSrc).toContain('serializeThemeImportMap()');
+    expect(layoutSrc.match(/type="importmap"/g)?.length ?? 0).toBe(1);
   });
 });
 
