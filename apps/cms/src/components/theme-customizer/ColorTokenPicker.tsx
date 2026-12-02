@@ -46,10 +46,13 @@ function TokenInput({
   const [text, setText] = React.useState(committed)
   const [invalid, setInvalid] = React.useState(false)
 
-  React.useEffect(() => {
+  // Re-sync the draft when the committed value changes (state adjusted during render, not in an effect).
+  const [seenCommitted, setSeenCommitted] = React.useState(committed)
+  if (seenCommitted !== committed) {
+    setSeenCommitted(committed)
     setText(committed)
     setInvalid(false)
-  }, [committed])
+  }
 
   return (
     <label className="grid gap-1 text-xs">
