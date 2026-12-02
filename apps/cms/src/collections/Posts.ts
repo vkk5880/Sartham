@@ -6,6 +6,7 @@ import type {
   FieldAccess,
 } from 'payload';
 import { canReadPublishedVersions } from '@/collections/Pages';
+import { createLexicalEditor } from '@/fields/lexicalEditor';
 import { isAdmin, isEditorOrAdmin, sanitizePublicUserRelation } from '@/lib/auth/access';
 import { schedulePostCommitPurge } from '@/lib/cache/purge';
 import { ensureUniqueDuplicateSlug, forceDuplicateDraftBeforeOperation } from '@/hooks/duplicateSlug';
@@ -159,7 +160,7 @@ export const Posts: CollectionConfig = {
       },
     },
     { name: 'excerpt', type: 'textarea' },
-    { name: 'content', type: 'richText', access: { read: canReadPostContent } },
+    { name: 'content', type: 'richText', editor: createLexicalEditor(), access: { read: canReadPostContent } },
     { name: 'featuredImage', type: 'upload', relationTo: 'media' },
     { name: 'publishedAt', type: 'date' },
     { name: 'tags', type: 'json' },
