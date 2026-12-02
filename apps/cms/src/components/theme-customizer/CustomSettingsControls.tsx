@@ -185,7 +185,7 @@ function Control({
 }
 
 export function CustomSettingsControls({ schema, values, onChange }: CustomSettingsControlsProps) {
-  const entries = Object.entries(schema ?? {}).filter(([key]) => isSafeCustomSettingKey(key))
+  const entries = Object.entries<ThemeCustomSettingField>(schema ?? {}).filter(([key]) => isSafeCustomSettingKey(key))
   if (entries.length === 0) return null
 
   const groups = new Map<string, Array<[string, ThemeCustomSettingField]>>()

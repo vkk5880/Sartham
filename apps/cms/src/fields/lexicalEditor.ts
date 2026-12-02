@@ -1,3 +1,4 @@
+import type { CollectionSlug } from 'payload';
 import {
   BlockquoteFeature,
   BlocksFeature,
@@ -47,7 +48,7 @@ export function buildLexicalEditorFeatures(options: CreateLexicalEditorOptions =
     OrderedListFeature(),
     BlockquoteFeature(),
     HorizontalRuleFeature(),
-    LinkFeature({ enabledCollections: linkCollections }),
+    LinkFeature({ enabledCollections: linkCollections as CollectionSlug[] }),
     UploadFeature({ collections: { [uploadCollection]: { fields: [] } } }),
     EXPERIMENTAL_TableFeature(),
     BlocksFeature({ blocks }),

@@ -103,17 +103,14 @@ const SelectOptionsSchema = z.array(SafeCssTextSchema(64).min(1)).min(1).max(50)
 const FiniteNumber = z.number().refine(Number.isFinite, 'Number must be finite')
 const RangeUnitSchema = z.string().regex(/^[a-z%]{0,8}$/)
 
-function rangeShape(label: boolean) {
-  return {
-    type: z.literal('range'),
-    min: FiniteNumber,
-    max: FiniteNumber,
-    step: FiniteNumber.refine((n) => n > 0, 'step must be positive').optional(),
-    unit: RangeUnitSchema.optional(),
-    default: FiniteNumber,
-    cssVar: SafeCssVarNameSchema.optional(),
-    ...(label ? { label: LabelSchema, description: z.string().max(500).optional(), group: z.string().max(80).optional() } : {}),
-  }
+const rangeShape = {
+  type: z.literal('range'),
+  min: FiniteNumber,
+  max: FiniteNumber,
+  step: FiniteNumber.refine((n) => n > 0, 'step must be positive').optional(),
+  unit: RangeUnitSchema.optional(),
+  default: FiniteNumber,
+  cssVar: SafeCssVarNameSchema.optional(),
 }
 
 function checkRange(v: { min: number; max: number; default: number }, ctx: z.RefinementCtx) {
@@ -142,7 +139,7 @@ export const ThemeSettingSchema = z.discriminatedUnion('type', [
     })
     .strict()
     .superRefine(checkSelect),
-  z.object(rangeShape(false)).strict().superRefine(checkRange),
+  z.object(rangeShape).strict().superRefine(checkRange),
   z
     .object({
       type: z.literal('oklch'),
@@ -169,7 +166,7 @@ export const ThemeCustomSettingFieldSchema = z.discriminatedUnion('type', [
   z
     .object({ type: z.literal('boolean'), ...CustomMeta, default: z.boolean(), cssVar: SafeCssVarNameSchema.optional() })
     .strict(),
-  z.object(rangeShape(true)).strict().superRefine(checkRange),
+  z.object({ ...rangeShape, ...CustomMeta }).strict().superRefine(checkRange),
   z
     .object({
       type: z.literal('oklch'),

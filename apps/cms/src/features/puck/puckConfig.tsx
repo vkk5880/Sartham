@@ -1,3 +1,4 @@
+import type * as React from 'react'
 import type { ComponentConfig, Config, Field } from '@puckeditor/core'
 import { CollectionQuery } from '@/components/blocks/CollectionQuery'
 import { ContactForm } from '@/components/blocks/ContactForm'
@@ -26,7 +27,10 @@ const CATEGORIES = {
 } as const
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-type AnyComponent = ComponentConfig<any>
+type AnyComponent = Omit<ComponentConfig<any>, 'render'> & {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  render: (props: any) => React.ReactElement
+}
 
 const components: Record<string, AnyComponent> = {
   Hero: {

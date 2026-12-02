@@ -1,9 +1,15 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import postcss from 'postcss';
+import { createRequire } from 'node:module';
 import tailwindcss from '@tailwindcss/postcss';
 import { describe, expect, it } from 'vitest';
+
+// `postcss` is a dependency of `@tailwindcss/postcss`, not of this package: resolve it from there.
+const requireFromTailwind = createRequire(createRequire(import.meta.url).resolve('@tailwindcss/postcss'));
+const postcss = requireFromTailwind('postcss') as (plugins: unknown[]) => {
+  process(css: string, options: { from: string }): Promise<{ css: string }>;
+};
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const cssPath = path.resolve(here, '../src/app/(frontend)/globals.css');

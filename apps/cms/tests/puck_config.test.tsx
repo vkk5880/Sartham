@@ -28,7 +28,7 @@ describe('puckConfig', () => {
   })
 
   it.each(KEYS)('%s has mist|dusk|veil variants, valid defaults and renders', (key) => {
-    const component = puckConfig.components[key] as {
+    const component = puckConfig.components[key] as unknown as {
       fields: Record<string, { options?: { value: unknown }[] }>
       defaultProps: Record<string, unknown>
       render: (props: Record<string, unknown>) => React.ReactElement
