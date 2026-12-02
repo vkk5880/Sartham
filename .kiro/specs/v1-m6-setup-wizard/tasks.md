@@ -79,7 +79,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. `tests/
     - **Commit:** `feat(setup): add setup wizard Zod contracts, archetype metadata, and password validator`
     - _Requirements: 2.1-2.8_
     - _Plan: /docs/plans/milestone-v1-m6/task-6.0-lockfile-and-setup-contracts/task-6.0.1-setup-contracts-and-validation.md_
-  - [ ] 0.2 6.0.2 Atomic `.installed` lockfile, ownership-verified mutex and bootstrap token
+  - [x] 0.2 6.0.2 Atomic `.installed` lockfile, ownership-verified mutex and bootstrap token
     - **Files:** `/apps/cms/src/lib/setup/lockfile.ts`, `/apps/cms/src/lib/setup/bootstrapToken.ts`, `/apps/cms/scripts/reset-setup-token.ts`, `/apps/cms/package.json` (locked, check only), `/apps/cms/tests/setup_lockfile.test.ts`.
     - **Depends on (merge order only):** 0.1 (reads `InstalledLockMetadataSchema` and M1 `getCmsDataDir`, `ensureDataDirs`). **Wave:** 0. **Branch:** `wt/6.0.2`
     - **Upstream not yet on main:** none expected (`lib/paths.ts` is on `main`). If 0.1 is not merged, the test builds the metadata object inline.
@@ -298,6 +298,8 @@ Items found during implementation that belong to a later task or milestone go he
 - **FEATURES.md and later-used.md:** the plan upgrades (bootstrap token, DB singleton state, plugin-only payments) are carried in this spec. No new entry is written here because `/docs/` is read-only.
 - **Token printed to stdout:** Task 0.2 prints a new bootstrap token once to stdout, as the owner-approved design requires (D15). It stays out of HTTP responses, headers, `AuditLogs` and structured logs.
 - **Migrations and types:** M6 adds none. If the batch gate shows drift, regenerate `/apps/cms/src/payload-types.ts` and any migration pair on `main`.
+- **Task 0.2 / M2C and M2D e2e specs:** `cache_pure_ssr_matrix.spec.ts`, `inline_visual_editor.spec.ts`, `theme_chrome.spec.ts` and `theme_editorial_templates.spec.ts` call `writeInstalledLockfileAtomic({ installedAt, version: 1 })` without `archetype` and `siteName`. The strict `InstalledLockMetadataSchema` (Requirement 2.7) rejects that payload, so those Playwright specs need the two fields added by their owners (M2C, M2D). The writer's parameter type is widened so they typecheck.
+- **Task 0.2 / typecheck:** three `tsc` errors remain and belong to M2D (`__preview/page.tsx` `leadArticle`, editorial `Header.tsx` `MobileDrawerProps.links`, `theme_editorial_templates.spec.ts:319`).
 
 ## Notes
 
