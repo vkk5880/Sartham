@@ -107,11 +107,12 @@ describe('/api/setup before install', () => {
   });
 
   it('rejects cross-site requests with 403', async () => {
-    for (const headers of [
+    const crossSite: Array<Record<string, string>> = [
       { origin: 'https://evil.test' },
       { 'sec-fetch-site': 'cross-site' },
       { referer: 'https://evil.test/page' },
-    ]) {
+    ];
+    for (const headers of crossSite) {
       const { res } = await call(() => route.POST(post(validBody(), headers)));
       expect(res.status, JSON.stringify(headers)).toBe(403);
     }
