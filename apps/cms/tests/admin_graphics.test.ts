@@ -4,13 +4,13 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
-import { AdminIcon, AdminLogo } from '@/components/admin-shell/AdminGraphics';
+import { AdminIcon, AdminLogo, type AdminGraphicsProps } from '@/components/admin-shell/AdminGraphics';
 
 const serverProps = { payload: { secret: 'x' }, i18n: {}, user: { id: 1 }, permissions: {} };
 const SOURCE = readFileSync(resolve(__dirname, '../src/components/admin-shell/AdminGraphics.tsx'), 'utf8');
 
 describe('AdminLogo', () => {
-  const html = renderToStaticMarkup(createElement(AdminLogo, { ...serverProps, className: 'extra' }));
+  const html = renderToStaticMarkup(createElement<AdminGraphicsProps>(AdminLogo, { ...serverProps, className: 'extra' }));
 
   it('renders the wordmark and a 28px decorative svg inside .cms-admin-surface', () => {
     expect(html).toContain('cms-admin-surface');
@@ -33,7 +33,7 @@ describe('AdminLogo', () => {
 });
 
 describe('AdminIcon', () => {
-  const html = renderToStaticMarkup(createElement(AdminIcon, serverProps));
+  const html = renderToStaticMarkup(createElement<AdminGraphicsProps>(AdminIcon, serverProps));
 
   it('has role=img, aria-label, title and an sr-only label on the wrapper', () => {
     expect(html).toMatch(/^<span[^>]*role="img"/);
