@@ -48,6 +48,16 @@ export const BUILTIN_ADMIN_FEATURES: Set<AdminFeatureFlag> = new Set<AdminFeatur
   'undo',
 ]);
 
+/**
+ * `/admin/custom/*` route flags whose page files are mounted. Data-layer registration alone never
+ * enables `schema-builder` or `custom-ext`, so the nav never links to an unmounted route.
+ */
+export const MOUNTED_ADMIN_ROUTES: Set<AdminFeatureFlag> = new Set<AdminFeatureFlag>();
+
+export function isAdminRouteMounted(flag: AdminFeatureFlag): boolean {
+  return MOUNTED_ADMIN_ROUTES.has(flag);
+}
+
 function slugOf(entry: SlugEntry): string | undefined {
   return entry && typeof entry.slug === 'string' ? entry.slug : undefined;
 }
@@ -103,7 +113,7 @@ export function getAdminCapabilities(payloadOrSource: PayloadCapabilitySource): 
     if (builtin(flag)) enabled.add(flag);
   }
   for (const flag of ['schema-builder', 'custom-ext'] as const) {
-    if (builtin(flag) && hasSchemas) enabled.add(flag);
+    if (builtin(flag) && hasSchemas && isAdminRouteMounted(flag)) enabled.add(flag);
   }
   if (
     builtin('plugins') &&

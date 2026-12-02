@@ -1,17 +1,29 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   BUILTIN_ADMIN_FEATURES,
+  MOUNTED_ADMIN_ROUTES,
   getAdminCapabilities,
   type AdminFeatureFlag,
 } from '@/lib/admin/capabilities';
 import { getAdminNavGroups, type NavBuildContext } from '@/lib/admin/navConfig';
 
 const ORIGINAL_FEATURES = [...BUILTIN_ADMIN_FEATURES];
+const ORIGINAL_MOUNTED = [...MOUNTED_ADMIN_ROUTES];
 const ORIGINAL_MODE = process.env.CMS_MODE;
+
+/** Simulates the `/admin/custom/schema-builder` and `/admin/custom/ext/*` routes being mounted. */
+function mountSchemaRoutes(): void {
+  MOUNTED_ADMIN_ROUTES.add('schema-builder');
+  MOUNTED_ADMIN_ROUTES.add('custom-ext');
+}
+
+beforeEach(() => mountSchemaRoutes());
 
 afterEach(() => {
   BUILTIN_ADMIN_FEATURES.clear();
   for (const f of ORIGINAL_FEATURES) BUILTIN_ADMIN_FEATURES.add(f);
+  MOUNTED_ADMIN_ROUTES.clear();
+  for (const f of ORIGINAL_MOUNTED) MOUNTED_ADMIN_ROUTES.add(f);
   if (ORIGINAL_MODE === undefined) delete process.env.CMS_MODE;
   else process.env.CMS_MODE = ORIGINAL_MODE;
 });
@@ -203,6 +215,28 @@ describe('getAdminNavGroups', () => {
     });
     expect(groups.map((g) => g.id)).toEqual(['dashboard', 'posts']);
     expect(groups[1].items.map((i) => i.href)).toEqual(['/admin/collections/posts']);
+  });
+});
+
+describe('Door 1 route gating (4.1.3)', () => {
+  it('keeps schema-builder and custom-ext off while their routes are not mounted', () => {
+    MOUNTED_ADMIN_ROUTES.delete('schema-builder');
+    MOUNTED_ADMIN_ROUTES.delete('custom-ext');
+    const caps = getAdminCapabilities(fullSource());
+    expect(caps.enabledFeatures.has('schema-builder')).toBe(false);
+    expect(caps.enabledFeatures.has('custom-ext')).toBe(false);
+    const all = hrefs(getAdminNavGroups({
+      roles: ['superadmin'],
+      capabilities: caps,
+      customSchemas: [{ slug: 'properties', label: 'Properties', status: 'published' }],
+    }));
+    expect(all).not.toContain('/admin/custom/schema-builder');
+    expect(all).not.toContain('/admin/custom/ext/properties');
+  });
+
+  it('needs both registration and a mounted route', () => {
+    expect(getAdminCapabilities({ collections: [{ slug: 'posts' }] }).enabledFeatures.has('schema-builder')).toBe(false);
+    expect(getAdminCapabilities({ collections: [{ slug: '_custom_schemas' }] }).enabledFeatures.has('schema-builder')).toBe(true);
   });
 });
 
