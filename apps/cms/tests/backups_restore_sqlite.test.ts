@@ -116,11 +116,13 @@ function rebuild(mutate: (entries: TestEntry[]) => TestEntry[], name = 'tampered
 }
 const manifestOf = (entries: TestEntry[]) => JSON.parse(entries.find((e) => e.name === 'manifest.json')!.data.toString('utf8'));
 const withManifest = (entries: TestEntry[], m: unknown) => entries.map((e) => (e.name === 'manifest.json' ? { ...e, data: Buffer.from(JSON.stringify(m)) } : e));
-const stagingDirs = () => fs.readdirSync(os.tmpdir()).filter((n) => n.startsWith('cms-restore-verify-'));
+let stagingParent = '';
+const stagingDirs = () => fs.readdirSync(stagingParent).filter((n) => n.startsWith('cms-restore-verify-'));
 
 beforeEach(async () => {
   dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'cms-restore-')));
   outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cms-restore-out-'));
+  stagingParent = fs.mkdtempSync(path.join(os.tmpdir(), 'cms-restore-stage-'));
   process.env.CMS_DATA_DIR = dir;
   delete process.env.DB_DRIVER;
   dbPath = path.join(dir, 'cms.db');
@@ -141,6 +143,7 @@ afterEach(() => {
   resetBackupDrivers();
   fs.rmSync(dir, { recursive: true, force: true });
   fs.rmSync(outDir, { recursive: true, force: true });
+  fs.rmSync(stagingParent, { recursive: true, force: true });
 });
 
 function snapshotTree(root: string): string {
@@ -161,7 +164,7 @@ describe('verifySqliteBackupArchive', () => {
   it('verifies a real archive with row parity and leaves CMS_DATA_DIR untouched', async () => {
     const before = snapshotTree(dir);
     const stagingBefore = stagingDirs().length;
-    const res = await verifySqliteBackupArchive({ archivePath, sourceDbPath: dbPath });
+    const res = await verifySqliteBackupArchive({ archivePath, sourceDbPath: dbPath, stagingParent });
     expect(res).toMatchObject({ verified: true, driver: 'sqlite', manifestVersion: 1, recoveryScope: 'db_and_local_uploads', integrityCheck: 'ok', verifiedAssetsCount: 4 });
     expect(res.tableRowCounts).toMatchObject({ posts: 12, ext_events: 3 });
     expect(snapshotTree(dir)).toBe(before);
@@ -215,7 +218,7 @@ describe('verifySqliteBackupArchive', () => {
     ];
     for (const [label, mutate, pattern] of cases) {
       const file = rebuild(mutate, `${label.replace(/\s/g, '_')}.zip`);
-      const err = await verifySqliteBackupArchive({ archivePath: file }).catch((e) => e);
+      const err = await verifySqliteBackupArchive({ archivePath: file, stagingParent }).catch((e) => e);
       expect(err, label).toBeInstanceOf(Error);
       expect(String(err.message), label).toMatch(pattern);
     }

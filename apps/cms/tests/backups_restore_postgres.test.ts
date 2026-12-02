@@ -111,10 +111,12 @@ describe('verifyPostgresBackupArchive', () => {
     const hanging = spawnWith((c) => {
       c.ignoreTerm = true;
     });
-    await expect(verifyPostgresBackupArchive({ archivePath, spawnFn: hanging, timeoutMs: 30 })).rejects.toThrow(/timed out/);
+    const stagingParent = fs.mkdtempSync(path.join(os.tmpdir(), 'cms-pgverify-stage-'));
+    await expect(verifyPostgresBackupArchive({ archivePath, spawnFn: hanging, timeoutMs: 30, stagingParent })).rejects.toThrow(/timed out/);
+    expect(fs.readdirSync(stagingParent)).toEqual([]);
+    fs.rmSync(stagingParent, { recursive: true, force: true });
     await new Promise((r) => setTimeout(r, 2100));
     expect(children.at(-1)!.child.kills).toEqual(['SIGTERM', 'SIGKILL']);
-    expect(fs.readdirSync(os.tmpdir()).filter((n) => n.startsWith('cms-restore-verify-') && fs.statSync(path.join(os.tmpdir(), n)).mtimeMs > Date.now() - 10_000)).toEqual([]);
   }, 10_000);
 
   it('rejects a tampered dump on SHA-256 before pg_restore runs', async () => {
