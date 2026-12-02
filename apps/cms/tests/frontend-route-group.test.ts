@@ -27,7 +27,10 @@ describe('(frontend) route group', () => {
   it.each(files)('%s has no @payloadcms import or CSS', (name) => {
     const src = source(name);
     expect(src).not.toMatch(/@payloadcms\//);
-    expect(src).not.toMatch(/\.css['"]/);
+    // Only the frontend-only sibling stylesheet is allowed (M2A req. 10).
+    const withoutAllowed = src.replace(/^import '\.\/globals\.css';\s*$/m, '');
+    expect(withoutAllowed).not.toMatch(/\.css['"]/);
+    expect(src).not.toMatch(/custom\.css|\(payload\)/);
   });
 
   it.each(files)('%s has no mock or fixture data', (name) => {

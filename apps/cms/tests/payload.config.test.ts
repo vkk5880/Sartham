@@ -39,7 +39,8 @@ describe('apps/cms/package.json pins', () => {
       '@sartham/sdk': 'workspace:*',
     });
     expect(pkg.devDependencies).toMatchObject({
-      typescript: '7.0.2',
+      typescript: 'npm:@typescript/typescript6@6.0.2',
+      '@typescript/native': 'npm:typescript@7.0.2',
       vitest: '5.1.2',
       '@types/react': '19.3.3',
       '@types/react-dom': '19.3.0',
