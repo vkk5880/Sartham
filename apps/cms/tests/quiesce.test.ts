@@ -130,10 +130,19 @@ const server = http.createServer(async (inc, out) => {
     if (url.pathname === '/t/lease-step') {
       const job = await lease.claimNextJob({ db: payload.db, driver: 'sqlite', workerId, leaseDurationMs: 30000 });
       if (!job) return send(200, { id: null });
-      lease.executeLeasedJobStep(async () => {
-        await gate;
-        await lease.checkpointJob({ db: payload.db, driver: 'sqlite', jobId: job.id, workerId, leaseToken: job.leaseToken, checkpointJson: { step: 1 } });
-        await lease.completeJob({ db: payload.db, driver: 'sqlite', jobId: job.id, workerId, leaseToken: job.leaseToken });
+      lease.executeLeasedJobStep({
+        db: payload.db,
+        driver: 'sqlite',
+        job,
+        workerId,
+        leaseDurationMs: 30000,
+        step: async () => {
+          await gate;
+          await lease.checkpointJob({ db: payload.db, driver: 'sqlite', jobId: job.id, workerId, leaseToken: job.leaseToken, checkpointJson: { step: 1 } });
+          await lease.completeJob({ db: payload.db, driver: 'sqlite', jobId: job.id, workerId, leaseToken: job.leaseToken });
+        },
+      }).then((outcome) => {
+        if (outcome.error) throw outcome.error;
       }).catch((error) => { stepError = String(error && error.message); });
       return send(200, { id: job.id });
     }
