@@ -320,7 +320,7 @@ Latency benchmarks, the full `go build`, the full `go test -race ./...` and the 
     - **Commit:** `feat(gateway): implement constant-time HMAC /internal/purge and route tree reload`
     - _Requirements: 2.2, 2.4, 2.5, 14.1, 14.2, 14.3, 14.4, 14.5, 14.6, 14.7, 14.8, 14.9, 14.10_
     - _Plan: /docs/plans/milestone-v1-m5/task-5.4-hmac-purge-observability-and-ssrf/task-5.4.1-hmac-purge-and-route-reload.md_
-  - [ ] 4.2 5.4.2 W3C trace propagation and Prometheus `/internal/metrics`
+  - [x] 4.2 5.4.2 W3C trace propagation and Prometheus `/internal/metrics`
     - **Files:** `/apps/gateway/internal/telemetry/otel.go`, `/apps/gateway/internal/telemetry/metrics.go`, `/apps/gateway/internal/telemetry/telemetry_test.go`.
     - **Depends on (merge order only):** 2.4. Reads the M2B `telemetryClient` metric names. **Wave:** 3. **Branch:** `wt/5.4.2`
     - **Tests first:** a valid `traceparent` (`00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01`) and `tracestate: congo=t61rcWkgMzE` pass through to the upstream. A missing or malformed `traceparent` is replaced with a generated valid one. A `tracestate` over 512 bytes, over 32 members or with CR, LF or control characters is dropped. Scraping `GET /internal/metrics` after recording hits, misses, evictions, RAM bytes and a temp `cms.db-wal` shows exact `gateway_cache_hits_total`, `gateway_cache_misses_total`, `gateway_otter_evictions_total`, `gateway_cache_ram_bytes`, `gateway_cache_swr_hits_total`, `gateway_sqlite_wal_bytes` and `gateway_liveslot_hydration_duration_seconds{mode}` values, with a missing WAL file reporting `0`. Counters stay monotonic across repeated syncs, no `path`, `url`, `user` or `trace_id` label appears, `HEAD` is allowed and other methods give `405`.
