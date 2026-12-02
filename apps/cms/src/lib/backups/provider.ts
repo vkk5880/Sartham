@@ -1,5 +1,6 @@
 import type { SnapshotResultSchema } from '@sartham/sdk/backups/backupContracts';
 import type { z } from 'zod';
+import { createPostgresBackupProvider } from '@/lib/backups/postgresSnapshot';
 import { createSqliteBackupProvider } from '@/lib/backups/sqliteSnapshot';
 
 /** One snapshot driver per database engine (`VACUUM INTO` for SQLite, `pg_dump` for PostgreSQL). */
@@ -23,6 +24,7 @@ const builtinIds = new Set<string>();
 /** Built-in drivers, registered on first use so callers never depend on import order. */
 const BUILTIN_BACKUP_DRIVERS: ReadonlyArray<readonly [string, BackupProviderFactory]> = [
   ['sqlite', () => createSqliteBackupProvider()],
+  ['postgres', () => createPostgresBackupProvider()],
 ];
 
 /** Registers or overrides a driver. Overrides persist across `ensureDefaultBackupDriversRegistered`. */
