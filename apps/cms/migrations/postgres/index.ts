@@ -1,6 +1,7 @@
 import * as migration_20261129_002153_baseline_v1_m1 from './20261129_002153_baseline_v1_m1';
 import * as migration_20261129_080437_users_admin_skin from './20261129_080437_users_admin_skin';
 import * as migration_20261202_145254_m2c_host from './20261202_145254_m2c_host';
+import * as migration_20261202_182009_m3_m4_schemas_and_door1 from './20261202_182009_m3_m4_schemas_and_door1';
 
 export const migrations = [
   {
@@ -16,6 +17,11 @@ export const migrations = [
   {
     up: migration_20261202_145254_m2c_host.up,
     down: migration_20261202_145254_m2c_host.down,
-    name: '20261202_145254_m2c_host'
+    name: '20261202_145254_m2c_host',
+  },
+  {
+    up: migration_20261202_182009_m3_m4_schemas_and_door1.up,
+    down: migration_20261202_182009_m3_m4_schemas_and_door1.down,
+    name: '20261202_182009_m3_m4_schemas_and_door1'
   },
 ];
