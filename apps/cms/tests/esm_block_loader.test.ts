@@ -183,7 +183,7 @@ describe('resolveApprovedThemeBundle', () => {
     license: 'MIT',
     author: { name: 'A' },
     engineCompatibility: { cms: '>=1.0.0' },
-    entrypoints: { styles: 'dist/styles.css', ui: 'dist/ui.esm.js' },
+    entrypoints: { styles: './dist/styles.css', ui: './dist/ui.esm.js' },
     templates: [],
     puckBlocks: blocks,
     settings: {},
