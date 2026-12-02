@@ -2,7 +2,15 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { lexicalEditor } from '@payloadcms/richtext-lexical';
 import sharp from 'sharp';
+import { buildConfig } from 'payload';
 import type { Config } from 'payload';
+import { AuditLogs } from '@/collections/AuditLogs';
+import { Jobs } from '@/collections/Jobs';
+import { Media } from '@/collections/Media';
+import { PendingApprovals } from '@/collections/PendingApprovals';
+import { Pages } from '@/collections/Pages';
+import { Posts } from '@/collections/Posts';
+import { Users } from '@/collections/Users';
 import { getDatabaseAdapter, runDatabasePreflight } from '@/db';
 
 const MIN_SECRET_LENGTH = 32;
@@ -45,3 +53,12 @@ export function getBasePayloadConfig(): Pick<Config, 'db' | 'editor' | 'onInit' 
     typescript: { outputFile: path.resolve(dirname, 'payload-types.ts') },
   };
 }
+
+/** The seven V1-M1 core collections. Later milestones append their own. */
+export const CORE_COLLECTIONS = [Users, Media, Pages, Posts, AuditLogs, PendingApprovals, Jobs];
+
+export default buildConfig({
+  ...getBasePayloadConfig(),
+  admin: { user: Users.slug },
+  collections: CORE_COLLECTIONS,
+});
