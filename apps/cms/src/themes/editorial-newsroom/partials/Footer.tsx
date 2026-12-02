@@ -3,6 +3,7 @@ import type { FooterColumn } from '@sartham/sdk/themes'
 import { sanitizeBlockHref } from '@/components/blocks/blockShared'
 import { buttonVariants } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
+import { getEditableFieldProps } from '@/features/inline-editor/editableField'
 import { cn } from '@/lib/utils'
 
 export interface FooterProps {
@@ -11,7 +12,7 @@ export interface FooterProps {
   cta?: { label: string; href: string }
   /** Custom copyright. Omitted: default text. Empty string: hidden unless inlineEdit. */
   copyright?: string
-  /** Reserved for inline-editor bindings (task 4.3). Attaches nothing yet. */
+  /** When true, attaches inline-editor attributes. Defaults to false (public routes). */
   inlineEdit?: boolean
   className?: string
 }
@@ -32,6 +33,7 @@ export function Footer({ siteTitle, columns, cta, copyright, inlineEdit = false,
   return (
     <footer
       data-slot="newsroom-footer"
+      data-inline-edit={inlineEdit ? 'true' : undefined}
       className={cn('border-t border-border bg-background text-foreground', className)}
     >
       <div className="mx-auto w-full max-w-[var(--layout-max-width)] px-4 py-10">
@@ -71,7 +73,12 @@ export function Footer({ siteTitle, columns, cta, copyright, inlineEdit = false,
         {showCopyright ? (
           <>
             <Separator className="my-8" />
-            <p className="text-sm text-muted-foreground">{resolvedCopyright}</p>
+            <p
+              {...getEditableFieldProps({ collection: 'footer', id: 'footer', field: 'copyright', enabled: Boolean(inlineEdit) })}
+              className="text-sm text-muted-foreground"
+            >
+              {resolvedCopyright}
+            </p>
           </>
         ) : null}
       </div>
