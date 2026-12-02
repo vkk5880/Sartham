@@ -48,3 +48,34 @@ export function createCmsPuckPlugin(options: CmsPuckPluginOptions = {}): Plugin 
     editorStylesheets: options.editorStylesheets ?? [],
   })
 }
+
+/**
+ * Resolves the operator-approved Zone 3 bundle of the active theme for `EsmBlockLoader`.
+ * Server-only and cache-pure (no cookies, headers or draftMode). Fails closed to `null`:
+ * built-in themes, missing approval, capability mismatch or a digest mismatch all return `null`.
+ */
+export async function resolveCmsPuckThemeBundle(
+  activeThemeSlug: string,
+): Promise<import('@/lib/runtime/themeBundleTrust').ApprovedThemeBundleDescriptor | null> {
+  try {
+    const [{ getPayload }, { default: payloadConfig }, { getThemeRegistry }, { resolveApprovedThemeBundle }] =
+      await Promise.all([
+        import('payload'),
+        import('@/payload.config'),
+        import('@/lib/themes/registry'),
+        import('@/lib/runtime/themeBundleTrust'),
+      ])
+    const theme = (await getThemeRegistry()).get(activeThemeSlug)
+    if (!theme || theme.zone !== 'runtime') return null
+    const payload = await getPayload({ config: payloadConfig })
+    const doc = (await payload.findGlobal({ slug: 'theme-tokens' as never })) as unknown as Record<string, unknown>
+    return resolveApprovedThemeBundle({
+      slug: theme.slug,
+      version: theme.manifest.version,
+      approvals: doc?.approvedThemeBundles,
+      manifest: theme.manifest,
+    })
+  } catch {
+    return null
+  }
+}
