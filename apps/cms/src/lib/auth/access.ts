@@ -40,9 +40,9 @@ export const PRIVATE_USER_FIELDS = [
 
 export const PUBLIC_SAFE_USER_FIELDS = ['id', 'name', 'avatar', 'avatarUrl'] as const;
 
-/** Behaviour of the pinned `payload@3.94.0` auth stack, locked here so upgrades must revisit it. */
+/** Behaviour of the pinned `payload@3.94.2` auth stack, locked here so upgrades must revisit it. */
 export const PAYLOAD_AUTH_CONTRACT = {
-  payloadVersion: '3.94.0',
+  payloadVersion: '3.94.2',
   extractionOrder: ['JWT', 'Bearer', 'cookie'],
   cookieName: 'payload-token',
   hydration: 'per-request',

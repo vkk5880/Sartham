@@ -78,12 +78,12 @@ afterEach(() => {
 });
 
 describe('package pin (locked file, check-only)', () => {
-  it('pins @payloadcms/db-postgres to 3.94.0 without range specifiers', () => {
+  it('pins @payloadcms/db-postgres to 3.94.2 without range specifiers', () => {
     const here = path.dirname(fileURLToPath(import.meta.url));
     const manifest = JSON.parse(fs.readFileSync(path.resolve(here, '..', 'package.json'), 'utf8')) as {
       dependencies: Record<string, string>;
     };
-    expect(manifest.dependencies['@payloadcms/db-postgres']).toBe('3.94.0');
+    expect(manifest.dependencies['@payloadcms/db-postgres']).toBe('3.94.2');
   });
 
   it('resolves pg through the Payload adapter with resolveRuntimeDbModule', () => {
