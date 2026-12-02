@@ -202,7 +202,7 @@ Latency benchmarks, the full `go build`, the full `go test -race ./...` and the 
     - **Commit:** `feat(gateway): implement Mode A Valkey L2 store with keyspace isolation and NewL2Store factory`
     - _Requirements: 9.4, 9.5_
     - _Plan: /docs/plans/milestone-v1-m5/task-5.2-cache-route-tree-and-singleflight/task-5.2.2b-l2-valkey-store-and-factory.md_
-  - [ ] 2.4 5.2.3 `otter/v2` L1 cache and struct-level O(1) SWR
+  - [x] 2.4 5.2.3 `otter/v2` L1 cache and struct-level O(1) SWR
     - **Files:** `/apps/gateway/internal/cache/cache.go` (shared, first link of the chain), `/apps/gateway/internal/cache/cache_test.go`.
     - **Depends on (merge order only):** 2.1, 2.2, 2.3. First link of the `cache.go` chain. **Wave:** 2. **Branch:** `wt/5.2.3`
     - **Tests first:** with a `16 MB` cap and 100,000 distinct URLs, total weighted bytes stay within `16 MB` with active eviction, and the in-flight byte cap and the refresh concurrency cap are enforced separately. An L1 miss with an L2 hit promotes into L1. `globalVersion` persists across restarts (file-backed Mode B and a fake Valkey `VersionStore` for Mode A), and a load that straddles a version bump or hard revocation is discarded by the per-key fence. After `BumpGlobalVersion`, `/blog/post-1` returns the stale body at once while one coalesced background refresh updates it, with no orphaned keys. `InvalidateURLs` removes both `rsc=false:` and `rsc=true:` entries from L1 and L2, never serves them stale, and a failed distributed invalidation returns an error. Served headers are clones and bodies are read-only. `BenchmarkL1Cache` exists for L1 hit and stale-read latency, but the gate does not run it.
