@@ -16,6 +16,7 @@ import { extractUserRoles } from '@/lib/auth/access';
 import { AdminFrontendDock, FrontendDockProvider } from '@/components/admin-shell/AdminFrontendDock';
 import { ThemeModeScript } from '@/components/ThemeModeScript';
 import { ThemePreviewListener } from '@/components/runtime/ThemePreviewListener';
+import { InlineVisualProvider } from '@/features/inline-editor/InlineVisualProvider';
 import { getGoogleFontsHref } from '@/lib/themes/fontLoader';
 import { resolveThemeAssetPath } from '@/lib/themes/paths';
 import { THEME_PRESETS } from '@/lib/themes/presets';
@@ -47,6 +48,23 @@ export async function PreviewDockServerGate() {
   if (!user || !(roles.includes('superadmin') || roles.includes('editor'))) return null;
   const isDraft = (await draftMode()).isEnabled;
   return <AdminFrontendDock initialIsDraft={isDraft} />;
+}
+
+/**
+ * Inline editing is enabled only for a verified superadmin or editor in draft mode.
+ * Auth runs first; draftMode() is never read for anonymous or member callers.
+ */
+async function resolveInlineEditingEnabled(): Promise<boolean> {
+  try {
+    const requestHeaders = await headers();
+    const payload = await getPayload({ config });
+    const { user } = await payload.auth({ headers: requestHeaders });
+    const roles = extractUserRoles(user);
+    if (!user || !(roles.includes('superadmin') || roles.includes('editor'))) return false;
+    return (await draftMode()).isEnabled;
+  } catch {
+    return false;
+  }
 }
 
 type ManifestCustomSettings = NonNullable<ParsedThemeManifest['customSettings']>;
@@ -100,6 +118,7 @@ export default async function PreviewLayout({ children }: { children: ReactNode 
   }
   const fontsHref = getGoogleFontsHref([tokens.typography.headingFont, tokens.typography.bodyFont]);
   const runtimeSettings = resolveThemeRuntimeSettings(undefined, tokens);
+  const inlineEditingEnabled = await resolveInlineEditingEnabled();
 
   return (
     <html lang="en" suppressHydrationWarning>
@@ -111,7 +130,7 @@ export default async function PreviewLayout({ children }: { children: ReactNode 
       <body data-preview-shell="true" className="bg-background text-foreground">
         <ThemePreviewListener channelId={THEME_PREVIEW_CHANNEL_ID} initialManifestCustomSettings={manifestSettings} />
         <FrontendDockProvider>
-          {children}
+          <InlineVisualProvider enabled={inlineEditingEnabled}>{children}</InlineVisualProvider>
           {/* slot:dock */}
           <Suspense fallback={null}>
             <PreviewDockServerGate />
