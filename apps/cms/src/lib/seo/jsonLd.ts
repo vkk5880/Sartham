@@ -114,3 +114,29 @@ export function buildProductJsonLd(input: ProductJsonLdInput): JsonLdGraph {
 export function serializeJsonLd(graph: unknown): string {
   return (JSON.stringify(graph) ?? 'null').replace(/</g, '\\u003c')
 }
+
+// eslint-disable-next-line no-control-regex
+const JSONLD_URL_BAD_CHARS = /[\u0000-\u0020\u007f-\u009f\u00ad\u200b-\u200f\u2028\u2029\u2060\ufeff]/
+
+/**
+ * Pure check for a URL that feeds JSON-LD (canonical or image URL).
+ * Allows `http(s)://` and root-relative `/path`. Empty or missing values are allowed
+ * because those JSON-LD fields are optional. Rejects instead of rewriting.
+ */
+export function isSafeJsonLdUrl(value: unknown): boolean {
+  if (value === undefined || value === null || value === '') return true
+  if (typeof value !== 'string') return false
+  if (JSONLD_URL_BAD_CHARS.test(value)) return false
+  if (value.startsWith('//') || value.startsWith('/\\')) return false
+  if (value.startsWith('/')) return true
+  const lower = value.toLowerCase()
+  return lower.startsWith('https://') || lower.startsWith('http://')
+}
+
+/** Returns an error message for the first unsafe URL in `urls`, or `null`. */
+export function findUnsafeJsonLdUrl(urls: Record<string, unknown>): string | null {
+  for (const [name, url] of Object.entries(urls)) {
+    if (!isSafeJsonLdUrl(url)) return `${name} must be an http(s) or root-relative URL without control characters.`
+  }
+  return null
+}
