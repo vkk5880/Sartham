@@ -495,7 +495,7 @@ The plan files under `/docs/plans/milestone-v1-m1/` stay authoritative for step-
 
 Items found during implementation that belong to a later task or milestone go here, one bullet each: the task ID that found it, the target milestone or spec, and one sentence on what is deferred. Findings that target a spec that does not exist yet are recorded here too. Revisit the list at the checkpoint.
 
-- **1.1.1 / pnpm 12 builds:** `pnpm install --frozen-lockfile` fails with `ERR_PNPM_IGNORED_BUILDS` (`esbuild`, `@parcel/watcher`) unless run with `--config.dangerouslyAllowAllBuilds=true`. A permanent fix needs an approved-builds setting in the locked `/package.json` or `/pnpm-workspace.yaml`. Needs the user's permission. Target: before the checkpoint.
+- **1.1.1 / pnpm 12 builds (resolved):** added an additive `allowBuilds` block (`esbuild`, `@parcel/watcher`) to the locked `/pnpm-workspace.yaml` with the user's permission. Plain `pnpm install --frozen-lockfile` now passes. Packages added later that need build scripts must be listed there.
 
 ## Conflicts for end-of-milestone review
 
