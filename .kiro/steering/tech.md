@@ -6,9 +6,11 @@ inclusion: always
 
 ## Stack (exact pins, never widen)
 
-- Node `>=22.0.0`, pnpm `12.25.1`, TypeScript `5.7.2`, Vitest, `tsx`.
-- Next.js `16.4.6` (`output: 'standalone'`), Payload `3.94.0`, React 19, Tailwind CSS v4, Zod `4.6.7`.
-- Go `1.24+` for `/apps/gateway` (module `github.com/sartham/gateway`) and `/apps/analytics` (module `github.com/sartham/analytics`).
+> Versions below are superseded by `version-overrides.md`. Use that table where they differ.
+
+- Node `>=24.0.0` (`26.13.0`), pnpm `12.25.1`, TypeScript `7.0.2`, Vitest `5.1.2`, `tsx` `4.23.15`.
+- Next.js `16.4.6` (`output: 'standalone'`), Payload `3.94.2`, React `19.3.1`, Tailwind CSS v4, Zod `4.6.7`.
+- Go `1.27.4` for `/apps/gateway` (module `github.com/sartham/gateway`) and `/apps/analytics` (module `github.com/sartham/analytics`).
 - SQLite WAL and PostgreSQL 17.
 
 ## Locked manifests

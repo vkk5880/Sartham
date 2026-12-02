@@ -2,8 +2,8 @@
 
 > **Status:** Officially Locked & Approved for Scaffolding (Reverse-Reconciled against V1 + Waves `v2w0`–`v2w4`)  
 > **Workspace Root:** `/`  
-> **Engine:** Go 1.24+ Edge Supervisor Gateway + Next.js 16.4.6 (`standalone`) + Payload 3.94.0  
-> **Package Manager:** `pnpm` 9.15.x Workspace
+> **Engine:** Go 1.27.4 Edge Supervisor Gateway + Next.js 16.4.6 (`standalone`) + Payload 3.94.2  
+> **Package Manager:** `pnpm` 12.25.x Workspace
 
 ---
 
@@ -17,7 +17,7 @@
 │       └── build-release.yml                # (Staged at /deploy/github-workflows/build-release.yml) Off-Box Build Factory (emits standalone tarball)
 │
 ├── apps/
-│   ├── cms/                                 # Next.js 16.4.6 (`standalone`) + Payload 3.94.0
+│   ├── cms/                                 # Next.js 16.4.6 (`standalone`) + Payload 3.94.2
 │   │   ├── migrations/                      # Locked 15-step dual-dialect DB migrations
 │   │   │   ├── sqlite/                      # Mode B SQLite WAL migrations (15 .ts migrations + 11 Drizzle .json snapshots + index.ts)
 │   │   │   └── postgres/                    # Mode A PostgreSQL migrations (15 .ts migrations + 11 Drizzle .json snapshots + index.ts)
@@ -224,14 +224,14 @@
 │   │   │   │       ├── archetypes.ts        # Unified 5-archetype registry (+ archetypes/*.ts: types, editorialNewsroomSeed, businessAgencySeed, directoryListingsSeed, storefrontShopSeed, headlessApiSeed)
 │   │   │   │       ├── seedData.ts          # Transactional batch archetype seeder
 │   │   │   │       └── wizard.ts            # Authoritative DB singleton orchestrator & crash recovery
-│   │   │   ├── mastra/                      # Apache-2.0 @mastra/core@1.83.0 autonomous AI runtime & leased workflows (v2w4):
+│   │   │   ├── mastra/                      # Apache-2.0 @mastra/core@1.86.0 autonomous AI runtime & leased workflows (v2w4):
 │   │   │   │   ├── index.ts                 # SSRF-guarded fetch, Mastra runtime factory & Jobs lease runner
 │   │   │   │   ├── llmClient.ts             # Real BYOK LLM invocation client with deterministic offline fallback
 │   │   │   │   ├── mastra.test.ts           # Autonomous DAG, quiesce checkpoint & approval staging unit suite
 │   │   │   │   └── workflows/               # wpLexicalCleaner.ts, seoNewsroom.ts, aiLiveDesigner.ts
 │   │   │   ├── hooks/                       # purgeGateway.ts (HMAC O(1) version bump) & duplicateSlug.ts
 │   │   │   ├── proxy.ts                     # CMS_MODE gating, per-plane CSP, CSRF & visual auth/draft rewrite -> (frontend-preview)
-│   │   │   ├── payload.config.ts            # Central Payload 3.94.0 configuration
+│   │   │   ├── payload.config.ts            # Central Payload 3.94.2 configuration
 │   │   │   └── payload-types.ts             # Generated Payload TypeScript collection & global contracts
 │   │   ├── components.json                  # Base UI / shadcn component generator config
 │   │   ├── postcss.config.mjs               # Tailwind CSS v4 PostCSS plugin config
@@ -242,7 +242,7 @@
 │   │   ├── tsconfig.json                    # Extends tsconfig.base.json with @/* aliases
 │   │   └── package.json
 │   │
-│   └── gateway/                             # Go 1.24+ Permanent Edge Gateway & Supervisor
+│   └── gateway/                             # Go 1.27.4 Permanent Edge Gateway & Supervisor
 │       ├── cmd/
 │       │   └── gateway/                     # Entrypoint (main.go, main_test.go — Ports 80/443, Let's Encrypt autocert)
 │       ├── internal/
@@ -259,7 +259,7 @@
 │       ├── go.mod
 │       └── go.sum
 │   │
-│   └── analytics/                           # Go 1.24+ / DuckDB Parquet Analytics Reader, Atomic Writer, CLI & --serve HTTP Daemon
+│   └── analytics/                           # Go 1.27.4 / DuckDB Parquet Analytics Reader, Atomic Writer, CLI & --serve HTTP Daemon
 │       ├── cmd/
 │       │   └── analytics/                   # CLI & `--serve` daemon entrypoint (main.go — stdout JSON CLI or loopback 127.0.0.1:4010 server)
 │       ├── internal/
@@ -384,18 +384,18 @@
 
 ## 2. Package Boundaries & Responsibilities
 
-### `apps/cms` (Next.js 16.4.6 + Payload 3.94.0)
+### `apps/cms` (Next.js 16.4.6 + Payload 3.94.2)
 * **Workspace Role:** Core web application and CMS engine.
 * **Imports:** Depends on `@sartham/sdk` for shared contracts and `@cms/sandbox` (`/packages/sandbox`, implemented in `v2w1`) for QuickJS-Wasm plugin isolation and `< 100 ns` capability bitmasks.
 * **Next.js Standalone Rule:** Must set `outputFileTracingRoot: path.join(__dirname, '../../')` and `outputFileTracingExcludes: { '*': ['../../data/**/*', '../../starters/**/*', '../../spikes/**/*'] }` in `next.config.ts` so `packages/*` dependencies trace cleanly into `.next/standalone/` without baking runtime `$CMS_DATA_DIR` data or starter kits.
 * **Wasm Standalone Tracing Rule (`V2-M1`):** Next.js AST NFT (Node File Trace) skips raw binary assets loaded dynamically. `apps/cms/next.config.ts` configures `outputFileTracingIncludes` (`./node_modules/quickjs-emscripten/**/*.wasm`, `../../packages/sandbox/**/*.wasm`, and `../../node_modules/.pnpm/@jitl+quickjs-wasmfile-release-sync@*/**/*.wasm`) so QuickJS-Wasm binaries trace cleanly into the standalone release tarball.
 * **Path Aliases:** Maps `@/*` directly to `src/*`.
 
-### `apps/gateway` (Go 1.24+)
+### `apps/gateway` (Go 1.27.4)
 * **Workspace Role:** Outer perimeter reverse proxy, Dual-Pool `< 1 ms` deploy supervisor (`internal/supervisor`), bounded Write-Hold Barrier (`internal/barrier`), RAM cache, non-blocking `ParquetSink` (`internal/telemetry`), and SSL termination.
 * **Isolation Rule:** Has its own `go.mod`. Operates with zero Node.js/npm dependencies. Compiles to a static executable binary (`gateway` or `gateway.exe`).
 
-### `apps/analytics` (Go 1.24+ / DuckDB — Reader, Atomic Parquet Writer, CLI & `--serve` HTTP Daemon Implemented)
+### `apps/analytics` (Go 1.27.4 / DuckDB — Reader, Atomic Parquet Writer, CLI & `--serve` HTTP Daemon Implemented)
 * **Workspace Role:** Dedicated columnar analytics engine (`/apps/analytics/cmd/analytics/main.go`, `/apps/analytics/internal/duckdb/{schema,writer,reader}.go`, `/apps/analytics/internal/api/server.go`, paired with Go Gateway `parquet_sink.go`, `@sartham/sdk` `TelemetryBuffer`, and CMS `/apps/cms/src/lib/admin/telemetryClient.ts`).
 * **Isolation Rule:** Reads and writes `$CMS_DATA_DIR/telemetry/*.parquet` shards atomically (`events-*.parquet.tmp` -> `os.Rename`) via `duckdb-go/v2` (`allowed_directories` + `enable_external_access = false`). Never issues queries or acquires locks on `cms.db` or PostgreSQL.
 

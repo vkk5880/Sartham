@@ -1,7 +1,6 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "baseUrl": ".",
     "types": ["node"]
   },
   "include": ["src/**/*", "tests/**/*", "vitest.config.ts"]
