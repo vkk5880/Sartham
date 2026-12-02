@@ -144,15 +144,17 @@ describe('EsmBlockLoader', () => {
   it('contains a rejected bundle and still renders children', async () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     render(
-      <EsmBlockLoader
-        activeThemeSlug="shop-demo"
-        themeVersion="1.0.0"
-        uiEntrypoint="https://evil.example/a.js"
-        approved
-        expectedSha256={sha(BUNDLE)}
-      >
-        <span>page</span>
-      </EsmBlockLoader>,
+      React.createElement(
+        EsmBlockLoader,
+        {
+          activeThemeSlug: 'shop-demo',
+          themeVersion: '1.0.0',
+          uiEntrypoint: 'https://evil.example/a.js',
+          approved: true,
+          expectedSha256: sha(BUNDLE),
+        },
+        React.createElement('span', null, 'page'),
+      ),
     );
     await waitFor(() => expect(spy).toHaveBeenCalled());
     expect(screen.getByText('page')).toBeTruthy();

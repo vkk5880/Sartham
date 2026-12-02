@@ -409,6 +409,20 @@ export const adminBoundaryRules = [
       customCss,
     ],
   }),
+  // Scoped exceptions: the server-side Zone 3 trust gate and its resolver need the theme registry.
+  plane({
+    name: 'rule-2e-theme-bundle-trust',
+    files: ['src/lib/runtime/themeBundleTrust.ts'],
+    exportAll: true,
+    computed: false,
+    forbid: [themes, libThemesExcept(['paths', 'registry']), adminShell, aiElements, kibo, themeCustomizer, libAdmin, customCss],
+  }),
+  plane({
+    name: 'rule-2e-puck-plugin-theme-bundle',
+    files: ['src/features/puck/plugin.ts'],
+    computed: false,
+    forbid: [themes, libThemesExcept(['registry']), adminShell, aiElements, kibo, themeCustomizer, libAdmin, customCss],
+  }),
   plane({
     name: 'rule-2e-editable-field',
     files: ['src/features/inline-editor/editableField.ts'],

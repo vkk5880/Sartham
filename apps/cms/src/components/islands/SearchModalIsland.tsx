@@ -121,11 +121,7 @@ function SearchModalInner({
 
   React.useEffect(() => {
     const term = query.trim().slice(0, MAX_QUERY_LENGTH);
-    if (!open || term === '') {
-      setResults([]);
-      setStatus('idle');
-      return;
-    }
+    if (!open || term === '') return;
     const controller = new AbortController();
     const timer = setTimeout(() => {
       setStatus('loading');
@@ -150,6 +146,11 @@ function SearchModalInner({
     };
   }, [query, open, endpoint]);
 
+  // Derived at render so a closed dialog or an empty query never shows stale results.
+  const active = open && query.trim() !== '';
+  const shownResults = active ? results : [];
+  const shownStatus = active ? status : 'idle';
+
   return (
     <Dialog open={open} onOpenChange={(next) => setOpen(next)}>
       {hideTrigger ? null : (
@@ -171,14 +172,14 @@ function SearchModalInner({
           autoFocus
         />
         <div aria-live="polite">
-          {status === 'loading' ? <p className="text-muted-foreground text-sm">Searching…</p> : null}
-          {status === 'error' ? <p className="text-sm">Search is unavailable right now.</p> : null}
-          {status === 'idle' && query.trim() !== '' && results.length === 0 ? (
+          {shownStatus === 'loading' ? <p className="text-muted-foreground text-sm">Searching…</p> : null}
+          {shownStatus === 'error' ? <p className="text-sm">Search is unavailable right now.</p> : null}
+          {shownStatus === 'idle' && query.trim() !== '' && shownResults.length === 0 ? (
             <p className="text-muted-foreground text-sm">No results.</p>
           ) : null}
         </div>
         <ul className="flex flex-col gap-1">
-          {results.map((result) => {
+          {shownResults.map((result) => {
             const href = buildSearchResultHref(basePath, result.slug);
             if (href === null) return null;
             return (
