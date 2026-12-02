@@ -18,8 +18,12 @@ vi.mock('next/navigation', () => ({
   },
 }));
 
-const template = (slot: string) => (props: Record<string, any>) =>
-  createElement('div', { 'data-slot': slot }, props.paywallSlot ?? null, props.children ?? null);
+const template = (slot: string) => {
+  const Template = (props: Record<string, any>) =>
+    createElement('div', { 'data-slot': slot }, props.paywallSlot ?? null, props.children ?? null);
+  Template.displayName = `Template(${slot})`;
+  return Template;
+};
 vi.mock('@/themes/editorial-newsroom/templates/PostLayout', () => ({ PostLayout: template('classic') }));
 vi.mock('@/themes/editorial-newsroom/templates/PostBanner', () => ({ PostBanner: template('banner') }));
 vi.mock('@/themes/editorial-newsroom/templates/PostSimple', () => ({ PostSimple: template('simple') }));

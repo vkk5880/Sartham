@@ -23,8 +23,12 @@ vi.mock('next/navigation', () => ({
   },
 }));
 
-const stub = (slot: string) => (props: Record<string, unknown>) =>
-  createElement('div', { 'data-slot': slot, 'data-props': JSON.stringify(props) });
+const stub = (slot: string) => {
+  const Stub = (props: Record<string, unknown>) =>
+    createElement('div', { 'data-slot': slot, 'data-props': JSON.stringify(props) });
+  Stub.displayName = `Stub(${slot})`;
+  return Stub;
+};
 
 vi.mock('@/themes/editorial-newsroom/templates/PostLayout', () => ({ PostLayout: stub('classic') }));
 vi.mock('@/themes/editorial-newsroom/templates/PostBanner', () => ({ PostBanner: stub('banner') }));
