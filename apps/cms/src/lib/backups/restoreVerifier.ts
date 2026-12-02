@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import zlib from 'node:zlib';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { BackupManifestSchema } from '@sartham/sdk/backups/backupContracts';
 import type { z } from 'zod';
 import { resolveRuntimeDbModule } from '@/db/resolveRuntimeDbModule';
@@ -388,4 +388,254 @@ export async function verifySqliteBackupArchive(options: VerifySqliteBackupArchi
     for (const c of clients) c.close();
     staged.cleanup();
   }
+}
+
+// ---------------------------------------------------------------------------
+// PostgreSQL (4.4.1b)
+// ---------------------------------------------------------------------------
+
+export const DEFAULT_PG_RESTORE_TIMEOUT_MS = 60_000;
+export const PG_RESTORE_STDERR_CAP = 64 * 1024;
+const PG_RESTORE_STDOUT_CAP = 16 * 1024 * 1024;
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]', '0.0.0.0', 'ip6-localhost']);
+
+export type RestoreSpawnFn = (command: string, args: readonly string[], options: import('node:child_process').SpawnOptions) => import('node:child_process').ChildProcess;
+
+interface NormalizedPgTarget {
+  host: string;
+  port: string;
+  database: string;
+}
+
+function normalizePgUri(uri: string): NormalizedPgTarget | null {
+  try {
+    const url = new URL(uri);
+    if (url.protocol !== 'postgres:' && url.protocol !== 'postgresql:') return null;
+    const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+    return {
+      host: LOOPBACK_HOSTS.has(host) || /^127\./.test(host) ? 'loopback' : host,
+      port: url.port || '5432',
+      database: decodeURIComponent(url.pathname.replace(/^\//, '')),
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** Refuses a test target that points at the live database (protocol, loopback-normalized host, port, database). */
+export function assertSafeTestPostgresUri(testUri: string, options: { liveUri?: string; env?: NodeJS.ProcessEnv } = {}): string {
+  const target = normalizePgUri(testUri);
+  if (!target || !target.database) throw new RestoreVerificationError('TEST_POSTGRES_URI must be a postgres:// URL with a database name.');
+  const env = options.env ?? process.env;
+  for (const live of [env.DATABASE_URI, env.DATABASE_URL, options.liveUri]) {
+    if (!live) continue;
+    const other = normalizePgUri(live);
+    if (other && other.host === target.host && other.port === target.port && other.database === target.database) {
+      throw new RestoreVerificationError('TEST_POSTGRES_URI points at the live database. Refusing to restore into it.');
+    }
+  }
+  return testUri;
+}
+
+function redactUri(text: string, uri?: string): string {
+  let out = text.replace(/([a-z][a-z0-9+.-]*:\/\/)[^@\s/]*@/gi, '$1***@');
+  if (uri) {
+    try {
+      const pw = decodeURIComponent(new URL(uri).password);
+      if (pw) out = out.split(pw).join('***');
+    } catch {
+      // nothing to redact
+    }
+  }
+  return out;
+}
+
+interface RunResult {
+  stdout: string;
+}
+
+function runTool(spawnFn: RestoreSpawnFn, args: readonly string[], env: Record<string, string>, timeoutMs: number, secretUri?: string): Promise<RunResult> {
+  return new Promise((resolve, reject) => {
+    let stdout = '';
+    let stderr = '';
+    let settled = false;
+    const child = spawnFn('pg_restore', args, { shell: false, env: env as NodeJS.ProcessEnv, stdio: ['ignore', 'pipe', 'pipe'] });
+    const finish = (error?: Error) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (error) reject(error);
+      else resolve({ stdout });
+    };
+    const kill = () => {
+      if (child.exitCode !== null || child.signalCode !== null) return;
+      child.kill('SIGTERM');
+      const t = setTimeout(() => {
+        if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+      }, 2000);
+      t.unref?.();
+    };
+    const timer = setTimeout(() => {
+      kill();
+      finish(new RestoreVerificationError(`pg_restore timed out after ${timeoutMs} ms.`));
+    }, timeoutMs);
+    timer.unref?.();
+    child.stdout?.on('data', (c: Buffer) => {
+      if (stdout.length < PG_RESTORE_STDOUT_CAP) stdout += c.toString('utf8');
+    });
+    child.stderr?.on('data', (c: Buffer) => {
+      if (stderr.length < PG_RESTORE_STDERR_CAP) stderr += c.toString('utf8').slice(0, PG_RESTORE_STDERR_CAP - stderr.length);
+    });
+    child.on('error', (error) => finish(new RestoreVerificationError(redactUri(`pg_restore failed to start: ${error.message}`, secretUri))));
+    child.on('close', (code, signal) => {
+      if (code === 0 && signal === null) finish();
+      else {
+        kill();
+        finish(new RestoreVerificationError(redactUri(`pg_restore exited with ${code ?? signal}: ${stderr.trim()}`, secretUri)));
+      }
+    });
+  });
+}
+
+export interface PostgresVerificationResult {
+  verified: true;
+  driver: 'postgres';
+  manifest: BackupManifest;
+  manifestVersion: 1;
+  recoveryScope: 'db_and_local_uploads';
+  tocEntries: number;
+  verifiedAssetsCount: number;
+  isolatedRestore: 'skipped' | 'passed';
+  tableRowCounts?: Record<string, number>;
+}
+
+interface PgClientLike {
+  connect(): Promise<unknown>;
+  query(text: string, values?: unknown[]): Promise<{ rows: Array<Record<string, unknown>> }>;
+  end(): Promise<void>;
+}
+
+export interface VerifyPostgresBackupArchiveOptions extends ExtractOptions {
+  archivePath: string;
+  spawnFn?: RestoreSpawnFn;
+  timeoutMs?: number;
+  testPostgresUri?: string;
+  liveUri?: string;
+  expectedRowCounts?: Record<string, number>;
+  pgClientFactory?: (uri: string) => PgClientLike;
+}
+
+function defaultPgClient(uri: string): PgClientLike {
+  const pg = resolveRuntimeDbModule<{ Client: new (c: { connectionString: string }) => PgClientLike }>('pg', '@payloadcms/db-postgres');
+  return new pg.Client({ connectionString: uri });
+}
+
+function pgEnv(uri: string | undefined): Record<string, string> {
+  const env: Record<string, string> = {};
+  for (const key of ['PATH', 'HOME', 'LANG', 'TZ']) if (process.env[key]) env[key] = process.env[key] as string;
+  if (!uri) return env;
+  const url = new URL(uri);
+  if (url.password) env.PGPASSWORD = decodeURIComponent(url.password);
+  const sslmode = url.searchParams.get('sslmode');
+  if (sslmode) env.PGSSLMODE = sslmode;
+  return env;
+}
+
+/** `pg_restore --list` always; a full isolated restore only into `TEST_POSTGRES_URI` when it is set and safe. */
+export async function verifyPostgresBackupArchive(options: VerifyPostgresBackupArchiveOptions): Promise<PostgresVerificationResult> {
+  const testUri = options.testPostgresUri ?? process.env.TEST_POSTGRES_URI?.trim() ?? undefined;
+  if (testUri) assertSafeTestPostgresUri(testUri, { liveUri: options.liveUri });
+  const spawnFn = options.spawnFn ?? ((await import('node:child_process')).spawn as unknown as RestoreSpawnFn);
+  const timeoutMs = options.timeoutMs ?? DEFAULT_PG_RESTORE_TIMEOUT_MS;
+  const staged = await extractBackupArchiveToStaging(options.archivePath, options);
+  try {
+    const manifest = await verifyStagedManifestAndDigests(staged, { expectedDriver: 'postgres' });
+    const dump = staged.entries.find((e) => e.name === 'database.dump') as StagedEntry;
+    const list = await runTool(spawnFn, ['--list', dump.path], pgEnv(undefined), timeoutMs);
+    const toc = list.stdout.split('\n').filter((l) => l.trim() && !l.trim().startsWith(';'));
+    if (toc.length === 0) fail('pg_restore --list returned an empty table of contents.');
+
+    let tableRowCounts: Record<string, number> | undefined;
+    let isolatedRestore: 'skipped' | 'passed' = 'skipped';
+    if (testUri) {
+      const dbName = `cms_restore_verify_${randomHex(8)}`;
+      const admin = (options.pgClientFactory ?? defaultPgClient)(testUri);
+      await admin.connect();
+      try {
+        try {
+          await admin.query(`CREATE DATABASE "${dbName}"`);
+        } catch (error) {
+          if ((error as { code?: string }).code === '42501') {
+            fail('The TEST_POSTGRES_URI role needs CREATEDB to run isolated restore verification (ALTER ROLE ... CREATEDB).');
+          }
+          throw new RestoreVerificationError(redactUri(`Could not create the verification database: ${(error as Error).message}`, testUri));
+        }
+        try {
+          const target = new URL(testUri);
+          target.pathname = `/${dbName}`;
+          const restoreUri = target.toString();
+          const t = normalizePgUri(restoreUri) as NormalizedPgTarget;
+          await runTool(
+            spawnFn,
+            ['--no-owner', '--no-privileges', `--host=${target.hostname.replace(/^\[|\]$/g, '')}`, `--port=${t.port}`, ...(target.username ? [`--username=${decodeURIComponent(target.username)}`] : []), `--dbname=${dbName}`, dump.path],
+            pgEnv(testUri),
+            timeoutMs * 5,
+            testUri,
+          );
+          const verify = (options.pgClientFactory ?? defaultPgClient)(restoreUri);
+          await verify.connect();
+          try {
+            const tables = await verify.query("SELECT table_name FROM information_schema.tables WHERE table_schema = current_schema() AND table_type = 'BASE TABLE'");
+            tableRowCounts = {};
+            for (const row of tables.rows) {
+              const name = String(row.table_name);
+              if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) continue;
+              tableRowCounts[name] = Number((await verify.query(`SELECT COUNT(*) AS n FROM "${name}"`)).rows[0]?.n ?? 0);
+            }
+          } finally {
+            await verify.end().catch(() => undefined);
+          }
+          for (const [table, n] of Object.entries(options.expectedRowCounts ?? {})) {
+            if (tableRowCounts[table] !== n) fail(`Row count for ${table} is ${tableRowCounts[table] ?? 'missing'}, expected ${n}.`);
+          }
+          isolatedRestore = 'passed';
+        } finally {
+          await admin.query(`DROP DATABASE IF EXISTS "${dbName}" WITH (FORCE)`).catch(() => undefined);
+        }
+      } finally {
+        await admin.end().catch(() => undefined);
+      }
+    }
+    return {
+      verified: true,
+      driver: 'postgres',
+      manifest,
+      manifestVersion: 1,
+      recoveryScope: 'db_and_local_uploads',
+      tocEntries: toc.length,
+      verifiedAssetsCount: manifest.assets.length,
+      isolatedRestore,
+      ...(tableRowCounts ? { tableRowCounts } : {}),
+    };
+  } finally {
+    staged.cleanup();
+  }
+}
+
+function randomHex(bytes: number): string {
+  return randomBytes(bytes).toString('hex');
+}
+
+/** Routes by `manifest.driver`. */
+export async function verifyBackupArchive(
+  options: Omit<VerifySqliteBackupArchiveOptions, 'archivePath'> & Omit<VerifyPostgresBackupArchiveOptions, 'archivePath'> & { archivePath: string },
+): Promise<SqliteVerificationResult | PostgresVerificationResult> {
+  const staged = await extractBackupArchiveToStaging(options.archivePath, options);
+  let driver: string;
+  try {
+    driver = (await verifyStagedManifestAndDigests(staged)).driver;
+  } finally {
+    staged.cleanup();
+  }
+  return driver === 'postgres' ? verifyPostgresBackupArchive(options) : verifySqliteBackupArchive(options);
 }
