@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { sql, type SQL } from '@payloadcms/db-sqlite';
+import { sql } from '@payloadcms/db-sqlite';
 import { APIError } from 'payload';
 import type {
   CollectionAfterChangeHook,
@@ -39,6 +39,7 @@ const DEFINITION_KEYS = [
 const MAX_MANIFEST_BYTES = 2 * 1024 * 1024;
 
 type Ctx = Record<string, unknown> | undefined;
+type SQL = ReturnType<typeof sql>;
 type AnyDoc = Record<string, unknown>;
 
 /** Superadmin plus the trusted lifecycle flag. Every other caller fails closed. */
