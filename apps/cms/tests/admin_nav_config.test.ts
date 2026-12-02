@@ -240,6 +240,25 @@ describe('Door 1 route gating (4.1.3)', () => {
   });
 });
 
+describe('schema builder and Door 3 mounted (4.2.5)', () => {
+  it('ships with the schema-builder and custom-ext routes mounted', () => {
+    expect([...ORIGINAL_MOUNTED].sort()).toEqual(['custom-ext', 'schema-builder']);
+  });
+
+  it('enables both only with _custom_schemas registered and links them for a superadmin', () => {
+    expect(getAdminCapabilities({ collections: [{ slug: 'posts' }] }).enabledFeatures.has('custom-ext')).toBe(false);
+    const caps = getAdminCapabilities(fullSource());
+    expect(caps.enabledFeatures.has('schema-builder')).toBe(true);
+    expect(caps.enabledFeatures.has('custom-ext')).toBe(true);
+    const all = hrefs(getAdminNavGroups({ roles: ['superadmin'], capabilities: caps, customSchemas: [{ slug: 'jobs', label: 'Jobs', status: 'published' }] }));
+    expect(all).toContain('/admin/custom/schema-builder');
+    expect(all).toContain('/admin/custom/ext/jobs');
+    const editor = hrefs(getAdminNavGroups({ roles: ['editor'], capabilities: caps, customSchemas: [{ slug: 'jobs', label: 'Jobs', status: 'published' }] }));
+    expect(editor).not.toContain('/admin/custom/schema-builder');
+    expect(editor).toContain('/admin/custom/ext/jobs');
+  });
+});
+
 describe('theme-customizer capability (2C.1.10)', () => {
   it('is enabled by default and disabled when its flag is removed', () => {
     expect(getAdminCapabilities(fullSource()).enabledFeatures.has('theme-customizer')).toBe(true);

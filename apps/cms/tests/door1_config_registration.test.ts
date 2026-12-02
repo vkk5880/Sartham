@@ -1,9 +1,17 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { getAdminCapabilities } from '@/lib/admin/capabilities';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { MOUNTED_ADMIN_ROUTES, getAdminCapabilities } from '@/lib/admin/capabilities';
 import { getAdminNavGroups } from '@/lib/admin/navConfig';
 import { bootPayload, type PayloadHarness } from './helpers/payloadHarness';
 
 let h: PayloadHarness;
+const MOUNTED = [...MOUNTED_ADMIN_ROUTES];
+
+// These cases describe the data-layer registration alone, before the admin routes are mounted.
+beforeEach(() => MOUNTED_ADMIN_ROUTES.clear());
+afterEach(() => {
+  MOUNTED_ADMIN_ROUTES.clear();
+  for (const f of MOUNTED) MOUNTED_ADMIN_ROUTES.add(f);
+});
 
 beforeAll(async () => {
   h = await bootPayload('cms-m4-door1-');
