@@ -168,7 +168,7 @@ The plan files under `/docs/plans/milestone-v1-m1/` stay authoritative for step-
     - _Requirements: 12.1-12.12_
     - _Plan: /docs/plans/milestone-v1-m1/task-1.3-dual-db-engine/task-1.3.4-database-factory-concurrency.md_
 
-- [ ] 1.4 Route groups, CMS_MODE, HMAC and access control
+- [x] 1.4 Route groups, CMS_MODE, HMAC and access control
   - [x] 1.4.1a Frontend route group
     - **Files:** `/apps/cms/src/app/(frontend)/layout.tsx`, `/apps/cms/src/app/(frontend)/page.tsx`, `/apps/cms/tests/frontend-route-group.test.ts`.
     - **Depends on:** 1.3.4. **Branch:** `wt/1.4.1a`
@@ -235,7 +235,7 @@ The plan files under `/docs/plans/milestone-v1-m1/` stay authoritative for step-
     - _Requirements: 14.11, 14.12_
     - _Plan: /docs/plans/milestone-v1-m1/task-1.4-cms-mode-auth/task-1.4.4-cms-mode-verification.md_
 
-  - [ ] 1.4.1c ImportMap generation and admin server bridge
+  - [x] 1.4.1c ImportMap generation and admin server bridge
     - **Files:** `/apps/cms/src/app/(payload)/admin/importMap.js` (generated), `/apps/cms/src/app/(payload)/layout.tsx`, `/apps/cms/src/app/(payload)/admin/[[...segments]]/page.tsx`, `/apps/cms/tests/route-groups-bridge.test.ts`.
     - **Depends on:** 1.4.1b, 1.5.6b. Do not start before 1.5.6b is merged. **Branch:** `wt/1.4.1c`
     - **Tests first:** `importMap.js` exists and exports `importMap`; `(payload)/layout.tsx` default-exports the layout, defines a `'use server'` `serverFunction` delegating to `handleServerFunctions`, passes `config` and `importMap`, and imports Payload CSS only inside `(payload)`; the admin page exports `generatePageMetadata` and a default `RootPage` wrapper passing `config` and `importMap`, with `params` and `searchParams` as Promises; the API route still exports all six verbs; no `@payloadcms/ui` CSS or `@payloadcms/*` module in `(frontend)` or its transitive modules.
@@ -246,8 +246,8 @@ The plan files under `/docs/plans/milestone-v1-m1/` stay authoritative for step-
     - _Requirements: 13.5-13.9_
     - _Plan: /docs/plans/milestone-v1-m1/task-1.4-cms-mode-auth/task-1.4.1c-payload-importmap-bridge.md_
 
-- [ ] 1.5 Core collections, jobs, migrations and readiness
-  - [ ] 1.5.1a Users collection and RBAC
+- [x] 1.5 Core collections, jobs, migrations and readiness
+  - [x] 1.5.1a Users collection and RBAC
     - **Files:** `/apps/cms/src/collections/Users.ts`, `/apps/cms/tests/users.test.ts`.
     - **Depends on:** 1.4.3. **Branch:** `wt/1.5.1a`
     - **Tests first:** slug `users`, `tokenExpiration` `7200`, `verify` `false`, `maxLoginAttempts` `5`, `lockTime` `600000`, `useAPIKey` `false`. `roles` is a required `hasMany` select (`superadmin`, `editor`, `member`), default `['member']`, `saveToJWT`. `access.admin` rejects `member` and anonymous. `read`: `false` anonymous, `true` `superadmin`, `{ id: { equals: req.user.id } }` otherwise. `create` and `delete`: `superadmin` only. `update`: `true`, self filter, `false`. `roles.access` read via `isAdminOrSelfField`, create and update via `isAdminField`. `preventRoleEscalationHook` throws `403` for non-admin `roles` on create and partial update, allows `name` or `avatarUrl` updates, a `superadmin` change, and trusted writes with `req.user` undefined. `validateAvatarUrl` accepts empty, `https://`, `http://`, single-slash paths; rejects control characters and `javascript:`, `data:`, `vbscript:`. `email`, `roles`, `loginAttempts`, `lockUntil`, `resetPasswordToken`, `resetPasswordExpiration` are self or admin read only, with hidden auth fields locked on create and update. `defaultPopulate` is `id`, `name`, `avatarUrl` only.
@@ -258,7 +258,7 @@ The plan files under `/docs/plans/milestone-v1-m1/` stay authoritative for step-
     - _Requirements: 17.1-17.15_
     - _Plan: /docs/plans/milestone-v1-m1/task-1.5-core-collections-jobs/task-1.5.1a-users-collection-rbac.md_
 
-  - [ ] 1.5.1b Media collection and Sharp
+  - [x] 1.5.1b Media collection and Sharp
     - **Files:** `/apps/cms/src/collections/Media.ts`, `/apps/cms/src/payload.config.ts` (pass `sharp`), `/apps/cms/tests/media.test.ts`. Locked check of `/apps/cms/package.json` (`sharp` `0.35.5`) and `/pnpm-lock.yaml`.
     - **Depends on:** 1.5.1a, 1.2.1. **Branch:** `wt/1.5.1b`
     - **Tests first (images generated in memory with `sharp`, no committed binaries):** slug `media`, `upload.staticDir` from `getUploadsDir()`, WebP `formatOptions` quality `85`, `resizeOptions` `2560` by `2560` inside, no enlargement, sizes `thumbnail`, `card`, `card_avif`, `hero`, `hero_avif`, `adminThumbnail` `thumbnail`, required `alt`. `read` public; writes only `editor` and `superadmin`. `mimeTypes` are exactly JPEG, PNG, WebP, AVIF, GIF (no SVG). A spoofed SVG or text sent as `image/png` is rejected by magic bytes. Files over `10485760` bytes or over `8000` by `8000` pixels or with unreadable metadata are rejected before resizing. `sanitizeMediaFilename` neutralises `../../etc/passwd.png` and `foo\0/../../hack.jpg` (no separators, `..` or null byte, lower-case matching extension). A real PNG or JPEG yields valid WebP and AVIF derivatives.
@@ -269,7 +269,7 @@ The plan files under `/docs/plans/milestone-v1-m1/` stay authoritative for step-
     - _Requirements: 18.1-18.13_
     - _Plan: /docs/plans/milestone-v1-m1/task-1.5-core-collections-jobs/task-1.5.1b-media-collection-sharp.md_
 
-  - [ ] 1.5.2a Post-commit purge transport
+  - [x] 1.5.2a Post-commit purge transport
     - **Files:** `/apps/cms/src/lib/cache/purge.ts`, `/apps/cms/tests/purge.test.ts`.
     - **Depends on:** 1.4.2a. **Branch:** `wt/1.5.2a`
     - **Tests first:** dispatch sends `POST ${GATEWAY_INTERNAL_URL}/internal/purge` with body `{ mode: 'url' | 'version_bump', paths, reason, actorId }` and valid `cache_purge` HMAC headers; empty `reason` is rejected and paths are deduplicated. Single attempt aborts at `2000` ms; network errors and 5xx retry up to `2` times; 400, 401, 403 fail at once. In production, a gateway error, timeout, or missing `GATEWAY_INTERNAL_URL` or HMAC secret logs structured details and propagates; outside production an unset URL returns `{ delivered: false, skipped: true, reason: 'GATEWAY_INTERNAL_URL_UNSET' }`. The scheduler dispatches nothing before commit, once after `commitTransaction`, nothing after rollback, flushes on a microtask without a transaction, and does nothing when `disableRevalidate` or `skipPurge` is set. All mocks stay in the test file.
@@ -280,7 +280,7 @@ The plan files under `/docs/plans/milestone-v1-m1/` stay authoritative for step-
     - _Requirements: 19.1-19.13_
     - _Plan: /docs/plans/milestone-v1-m1/task-1.5-core-collections-jobs/task-1.5.2a-post-commit-purge-transport.md_
 
-  - [ ] 1.5.2b Pages collection
+  - [x] 1.5.2b Pages collection
     - **Files:** `/apps/cms/src/collections/Pages.ts`, `/apps/cms/tests/pages.test.ts`.
     - **Depends on:** 1.5.2a, 1.5.1a, 1.5.1b. **Branch:** `wt/1.5.2b`
     - **Tests first:** slug `pages`, `versions: { drafts: true }`, fields `title`, unique indexed `slug`, JSON `blocks` (`blocksAsJSON`), JSON `puckData`, indexed `aiBatchId`. `create` and `update` reject anonymous and `member`; `delete` needs `isAdmin`. `read` and `readVersions` return `{ _status: { equals: 'published' } }` for anonymous and `member`, and `true` for editors. `validatePageSlug` rejects empty, control characters, `.` or `..`, `%2e`, `%2f`, `%5c`, `%00`, `?`, `#`, backslash, `//`, and first segments `admin`, `api`, `__preview`, `%5f_preview`, `setup`, `_next`, `_themes`, `_plugins`, `internal` (the slug is trimmed first). `afterChange` schedules a post-commit purge on publish, on unpublish (with `version_bump`) and on slug change (old and new paths plus `version_bump`), and none for a never-published draft. `afterDelete` schedules the page path plus `version_bump`. Property test: unsafe input is rejected and normalised paths start with `/` with no `..` (Property 9).
@@ -291,7 +291,7 @@ The plan files under `/docs/plans/milestone-v1-m1/` stay authoritative for step-
     - _Requirements: 20.1-20.11_
     - _Plan: /docs/plans/milestone-v1-m1/task-1.5-core-collections-jobs/task-1.5.2b-pages-collection.md_
 
-  - [ ] 1.5.2c Posts collection and paywall guard
+  - [x] 1.5.2c Posts collection and paywall guard
     - **Files:** `/apps/cms/src/collections/Posts.ts`, `/apps/cms/tests/posts.test.ts`.
     - **Depends on:** 1.5.2b, 1.5.1b. **Branch:** `wt/1.5.2c`
     - **Tests first:** slug `posts`, drafts on, fields `title`, unique indexed `slug`, `excerpt`, Lexical `content`, `featuredImage` (media), `publishedAt`, `tags`, `categories` (JSON), `author` (users), `isPaid` (default `false`), `views` (default `0`), indexed `aiBatchId`. RBAC as Pages (`read` and `readVersions` published-only for non-editors). For `isPaid: true`, `afterRead` and the field guard strip `content` for anonymous and `member`, keep `id`, `slug`, `title`, `excerpt`, `publishedAt`, `featuredImage`, safe `author`, `categories`, `tags`, `isPaid: true`, and keep full content for editors while marking the response context `private, no-store`. Unverifiable `isPaid` also strips. A populated `author` loses `email`, `roles`, `hash`, `salt` for non-editors and exposes only `id`, `name`, `avatarUrl`. Public `id` is a string and `publishedAt` is UTC ISO-8601 (`normalizeUtcIsoDate`). Table `posts` keeps `views`, `title`, `slug`, `_status`, `id`. Purges: publish, unpublish, slug change (old and new `/blog/<slug>`, `/blog`, `/`) plus `version_bump` on published slug change, unpublish and delete; delete purges the path.
@@ -302,7 +302,7 @@ The plan files under `/docs/plans/milestone-v1-m1/` stay authoritative for step-
     - _Requirements: 21.1-21.14_
     - _Plan: /docs/plans/milestone-v1-m1/task-1.5-core-collections-jobs/task-1.5.2c-posts-collection-paywall-guard.md_
 
-  - [ ] 1.5.3 AuditLogs and PendingApprovals
+  - [x] 1.5.3 AuditLogs and PendingApprovals
     - **Files:** `/apps/cms/src/collections/AuditLogs.ts`, `/apps/cms/src/collections/PendingApprovals.ts`, `/apps/cms/tests/audit-approvals.test.ts`.
     - **Depends on:** 1.5.2c. **Branch:** `wt/1.5.3`
     - **Tests first:** `audit-logs` has timestamps, `action` (`create`, `update`, `delete`, `login`, `quiesce`, `rollback`), `entityCollection`, `documentId`, `actorId`, `timestamp`, `diffJson`, indexed `aiBatchId`, `ipAddress`. `update` and `delete` access are `false` even for `superadmin`; `beforeChange` throws on update and `beforeDelete` throws, also with `overrideAccess: true`. `read` needs `isAdmin`; `create` needs `isInternalOrAdmin` and rejects anonymous. On create the server derives `actorId` (user, `systemActorId` or `system`), `action` and `timestamp`, overriding client values. `sanitizeAuditDiffJson` redacts `password`, `passphrase`, `token`, `secret`, `authorization`, `cookie`, `email`, `apiKey`, `privateKey`, `salt`, `hash`, `credential`, `session`, `jwt`, `bearer` (case-insensitive) to `[REDACTED]`, tolerating cycles. `capAuditDiffJson` replaces over-`65536`-byte payloads with `{ _truncated, originalBytes, maxBytes, preview }` that also fits (Property 10). `pending-approvals`: statuses `pending_review`, `approved`, `rejected` (default `pending_review`), required `proposedChanges` and `targetCollection`, `targetDocId`, indexed `aiBatchId`, `reviewedBy`, `reviewedAt`, `reviewNotes`; `read` and `update` editor or admin, `create` internal or admin, `delete` admin. Creation as `approved` or `rejected` is rejected and client `reviewedBy` and `reviewedAt` are stripped. Terminal records return `409` on update. A `pending_review` to `approved` or `rejected` move by an editor or admin sets `reviewedBy` and `reviewedAt` server-side. Changes to `proposedChanges`, `targetCollection`, `targetDocId` or `aiBatchId` during review are rejected.
@@ -313,7 +313,7 @@ The plan files under `/docs/plans/milestone-v1-m1/` stay authoritative for step-
     - _Requirements: 22.1-22.14_
     - _Plan: /docs/plans/milestone-v1-m1/task-1.5-core-collections-jobs/task-1.5.3-auditlogs-and-approvals.md_
 
-  - [ ] 1.5.4 Jobs ledger and execution seam
+  - [x] 1.5.4 Jobs ledger and execution seam
     - **Files:** `/apps/cms/src/collections/Jobs.ts`, `/apps/cms/src/lib/jobs/runner.ts`, `/apps/cms/tests/jobs.test.ts`.
     - **Depends on:** 1.5.3. **Branch:** `wt/1.5.4`
     - **Tests first:** slug `jobs`; indexed required `type` (`import`, `export`, `backup`, `ai_batch`, `index_rebuild`, `email`); indexed required `status` (`queued`, `processing`, `completed`, `failed`, `cancelled`, default `queued`); nullable unique indexed `idempotencyKey`; `attempts` (default `0`, min `0`), `maxAttempts` (default `3`, min `1`), nullable `nextRunAt`, nullable unique `leaseToken`, `heartbeatAt`, `cancelledAt`, indexed `workerId`, indexed `leaseUntil`, `checkpointJson`, indexed `aiBatchId`, `payload`, `error`. Composite index `['status', 'leaseUntil', 'nextRunAt']`. `read` editor or admin, `create` and `update` internal or admin, `delete` admin. Terminal to `queued` or `processing` returns `409` unless `context.allowRetryReset` (which clears `leaseToken`, `workerId`, `leaseUntil`). `cancelledAt` is set on transition to `cancelled`. `computeBackoffDelayMs` is bounded and monotonic with base `1000` and cap `60000` (Property 11). Handler registry rejects unknown types and duplicates without `overwrite: true`. `executeJobAttempt` returns `completed`, retryable `failed` with `nextRunAt` when `attempts + 1 < maxAttempts`, terminal `failed` otherwise, or `cancelled` without calling the handler when the job is cancelled or the signal aborted.
@@ -324,7 +324,7 @@ The plan files under `/docs/plans/milestone-v1-m1/` stay authoritative for step-
     - _Requirements: 23.1-23.12_
     - _Plan: /docs/plans/milestone-v1-m1/task-1.5-core-collections-jobs/task-1.5.4-resumable-jobs-ledger.md_
 
-  - [ ] 1.5.5 Collections registration and typegen
+  - [x] 1.5.5 Collections registration and typegen
     - **Files:** `/apps/cms/src/payload.config.ts`, `/apps/cms/src/payload-types.ts` (generated), `/apps/cms/tests/collections.test.ts`.
     - **Depends on:** 1.5.4. **Branch:** `wt/1.5.5`
     - **Tests first:** the resolved config contains slugs `users`, `media`, `pages`, `posts`, `audit-logs`, `pending-approvals`, `jobs` by inclusion (tolerating `payload-kv`, `payload-preferences`, `payload-locked-documents`, `payload-migrations` and later collections). The config keeps `db: getDatabaseAdapter()`, `sharp`, and `onInit` that runs `runDatabasePreflight()` and `resolvePayloadSecret()` whenever `NEXT_PHASE !== 'phase-production-build'`. `Users.roles` is `hasMany`; `member` cannot reach admin or edit Pages and Posts. `AuditLogs` and `PendingApprovals` carry the access rules and hooks of 1.5.3. `Media` has WebP format and AVIF sizes. `Pages` and `Posts` have drafts and JSON blocks. `Jobs` has the fields, claim index and terminal-state hook.
@@ -335,7 +335,7 @@ The plan files under `/docs/plans/milestone-v1-m1/` stay authoritative for step-
     - _Requirements: 25.1-25.8_
     - _Plan: /docs/plans/milestone-v1-m1/task-1.5-core-collections-jobs/task-1.5.5-collections-integration-verification.md_
 
-  - [ ] 1.5.6a SQLite baseline migration, lock and readiness
+  - [x] 1.5.6a SQLite baseline migration, lock and readiness
     - **Files:** `/apps/cms/migrations/sqlite/index.ts`, `/apps/cms/migrations/sqlite/20261128_224002_baseline_v1_m1.ts` plus its Drizzle snapshot `.json`, `/apps/cms/src/db/migrations.ts`, `/apps/cms/tests/migrations-sqlite.test.ts`.
     - **Depends on:** 1.5.5. **Branch:** `wt/1.5.6a`
     - **Tests first (isolated temp `CMS_DATA_DIR`, never `data/cms.db`; remove WAL sidecars):** the manifest exports a non-empty list (`name`, `up`, `down`) and `push` stays `false` in production. A fresh run creates `payload_migrations` and the tables for all seven collections and the `_v` tables. A second run adds no duplicate row and no DDL error. A contending caller with a short timeout fails closed with a lock-contention error while the first holds `.sqlite-migrate.lock`; the lock file is removed on exit. `assertSchemaCurrent()` passes after the baseline and throws `[SCHEMA NOT READY]` or `[SCHEMA OUTDATED]` for an empty or zero-byte DB (without creating a file), a missing `payload_migrations`, `batch = -1`, or a missing expected migration.
@@ -346,7 +346,7 @@ The plan files under `/docs/plans/milestone-v1-m1/` stay authoritative for step-
     - _Requirements: 26.1-26.12_
     - _Plan: /docs/plans/milestone-v1-m1/task-1.5-core-collections-jobs/task-1.5.6a-sqlite-baseline-migration.md_
 
-  - [ ] 1.5.6b Postgres baseline migration and advisory lock
+  - [x] 1.5.6b Postgres baseline migration and advisory lock
     - **Files:** `/apps/cms/migrations/postgres/index.ts`, `/apps/cms/migrations/postgres/20261129_002153_baseline_v1_m1.ts` plus snapshot `.json`, `/apps/cms/src/db/migrations.ts`, `/apps/cms/src/db/postgres.ts`, `/apps/cms/tests/migrations-postgres.test.ts`.
     - **Depends on:** 1.5.6a. **Branch:** `wt/1.5.6b`
     - **Tests first:** the manifest exports valid entries covering the seven collections, `_v` tables, 9 enum types, 19 foreign keys and the Payload system tables; `push` is `false` in production. A safety guard throws when `TEST_POSTGRES_URI` equals `DATABASE_URI` or `DATABASE_URL` or is missing, with redacted messages. Manifest, lock-key and redaction assertions always run. With an isolated `TEST_POSTGRES_URI`: fresh `up`, `down`, re-apply, `assertSchemaCurrent()` at each step (fails closed after `down`), and concurrent runners serialised by the advisory lock with no DDL race, lock released afterwards. `redactPostgresError` removes `user:password@`, `password=`, `sslpassword=` including `DrizzleQueryError.cause` and `AggregateError.errors` and keeps SQLSTATE `.code`. Never run destructive tests against `DATABASE_URI` or `DATABASE_URL`.
@@ -357,7 +357,7 @@ The plan files under `/docs/plans/milestone-v1-m1/` stay authoritative for step-
     - _Requirements: 27.1-27.13_
     - _Plan: /docs/plans/milestone-v1-m1/task-1.5-core-collections-jobs/task-1.5.6b-postgres-baseline-migration.md_
 
-  - [ ] 1.5.4a Atomic fenced job leasing
+  - [x] 1.5.4a Atomic fenced job leasing
     - **Files:** `/apps/cms/src/lib/jobs/lease.ts`, `/apps/cms/tests/jobs-lease.test.ts`.
     - **Depends on:** 1.5.4, 1.5.6b. **Branch:** `wt/1.5.4a`
     - **Tests first:** `claimNextJob` returns `null` when `isQuiescing()` is true. `claimNextJob` and `renewLease` reject `leaseDurationMs` under `1000` or over `300000`. Two competing child processes on a shared SQLite database (and on `TEST_POSTGRES_URI` when set) race for one queued job: exactly one wins and gets a `leaseToken`, the other gets `null` (Property 13). After a lease expires and worker B reclaims (new token, incremented attempts), worker A's stale token fails `renewLease`, `checkpointJob`, `completeJob`, `failJob` with `JobLeaseConflictError` (`409`, `JOB_LEASE_CONFLICT`). `failJob` re-queues with backoff when `attempts < maxAttempts` and not `permanent`, otherwise sets `failed` and clears the lease fields. `types` filtering works. `cancelJob` sets `cancelledAt`, clears lease fields, needs an exact `(workerId, leaseToken)` match when supplied.
@@ -368,7 +368,7 @@ The plan files under `/docs/plans/milestone-v1-m1/` stay authoritative for step-
     - _Requirements: 24.1-24.14_
     - _Plan: /docs/plans/milestone-v1-m1/task-1.5-core-collections-jobs/task-1.5.4a-atomic-fenced-job-leasing.md_
 
-  - [ ] 1.5.7 Live health readiness probe
+  - [x] 1.5.7 Live health readiness probe
     - **Files:** `/apps/cms/src/app/api/health/route.ts`, `/apps/cms/src/db/index.ts` (ensure `checkDatabaseConnectivity` is exported), `/apps/cms/tests/health.test.ts`.
     - **Depends on:** 1.2.3a, 1.5.6b. **Branch:** `wt/1.5.7`
     - **Tests first:** `dynamic === 'force-dynamic'`. On a real migrated temp SQLite DB with `PORT=3012`, `WORKER_INDEX=2`, `WORKER_TOTAL=4`, `GET()` returns `200`, `Cache-Control` has `no-store`, and the JSON has `status: 'healthy'`, `db: 'connected'`, `schema: 'current'`, `draining: false`, `port`, `workerIndex`, `workerTotal`, `isPrimaryWriter: false`, numeric `uptime`, ISO `timestamp`, `driver`, `reason: 'ok'`. A failing probe returns `503` with `db: 'disconnected'`. An unmigrated schema returns `503` with `schema: 'outdated'` and `db: 'connected'`. A hanging probe returns `503` promptly. The draining seam set to `true` returns `503` with `draining: true`. A probe error containing `postgres://admin:TopSecretPass@10.0.0.5:5432/prod_db` and stack frames leaves no password, URI, user, host or stack text in the body.
@@ -379,7 +379,7 @@ The plan files under `/docs/plans/milestone-v1-m1/` stay authoritative for step-
     - _Requirements: 28.1-28.9_
     - _Plan: /docs/plans/milestone-v1-m1/task-1.5-core-collections-jobs/task-1.5.7-live-health-readiness.md_
 
-  - [ ] 1.5.8 Live HTTP mode, auth and standalone gate
+  - [x] 1.5.8 Live HTTP mode, auth and standalone gate
     - **Files:** `/apps/cms/src/proxy.ts`, `/apps/cms/tests/cms_mode.test.ts`, `/apps/cms/tests/auth-integration.test.ts`.
     - **Depends on:** 1.5.7, 1.4.1c. **Branch:** `wt/1.5.8`
     - **Tests first:** `cms_mode.test.ts`: a real `next build` (`pnpm --filter cms build`) emits `.next/standalone` with zero `data/`, `starters/`, `spikes/`, `.env*`. The standalone server on an isolated port against a migrated temp `CMS_DATA_DIR` answers `GET /api/health`, `GET /` and every referenced `/_next/static/*` asset with `200`. `GET /` in `visual` has zero `Set-Cookie`, zero user headers, zero `@payloadcms/*` or admin CSS or JS references, zero paid post bodies. The live `CMS_MODE` matrix over `/`, `/posts/welcome`, `/admin`, `/api/posts`, `/api/health` gives `404` for storefront in `headless` and `studio`, `200` for `/` in `visual`, and reachable admin, API and health in every mode. `auth-integration.test.ts`: two real workers on dynamic ports sharing a migrated temp SQLite DB and one `PAYLOAD_SECRET`; login on A sets `payload-token` with `HttpOnly` and `SameSite`; both `Authorization: JWT <token>` and the cookie authenticate on B (`GET /api/users/me` returns `200` with identity and `roles`); forged, expired and role-tampered JWTs and a cookie write with a mismatched `Origin` get `401` or `403`; Local API as `member` with `overrideAccess: false` is denied Pages and Posts writes while `overrideAccess: true` succeeds; `Posts` at `depth >= 1` over REST and Local API as anonymous or `member` never exposes `author.email` or `author.roles`.
@@ -390,7 +390,7 @@ The plan files under `/docs/plans/milestone-v1-m1/` stay authoritative for step-
     - _Requirements: 29.1-29.12_
     - _Plan: /docs/plans/milestone-v1-m1/task-1.5-core-collections-jobs/task-1.5.8-live-mode-auth-standalone-gate.md_
 
-- [ ] 1.6 Quiesce lifecycle
+- [-] 1.6 Quiesce lifecycle
   - [ ] 1.6.1 Writer lifecycle tracker
     - **Files:** `/apps/cms/src/lib/lifecycle/quiesce.ts`, `/apps/cms/tests/lifecycle-quiesce.test.ts`.
     - **Depends on:** 1.5.5, 1.5.6b. **Branch:** `wt/1.6.1`

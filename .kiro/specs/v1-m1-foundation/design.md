@@ -253,6 +253,7 @@ Each entry restates the plan's `OUTPUTS.md` entry for the task. "In" is the inpu
 - In: worker and database env, `HEALTH_PROBE_TIMEOUT_MS` (default `2000`, max `30000`), `isQuiescing()`.
 - Out: `200` or `503`, `Cache-Control: no-store`, JSON `{ status, db, schema, draining, reason, driver?, port?, workerIndex?, workerTotal?, isPrimaryWriter?, uptime, timestamp }` with `reason` one of `ok`, `draining`, `db_disconnected`, `db_timeout`, `schema_outdated`, `worker_misconfigured`.
 - Constraint: no URI, credential, hostname or stack trace in any response.
+- Delta (as built): the probe target is `getPayload({ config }).db`, and bootstrap, `checkDatabaseConnectivity` and `assertSchemaCurrent` share one `HEALTH_PROBE_TIMEOUT_MS` deadline. The draining seam reads `globalThis[Symbol.for('sartham.cms.quiescing')] === true`, because `quiesce.ts` does not exist until 1.6.1. 1.6.1 must set that flag from `setQuiescing` or switch the route to `isQuiescing()`. When the worker env is invalid the worker fields are omitted. When the DB is down or timed out, `schema` reports `outdated`. Priority of `reason`: `worker_misconfigured`, `db_timeout`, `db_disconnected`, `schema_outdated`, `draining`, `ok`. `checkDatabaseConnectivity` was already exported from `/apps/cms/src/db/index.ts`, so that file is unchanged.
 
 **1.5.8 Live HTTP mode and auth gate** (`/apps/cms/tests/cms_mode.test.ts`, `/apps/cms/tests/auth-integration.test.ts`)
 - Exports: none (verification only).
