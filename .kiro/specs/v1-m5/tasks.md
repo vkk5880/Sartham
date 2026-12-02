@@ -255,7 +255,7 @@ Latency benchmarks, the full `go build`, the full `go test -race ./...` and the 
     - **Commit:** `feat(gateway): implement LiveSlot key parser, positive allowlists, and SQLite WAL/OFD store`
     - _Requirements: 2.8, 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 11.7, 11.9, 11.12_
     - _Plan: /docs/plans/milestone-v1-m5/task-5.3-liveslot-hydrator-and-custom-resolvers/task-5.3.1a-liveslot-allowlist-and-sqlite-store.md_
-  - [ ] 3.2 5.3.1b PostgreSQL `LiveSlotReader` and dual-database factory
+  - [x] 3.2 5.3.1b PostgreSQL `LiveSlotReader` and dual-database factory
     - **Files:** `/apps/gateway/internal/hydrator/postgres_store.go`, `/apps/gateway/internal/hydrator/factory.go`, `/apps/gateway/internal/hydrator/postgres_store_test.go`.
     - **Depends on (merge order only):** 3.1. **Wave:** 1. **Branch:** `wt/5.3.1b`
     - **Tests first:** the factory returns the SQLite store for `sqlite`, the PostgreSQL store for `postgres`, and an error for an empty or unknown driver or a missing DSN. The pool config has `MaxConns` 24 and `MinConns` 4. The query builder uses `$1` parameters, enforces the same allowlists and published-row predicates as SQLite, rejects `users:password:auth`, `posts:content:1` and `posts:slug:1`, and rejects more than 50 keys before any DB call. When `TEST_DATABASE_URL` is set, a real migrated PostgreSQL schema passes the same published, two-user, anonymous, draft and `liveSlotPublic` checks. Without it, those tests skip and are reported as skipped.

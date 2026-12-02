@@ -40,13 +40,17 @@ func NewSQLiteStore(dbPath string) (LiveSlotReader, error) {
 	db.SetMaxOpenConns(sqliteMaxOpenConns)
 	db.SetMaxIdleConns(sqliteMaxOpenConns)
 	db.SetConnMaxLifetime(30 * time.Minute)
-	s := &sqlStore{db: db, dialect: dialect{
+	s := &sqlStore{dialect: dialect{
 		name:         "sqlite",
 		placeholder:  func(int) string { return "?" },
 		schemaTables: []string{"custom_schemas", "_custom_schemas"},
-	}}
-	s.query = func(ctx context.Context, q string, args ...any) (*sql.Rows, error) {
-		return queryWithBusyRetry(ctx, db, q, args...)
+	}, closeFn: db.Close}
+	s.run = func(ctx context.Context, q string, maxRows int, args []any) ([]rowMap, error) {
+		rows, err := queryWithBusyRetry(ctx, db, q, args...)
+		if err != nil {
+			return nil, err
+		}
+		return scanRows(rows, maxRows)
 	}
 	return s, nil
 }

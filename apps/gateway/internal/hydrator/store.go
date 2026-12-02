@@ -12,6 +12,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 // Grammar limits shared with the CMS (`/api/live-slots`).
@@ -150,10 +152,16 @@ func contains(s []string, v string) bool {
 // `users:*:auth` keys; an empty value omits them all.
 type LiveSlotReader interface {
 	GetBatch(ctx context.Context, keys []LiveSlotKey, authUserID string) (map[string]any, error)
-	// DB exposes the read-only pool for trusted custom slot queries.
-	DB() *sql.DB
+	// QueryRows runs one read-only parameterized statement for trusted custom
+	// slots and fails with ErrResultTooLarge past maxRows rows (0 means no cap).
+	QueryRows(ctx context.Context, query string, maxRows int, args ...any) ([]map[string]any, error)
+	// Dialect is "sqlite" (? placeholders) or "postgres" ($N placeholders).
+	Dialect() string
 	Close() error
 }
+
+// ErrResultTooLarge is returned when a query returns more rows than allowed.
+var ErrResultTooLarge = errors.New("hydrator: query result is too large")
 
 type dialect struct {
 	name        string
@@ -170,20 +178,36 @@ func (d dialect) ph(n int, start int) string {
 	return strings.Join(parts, ", ")
 }
 
-// sqlStore is the dialect-neutral reader over database/sql.
+// sqlStore is the dialect-neutral reader. run executes one parameterized
+// statement and returns every row, or ErrResultTooLarge past maxRows.
 type sqlStore struct {
-	db      *sql.DB
 	dialect dialect
-	// wrap runs one query attempt, adding retry for SQLite.
-	query func(ctx context.Context, q string, args ...any) (*sql.Rows, error)
+	run     func(ctx context.Context, q string, maxRows int, args []any) ([]rowMap, error)
+	closeFn func() error
 }
 
-func (s *sqlStore) DB() *sql.DB  { return s.db }
-func (s *sqlStore) Close() error { return s.db.Close() }
+func (s *sqlStore) query(ctx context.Context, q string, args ...any) ([]rowMap, error) {
+	return s.run(ctx, q, 0, args)
+}
+
+func (s *sqlStore) QueryRows(ctx context.Context, q string, maxRows int, args ...any) ([]map[string]any, error) {
+	rows, err := s.run(ctx, q, maxRows, args)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]map[string]any, len(rows))
+	for i, r := range rows {
+		out[i] = r
+	}
+	return out, nil
+}
+
+func (s *sqlStore) Dialect() string { return s.dialect.name }
+func (s *sqlStore) Close() error    { return s.closeFn() }
 
 type rowMap map[string]any
 
-func scanRows(rows *sql.Rows) ([]rowMap, error) {
+func scanRows(rows *sql.Rows, maxRows int) ([]rowMap, error) {
 	defer rows.Close()
 	cols, err := rows.Columns()
 	if err != nil {
@@ -191,6 +215,9 @@ func scanRows(rows *sql.Rows) ([]rowMap, error) {
 	}
 	var out []rowMap
 	for rows.Next() {
+		if maxRows > 0 && len(out) >= maxRows {
+			return nil, ErrResultTooLarge
+		}
 		vals := make([]any, len(cols))
 		ptrs := make([]any, len(cols))
 		for i := range vals {
@@ -209,8 +236,14 @@ func scanRows(rows *sql.Rows) ([]rowMap, error) {
 }
 
 func normalize(v any) any {
-	if b, ok := v.([]byte); ok {
-		return string(b)
+	switch t := v.(type) {
+	case []byte:
+		return string(t)
+	case pgtype.Numeric:
+		if f, err := t.Float64Value(); err == nil && f.Valid {
+			return f.Float64
+		}
+		return nil
 	}
 	return v
 }
@@ -304,11 +337,7 @@ func (s *sqlStore) readCore(ctx context.Context, table string, ks []LiveSlotKey,
 	}
 	q := fmt.Sprintf(`SELECT %s FROM %s WHERE "id" IN (%s) AND "_status" = 'published'`,
 		strings.Join(cols, ", "), quoteIdent(table), s.dialect.ph(len(ids), 1))
-	rows, err := s.query(ctx, q, args...)
-	if err != nil {
-		return err
-	}
-	res, err := scanRows(rows)
+	res, err := s.query(ctx, q, args...)
 	if err != nil {
 		return err
 	}
@@ -346,11 +375,7 @@ func (s *sqlStore) readAuth(ctx context.Context, ks []LiveSlotKey, userID string
 	var plain []LiveSlotKey
 	for _, k := range ks {
 		if k.Field == "roles" {
-			rows, err := s.query(ctx, fmt.Sprintf(`SELECT "value" FROM "users_roles" WHERE "parent_id" = %s ORDER BY "order"`, s.dialect.placeholder(1)), arg)
-			if err != nil {
-				return err
-			}
-			res, err := scanRows(rows)
+			res, err := s.query(ctx, fmt.Sprintf(`SELECT "value" FROM "users_roles" WHERE "parent_id" = %s ORDER BY "order"`, s.dialect.placeholder(1)), arg)
 			if err != nil {
 				return err
 			}
@@ -370,11 +395,7 @@ func (s *sqlStore) readAuth(ctx context.Context, ks []LiveSlotKey, userID string
 	for _, f := range uniqueFields(plain) {
 		cols = append(cols, quoteIdent(coreColumn(f)))
 	}
-	rows, err := s.query(ctx, fmt.Sprintf(`SELECT %s FROM "users" WHERE "id" = %s`, strings.Join(cols, ", "), s.dialect.placeholder(1)), arg)
-	if err != nil {
-		return err
-	}
-	res, err := scanRows(rows)
+	res, err := s.query(ctx, fmt.Sprintf(`SELECT %s FROM "users" WHERE "id" = %s`, strings.Join(cols, ", "), s.dialect.placeholder(1)), arg)
 	if err != nil {
 		return err
 	}
@@ -420,17 +441,13 @@ func (s *sqlStore) loadSchemas(ctx context.Context, slugs []string) (map[string]
 		for i, sl := range slugs {
 			args[i] = sl
 		}
-		rows, err := s.query(ctx, q, args...)
+		res, err := s.query(ctx, q, args...)
 		if err != nil {
 			if isMissingTable(err) {
 				continue
 			}
 			lastErr = err
 			break
-		}
-		res, err := scanRows(rows)
-		if err != nil {
-			return nil, err
 		}
 		for _, r := range res {
 			slug, _ := r["slug"].(string)
@@ -470,7 +487,12 @@ func jsonText(v any, dst any) error {
 	case nil:
 		return errors.New("empty json")
 	default:
-		return errors.New("unexpected json column type")
+		// PostgreSQL jsonb arrives already decoded.
+		b, err := json.Marshal(t)
+		if err != nil {
+			return err
+		}
+		return json.Unmarshal(b, dst)
 	}
 }
 
@@ -569,11 +591,7 @@ func (s *sqlStore) readCustom(ctx context.Context, ks []LiveSlotKey, out map[str
 		}
 		q += idClause + `"slug" IN (` + s.dialect.ph(len(tokens), pos) + `))`
 		args = append(args, tokens...)
-		rows, err := s.query(ctx, q, args...)
-		if err != nil {
-			return err
-		}
-		res, err := scanRows(rows)
+		res, err := s.query(ctx, q, args...)
 		if err != nil {
 			return err
 		}
