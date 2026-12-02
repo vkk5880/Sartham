@@ -16,6 +16,8 @@ import { createCmsPuckPlugin } from '@/features/puck/plugin';
 import { createLexicalEditor } from '@/fields/lexicalEditor';
 import { getDatabaseAdapter, runDatabasePreflight } from '@/db';
 import { ThemeTokens } from '@/globals/ThemeTokens';
+import { registerBuiltInThemeManifest } from '@/lib/themes/scanner';
+import { editorialNewsroomManifest } from '@/themes/editorial-newsroom/theme.manifest';
 import {
   applyPayloadLifecycleHooks,
   registerGracefulShutdownHandlers,
@@ -55,6 +57,7 @@ export async function onInitDatabasePreflight(): Promise<void> {
 
 /** Runtime init: storage preflight, writer admission wrapping, and the one `SIGTERM` drain handler. */
 export async function onInitLifecycle(args?: { payload?: unknown }): Promise<void> {
+  registerBuiltInThemeManifest(editorialNewsroomManifest);
   await onInitDatabasePreflight();
   if (process.env.NEXT_PHASE === 'phase-production-build') return;
   const payload = args?.payload as { db?: object } | undefined;
