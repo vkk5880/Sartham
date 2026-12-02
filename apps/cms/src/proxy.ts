@@ -1,6 +1,7 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { NextResponse, type NextRequest } from 'next/server';
 import { extractUserRoles, isTrustedOriginForCookieMutation } from '@/lib/auth/access';
+import { buildThemeCspHeader, type CspPlane } from '@/lib/runtime/importMap';
 import { getCmsMode, isSystemRoute, normalizePathname, shouldBlockPathForMode } from '@/lib/cms-mode';
 
 const AUTH_COOKIE_NAME = 'payload-token';
@@ -147,6 +148,43 @@ function isPreviewEligiblePath(rawPathname: string, normalized: string): boolean
   return first !== 'internal';
 }
 
+const CSP_HEADER = 'content-security-policy';
+
+function newNonce(): string {
+  return Buffer.from(crypto.randomUUID()).toString('base64');
+}
+
+/** `/admin/*` is the admin plane. `/setup/*` and `/__preview/*` rewrites share the preview plane. Everything else is public. */
+function classifyPlane(normalized: string | null, rewrittenToPreview: boolean): CspPlane {
+  if (rewrittenToPreview) return 'preview';
+  if (normalized === '/admin' || normalized?.startsWith('/admin/')) return 'admin';
+  if (normalized === '/setup' || normalized?.startsWith('/setup/')) return 'preview';
+  return 'public';
+}
+
+function isCspEligible(normalized: string | null): boolean {
+  if (normalized === null) return false;
+  return !(normalized === '/api' || normalized.startsWith('/api/'));
+}
+
+/**
+ * Builds the CSP value and the request headers Next.js reads it from. Only the admin and preview planes get a
+ * per-request nonce. The public plane stays deterministic and cookie-independent so cached HTML is shareable.
+ */
+function applyCsp(base: Headers, plane: CspPlane): { headers: Headers; csp: string } {
+  const nonce = plane === 'public' ? undefined : newNonce();
+  const csp = buildThemeCspHeader({
+    plane,
+    nonce,
+    allowDevEval: process.env.NODE_ENV === 'development',
+  });
+  const headers = new Headers(base);
+  headers.set(CSP_HEADER, csp);
+  if (nonce) headers.set('x-nonce', nonce);
+  else headers.delete('x-nonce');
+  return { headers, csp };
+}
+
 export function proxy(request: NextRequest): NextResponse {
   if (shouldBlockPathForMode(request.nextUrl.pathname, getCmsMode())) {
     return new NextResponse(null, { status: 404, headers: { 'Cache-Control': 'no-store' } });
@@ -178,8 +216,10 @@ export function proxy(request: NextRequest): NextResponse {
   ) {
     const url = request.nextUrl.clone();
     url.pathname = normalized === '/' ? PREVIEW_PREFIX : `${PREVIEW_PREFIX}${normalized}`;
-    const rewritten = NextResponse.rewrite(url);
+    const { headers: previewHeaders, csp } = applyCsp(new Headers(request.headers), 'preview');
+    const rewritten = NextResponse.rewrite(url, { request: { headers: previewHeaders } });
     rewritten.headers.set('Cache-Control', 'private, no-store');
+    rewritten.headers.set('Content-Security-Policy', csp);
     return rewritten;
   }
 
@@ -189,7 +229,17 @@ export function proxy(request: NextRequest): NextResponse {
   if (normalized !== null && (normalized === '/admin' || normalized.startsWith('/admin/'))) {
     forwarded.set(ADMIN_PATH_HEADER, normalized);
   }
-  return NextResponse.next({ request: { headers: forwarded } });
+  // Never trust an inbound CSP or nonce hint.
+  forwarded.delete(CSP_HEADER);
+  forwarded.delete('x-nonce');
+  if (!isCspEligible(normalized)) return NextResponse.next({ request: { headers: forwarded } });
+
+  const plane = classifyPlane(normalized, false);
+  const { headers: cspHeaders, csp } = applyCsp(forwarded, plane);
+  const response = NextResponse.next({ request: { headers: cspHeaders } });
+  response.headers.set('Content-Security-Policy', csp);
+  if (plane === 'preview') response.headers.set('Cache-Control', 'no-store');
+  return response;
 }
 
 export const config = {
