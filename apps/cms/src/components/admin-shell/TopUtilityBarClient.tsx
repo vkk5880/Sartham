@@ -16,6 +16,7 @@ import {
 import type { CmsMode } from '@/lib/cms-mode'
 import { cn } from '@/lib/utils'
 import { CommandPalette } from '@/components/admin-shell/CommandPalette'
+import { PurgeCacheButton } from '@/components/admin-shell/PurgeCacheButton'
 // slot:imports
 
 export interface TopUtilityBarClientProps {
@@ -98,6 +99,7 @@ export function TopUtilityBarClient({
 
       {isDesktop ? (
         <>
+          <PurgeCacheButton />
           {/* slot:purge-cache */}
           {showVisitSite ? (
             <a
@@ -127,7 +129,8 @@ export function TopUtilityBarClient({
             <Ellipsis className="size-4" aria-hidden="true" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            {/* slot:purge-cache */}
+            <PurgeCacheButton />
+          {/* slot:purge-cache */}
             {showVisitSite ? (
               <DropdownMenuItem render={<a href="/" target="_blank" rel="noopener noreferrer" />}>Visit Site</DropdownMenuItem>
             ) : null}
