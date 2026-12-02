@@ -2,6 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { lexicalEditor } from '@payloadcms/richtext-lexical';
 import type { Config } from 'payload';
+import { getDatabaseAdapter, runDatabasePreflight } from '@/db';
 
 const MIN_SECRET_LENGTH = 32;
 // Deterministic bootstrap value for local development and tests only. Never used in production.
@@ -27,9 +28,17 @@ export function resolvePayloadSecret(): string {
   return secret;
 }
 
-export function getBasePayloadConfig(): Pick<Config, 'editor' | 'secret' | 'typescript'> {
+/** Runtime-only storage preflight. Skipped while `next build` evaluates the config. */
+export async function onInitDatabasePreflight(): Promise<void> {
+  if (process.env.NEXT_PHASE === 'phase-production-build') return;
+  runDatabasePreflight();
+}
+
+export function getBasePayloadConfig(): Pick<Config, 'db' | 'editor' | 'onInit' | 'secret' | 'typescript'> {
   return {
+    db: getDatabaseAdapter(),
     editor: lexicalEditor(),
+    onInit: onInitDatabasePreflight,
     secret: resolvePayloadSecret(),
     typescript: { outputFile: path.resolve(dirname, 'payload-types.ts') },
   };
