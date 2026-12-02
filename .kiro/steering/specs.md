@@ -42,7 +42,8 @@ Create specs one at a time, in dependency order, only when the user asks for a m
 
 ## Execution and tracking
 
-- Kiro's `tasks.md` checkboxes replace `MASTER-TRACKER.md`. A task is checked only after its verify output passes and its branch is merged into `main`.
-- Before running a sub-task, read its `_Plan:_` file for the full detail. The spec summarises the plan and the plan file stays authoritative.
-- In parallel mode, only the main session edits `/.kiro/specs/**`.
+- Kiro's `tasks.md` checkboxes replace `MASTER-TRACKER.md`. A task is checked once its branch is merged into `main` and its quick test passed. If it later fails the batch gate, the main session unchecks it and fixes it. A spec is signed off only when the final gate passes.
+- Before running a sub-task, read its `_Plan:_` file for the full detail. The spec summarises the plan and the plan file stays authoritative. For a contract owned by another task, read `/docs/plans/<milestone>/OUTPUTS.md` instead of that task's code.
+- A spec run works in parallel by default. See `git-workflow.md` for worktrees, limits and the batch gate.
+- Only the main session edits `/.kiro/specs/**`.
 - Deferred or out-of-scope findings go under `## Deferred` in the spec they target. If that spec does not exist yet, record them in the current spec.

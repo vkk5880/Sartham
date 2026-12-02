@@ -17,11 +17,11 @@ Distilled from the repo governance rules (`/docs/prebuiltfiles/AGENTS.md`, `/doc
 
 1. Write the failing tests named in the task.
 2. Write production code that satisfies them, following the task's directives.
-3. Run the task's verify command plus targeted tests and typecheck. Keep the terminal output as proof.
-4. Confirm the exports match the contract in the spec's `design.md`. If they must differ, record the delta in `design.md` and say so in your report.
+3. Run the task's **quick test** only (see `tech.md`): one test file, no install, no build, 30 seconds at most. Keep the output as proof.
+4. Confirm the exports match the contract in the spec's `design.md` and the milestone `OUTPUTS.md`. If they must differ, record the delta and say so in your report.
 5. Commit with the task's conventional commit message.
 
-A task is complete only when fresh verify output shows it passing.
+A task is merged when its quick test passes. A task is **verified** only when the batch gate on `main` (the task's full `Verify:` line, typecheck and the targeted tests for the batch) passes. Report which of the two you have.
 
 ## Production hygiene
 
