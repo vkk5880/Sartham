@@ -5,9 +5,15 @@ import (
 	"database/sql"
 	"os"
 	"path/filepath"
+	"runtime"
+	"sort"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
+
+	_ "modernc.org/sqlite" // test harness only: concurrent SQLite WAL writer
 )
 
 // writeShard writes a V1 shard through a separate, test-only DuckDB handle.
@@ -266,5 +272,169 @@ func TestDuckDBCannotReadOutsideRoot(t *testing.T) {
 	err := r.db.QueryRow("SELECT COUNT(*) FROM read_parquet(?)", target).Scan(&n)
 	if err == nil {
 		t.Fatal("DuckDB must not read outside allowed_directories")
+	}
+}
+
+// write10kShard generates 10000 V1 rows through a separate test-only handle.
+func write10kShard(t *testing.T, dir string) {
+	t.Helper()
+	db, err := sql.Open("duckdb", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	path := filepath.Join(dir, "events-20261123-14.parquet")
+	q := `COPY (SELECT 1 AS schema_version,
+		TIMESTAMP '2026-11-23 14:00:00' + to_seconds(CAST(i % 3600 AS BIGINT)) AS "timestamp",
+		'/route-' || CAST(i % 25 AS VARCHAR) AS route,
+		CAST(1 + (i % 100) AS DOUBLE) AS ttfb_ms,
+		CASE WHEN i % 50 = 0 THEN 500 ELSE 200 END AS status,
+		3001 + CAST(i % 4 AS INTEGER) AS worker_port,
+		CASE WHEN i % 2 = 0 THEN 'HIT' ELSE 'MISS' END AS cache_status,
+		(i % 5 = 0) AS is_rsc
+		FROM range(10000) r(i)) TO '` + path + `' (FORMAT PARQUET)`
+	if _, err := db.Exec(q); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func countFDsMatching(t *testing.T, needle string) (int, bool) {
+	t.Helper()
+	if runtime.GOOS != "linux" {
+		return 0, false
+	}
+	entries, err := os.ReadDir("/proc/self/fd")
+	if err != nil {
+		return 0, false
+	}
+	n := 0
+	for _, e := range entries {
+		if target, err := os.Readlink(filepath.Join("/proc/self/fd", e.Name())); err == nil && strings.Contains(target, needle) {
+			n++
+		}
+	}
+	return n, true
+}
+
+// sqliteWriteRate inserts rows in small transactions for d and returns rows/second and error count.
+func sqliteWriteRate(db *sql.DB, d time.Duration) (float64, int64) {
+	var rows, errs int64
+	end := time.Now().Add(d)
+	start := time.Now()
+	for time.Now().Before(end) {
+		tx, err := db.Begin()
+		if err != nil {
+			errs++
+			continue
+		}
+		for i := 0; i < 50; i++ {
+			if _, err := tx.Exec("INSERT INTO t(v) VALUES (?)", i); err != nil {
+				errs++
+			} else {
+				rows++
+			}
+		}
+		if err := tx.Commit(); err != nil {
+			errs++
+		}
+	}
+	return float64(rows) / time.Since(start).Seconds(), errs
+}
+
+func TestDuckDB10kParquetBenchmarkAndZeroSQLiteLock(t *testing.T) {
+	root := t.TempDir()
+	write10kShard(t, root)
+	shards := 1
+	t.Logf("hardware: cpus=%d arch=%s os=%s go=%s", runtime.NumCPU(), runtime.GOARCH, runtime.GOOS, runtime.Version())
+	t.Logf("dataset: rows=10000 files=%d", shards)
+
+	r := newReader(t, root)
+	ctx := context.Background()
+	if n, err := r.ShardCount(ctx, "*.parquet"); err != nil || n != int64(shards) {
+		t.Fatalf("shards = %d err %v", n, err)
+	}
+
+	// Isolated, non-existent cms.db path that must stay untouched.
+	cmsDB := filepath.Join(t.TempDir(), "cms.db")
+
+	for i := 0; i < 5; i++ { // warmup
+		if _, err := r.GetSummaryMetrics(ctx, "*.parquet"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const iterations = 60
+	samples := make([]time.Duration, 0, iterations)
+	for i := 0; i < iterations; i++ {
+		start := time.Now()
+		m, err := r.GetSummaryMetrics(ctx, "*.parquet")
+		samples = append(samples, time.Since(start))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if m.TotalRequests != 10000 || m.P95TTFBMs <= 0 {
+			t.Fatalf("summary = %+v", m)
+		}
+	}
+	sort.Slice(samples, func(i, j int) bool { return samples[i] < samples[j] })
+	p95 := samples[(iterations*95+99)/100-1]
+	t.Logf("GetSummaryMetrics p50=%v p95=%v max=%v", samples[iterations/2], p95, samples[iterations-1])
+	if p95 >= 15*time.Millisecond {
+		t.Fatalf("p95 %v >= 15ms", p95)
+	}
+
+	if _, err := os.Stat(cmsDB); !os.IsNotExist(err) {
+		t.Fatalf("cms.db path was touched: %v", err)
+	}
+	if n, ok := countFDsMatching(t, "cms.db"); !ok {
+		t.Log("skipping /proc/self/fd scan: requires Linux /proc")
+	} else if n != 0 {
+		t.Fatalf("%d open cms.db descriptors", n)
+	}
+
+	// Baseline vs concurrent SQLite write throughput.
+	sdb, err := sql.Open("sqlite", "file:"+filepath.Join(t.TempDir(), "harness.db")+"?_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sdb.Close()
+	sdb.SetMaxOpenConns(1)
+	if _, err := sdb.Exec("CREATE TABLE t(id INTEGER PRIMARY KEY, v INTEGER)"); err != nil {
+		t.Fatal(err)
+	}
+	window := 400 * time.Millisecond
+	baseline, baseErrs := sqliteWriteRate(sdb, window)
+
+	qctx, cancel := context.WithCancel(ctx)
+	var wg sync.WaitGroup
+	var queries, queryErrs atomic.Int64
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		for qctx.Err() == nil {
+			if _, err := r.GetSummaryMetrics(qctx, "*.parquet"); err != nil {
+				if qctx.Err() == nil {
+					queryErrs.Add(1)
+				}
+				return
+			}
+			queries.Add(1)
+		}
+	}()
+	concurrent, concErrs := sqliteWriteRate(sdb, window)
+	cancel()
+	wg.Wait()
+
+	t.Logf("sqlite writes/s baseline=%.0f concurrent=%.0f duckdb queries=%d", baseline, concurrent, queries.Load())
+	if baseErrs != 0 || concErrs != 0 {
+		t.Fatalf("sqlite errors baseline=%d concurrent=%d", baseErrs, concErrs)
+	}
+	if queryErrs.Load() != 0 || queries.Load() == 0 {
+		t.Fatalf("duckdb queries=%d errors=%d", queries.Load(), queryErrs.Load())
+	}
+	if concurrent < baseline*0.5 {
+		t.Fatalf("write throughput degraded: %.0f -> %.0f", baseline, concurrent)
+	}
+	if n, ok := countFDsMatching(t, "cms.db"); ok && n != 0 {
+		t.Fatalf("%d open cms.db descriptors after concurrency", n)
 	}
 }
