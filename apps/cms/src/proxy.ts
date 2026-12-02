@@ -7,6 +7,7 @@ import { getCmsMode, isSystemRoute, normalizePathname, shouldBlockPathForMode } 
 const AUTH_COOKIE_NAME = 'payload-token';
 const PREVIEW_COOKIE_NAMES = ['__prerender_bypass', '__next_preview_data'] as const;
 const PREVIEW_PREFIX = '/__preview';
+const PARTITIONED_SITEMAP_RE = /^\/sitemap-(\d+)\.xml$/;
 const ADMIN_PATH_HEADER = 'x-sartham-admin-path';
 // Same deterministic non-production fallback as `resolvePayloadSecret` in payload.config.ts.
 const NON_PRODUCTION_FALLBACK_SECRET = 'sartham-local-dev-payload-secret-not-for-production';
@@ -198,6 +199,15 @@ export function proxy(request: NextRequest): NextResponse {
     })
   ) {
     return new NextResponse(null, { status: 403, headers: { 'Cache-Control': 'no-store' } });
+  }
+
+  // Partitioned sitemaps: `/sitemap-<N>.xml` is served by `/sitemap.xml?chunk=<N>`. Preview cookies never matter here.
+  const partition = PARTITIONED_SITEMAP_RE.exec(request.nextUrl.pathname);
+  if (partition && (request.method === 'GET' || request.method === 'HEAD')) {
+    const url = request.nextUrl.clone();
+    url.pathname = '/sitemap.xml';
+    url.search = `?chunk=${partition[1]}`;
+    return NextResponse.rewrite(url);
   }
 
   // Preview decision. Runs after the mode gate and the cookie CSRF check.

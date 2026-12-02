@@ -250,3 +250,22 @@ export async function createSitemapStream(input: CreateSitemapStreamInput): Prom
     },
   });
 }
+
+/**
+ * Site origin for sitemap and robots output. Uses validated `SiteSettings.siteUrl`, then
+ * `NEXT_PUBLIC_SERVER_URL`. Returns `null` in the production runtime when neither is valid, so callers
+ * can fail closed instead of publishing `localhost` URLs.
+ */
+export function resolveSitemapOrigin(settingsUrl: unknown): string | null {
+  for (const raw of [settingsUrl, process.env.NEXT_PUBLIC_SERVER_URL]) {
+    if (typeof raw !== 'string' || raw.trim() === '') continue;
+    try {
+      const url = new URL(raw.trim());
+      if (url.protocol === 'http:' || url.protocol === 'https:') return `${url.origin}${url.pathname}`.replace(/\/+$/, '');
+    } catch {
+      // try the next candidate
+    }
+  }
+  const productionRuntime = process.env.NODE_ENV === 'production' && process.env.NEXT_PHASE !== 'phase-production-build';
+  return productionRuntime ? null : 'http://localhost:3000';
+}
