@@ -1,0 +1,304 @@
+import type { CollectionAfterChangeHook, CollectionAfterDeleteHook, PayloadRequest } from 'payload';
+import { signInternalRequest } from '@/lib/lifecycle/hmac';
+
+export const PURGE_HMAC_PURPOSE = 'cache_purge';
+export const GATEWAY_PURGE_ENDPOINT = '/internal/purge';
+export const DEFAULT_PURGE_TIMEOUT_MS = 2000;
+export const DEFAULT_PURGE_MAX_RETRIES = 2;
+const DEFAULT_RETRY_DELAY_MS = 100;
+
+export type PurgeMode = 'url' | 'version_bump';
+type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
+
+export interface DispatchGatewayPurgeOptions {
+  mode: PurgeMode;
+  paths?: readonly string[];
+  reason: string;
+  actorId?: string;
+  reloadRoutes?: boolean;
+  fetchImpl?: FetchLike;
+  timeoutMs?: number;
+  maxRetries?: number;
+  retryDelayMs?: number;
+}
+
+export interface GatewayPurgePayload {
+  mode: PurgeMode;
+  paths: string[];
+  reason: string;
+  actorId?: string;
+  reloadRoutes?: boolean;
+}
+
+export interface GatewayPurgeResult {
+  delivered: boolean;
+  skipped?: boolean;
+  status?: number;
+  attempts: number;
+  payload: GatewayPurgePayload;
+  reason?: string;
+}
+
+export interface SchedulePostCommitPurgeOptions extends DispatchGatewayPurgeOptions {
+  req: PayloadRequest;
+}
+
+export interface ScheduledPurge {
+  mode: PurgeMode;
+  paths: string[];
+  viaTransaction: boolean;
+  flush: () => Promise<GatewayPurgeResult[]>;
+}
+
+const isProduction = () => process.env.NODE_ENV === 'production';
+
+// eslint-disable-next-line no-control-regex
+const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
+
+/** Trims, prefixes `/`, drops empties and duplicates. Rejects control characters and `..` segments. */
+export function normalizePurgePaths(paths: readonly string[] | undefined): string[] {
+  const seen = new Set<string>();
+  for (const raw of paths ?? []) {
+    const trimmed = String(raw ?? '').trim();
+    if (!trimmed) continue;
+    if (CONTROL_CHARS.test(trimmed)) throw new Error('[PURGE ERROR] Purge path contains control characters.');
+    const withSlash = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+    if (withSlash.split('/').includes('..')) throw new Error('[PURGE ERROR] Purge path must not contain "..".');
+    seen.add(withSlash);
+  }
+  return [...seen];
+}
+
+function logFailure(details: Record<string, unknown>): void {
+  console.error(JSON.stringify({ level: 'error', event: 'gateway_purge_failed', ...details }));
+}
+
+const sleep = (ms: number) => (ms > 0 ? new Promise<void>((r) => setTimeout(r, ms)) : Promise.resolve());
+
+/** Sends one signed purge request to the Gateway with a bounded timeout and bounded retries. */
+export async function dispatchGatewayPurge(options: DispatchGatewayPurgeOptions): Promise<GatewayPurgeResult> {
+  const reason = options.reason?.trim();
+  if (!reason) throw new Error('[PURGE ERROR] A non-empty reason is required.');
+  if (options.mode !== 'url' && options.mode !== 'version_bump') throw new Error('[PURGE ERROR] Invalid purge mode.');
+  const paths = normalizePurgePaths(options.paths);
+  if (options.mode === 'url' && paths.length === 0) throw new Error('[PURGE ERROR] url mode requires at least one path.');
+
+  const payload: GatewayPurgePayload = { mode: options.mode, paths, reason };
+  if (options.actorId !== undefined) payload.actorId = options.actorId;
+  if (options.reloadRoutes !== undefined) payload.reloadRoutes = options.reloadRoutes;
+
+  const production = isProduction();
+  const baseUrl = process.env.GATEWAY_INTERNAL_URL?.trim().replace(/\/+$/, '');
+  if (!baseUrl) {
+    if (production) {
+      logFailure({ reason: 'GATEWAY_INTERNAL_URL_UNSET', mode: payload.mode, paths });
+      throw new Error('[PURGE ERROR] GATEWAY_INTERNAL_URL is required in production.');
+    }
+    return { delivered: false, skipped: true, attempts: 0, payload, reason: 'GATEWAY_INTERNAL_URL_UNSET' };
+  }
+  if (!process.env.INTERNAL_HMAC_SECRET?.trim() && !production) {
+    return { delivered: false, skipped: true, attempts: 0, payload, reason: 'INTERNAL_HMAC_SECRET_UNSET' };
+  }
+
+  const fullUrl = `${baseUrl}${GATEWAY_PURGE_ENDPOINT}`;
+  const pathAndQuery = new URL(fullUrl).pathname;
+  const body = JSON.stringify(payload);
+  const timeoutMs = options.timeoutMs ?? DEFAULT_PURGE_TIMEOUT_MS;
+  const maxRetries = options.maxRetries ?? DEFAULT_PURGE_MAX_RETRIES;
+  const delayMs = options.retryDelayMs ?? DEFAULT_RETRY_DELAY_MS;
+  const doFetch: FetchLike = options.fetchImpl ?? ((u, i) => fetch(u, i));
+
+  let attempts = 0;
+  let lastStatus: number | undefined;
+  let lastError = 'unknown';
+  let retryable = true;
+
+  while (attempts <= maxRetries && retryable) {
+    attempts += 1;
+    try {
+      // A fresh nonce per attempt keeps retries replay-safe.
+      const signed = signInternalRequest({ purpose: PURGE_HMAC_PURPOSE, method: 'POST', pathAndQuery, rawBody: body });
+      const response = await doFetch(fullUrl, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', ...signed.headers },
+        body,
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      lastStatus = response.status;
+      if (response.status >= 200 && response.status < 300) {
+        return { delivered: true, status: response.status, attempts, payload };
+      }
+      lastError = `HTTP ${response.status}`;
+      retryable = response.status >= 500;
+    } catch (error) {
+      lastStatus = undefined;
+      lastError = error instanceof Error ? error.name || 'Error' : 'Error';
+      retryable = true;
+      if (error instanceof Error && error.message.startsWith('[HMAC ERROR]')) {
+        retryable = false;
+        lastError = error.message;
+      }
+    }
+    if (retryable && attempts <= maxRetries) await sleep(delayMs + Math.floor(Math.random() * (delayMs / 2 + 1)));
+  }
+
+  const details = { mode: payload.mode, paths, status: lastStatus, attempts, error: lastError };
+  if (production) {
+    logFailure(details);
+    throw new Error(`[PURGE ERROR] Gateway purge failed after ${attempts} attempt(s): ${lastError}`);
+  }
+  console.warn(JSON.stringify({ level: 'warn', event: 'gateway_purge_failed', ...details }));
+  return { delivered: false, status: lastStatus, attempts, payload, reason: lastError };
+}
+
+interface PendingEntry {
+  mode: PurgeMode;
+  paths: string[];
+  reasons: string[];
+  actorId?: string;
+  reloadRoutes?: boolean;
+  options: Pick<DispatchGatewayPurgeOptions, 'fetchImpl' | 'timeoutMs' | 'maxRetries' | 'retryDelayMs'>;
+}
+
+const txBuckets = new Map<string, PendingEntry[]>();
+const reqBuckets = new WeakMap<object, PendingEntry[]>();
+const wrappedDbs = new WeakSet<object>();
+
+async function drain(entries: PendingEntry[]): Promise<GatewayPurgeResult[]> {
+  const merged = new Map<PurgeMode, PendingEntry>();
+  for (const entry of entries) {
+    const existing = merged.get(entry.mode);
+    if (!existing) {
+      merged.set(entry.mode, { ...entry, paths: [...entry.paths], reasons: [...entry.reasons] });
+      continue;
+    }
+    existing.paths.push(...entry.paths);
+    existing.reasons.push(...entry.reasons);
+    existing.actorId ??= entry.actorId;
+    existing.reloadRoutes ||= entry.reloadRoutes;
+  }
+  const results: GatewayPurgeResult[] = [];
+  for (const entry of merged.values()) {
+    results.push(
+      await dispatchGatewayPurge({
+        ...entry.options,
+        mode: entry.mode,
+        paths: entry.paths,
+        reason: [...new Set(entry.reasons)].join('; '),
+        actorId: entry.actorId,
+        reloadRoutes: entry.reloadRoutes,
+      }),
+    );
+  }
+  return results;
+}
+
+/** Drains queued purges for a transaction id or a request object. Safe to call twice. */
+export async function flushPendingPostCommitPurges(target: string | number | object): Promise<GatewayPurgeResult[]> {
+  let entries: PendingEntry[] | undefined;
+  if (typeof target === 'object') {
+    entries = reqBuckets.get(target);
+    reqBuckets.delete(target);
+  } else {
+    entries = txBuckets.get(String(target));
+    txBuckets.delete(String(target));
+  }
+  return entries && entries.length > 0 ? drain(entries) : [];
+}
+
+function wrapTransactionLifecycle(db: any): void {
+  if (!db || wrappedDbs.has(db) || typeof db.commitTransaction !== 'function') return;
+  wrappedDbs.add(db);
+  const commit = db.commitTransaction.bind(db);
+  const rollback = typeof db.rollbackTransaction === 'function' ? db.rollbackTransaction.bind(db) : undefined;
+
+  db.commitTransaction = async (id: unknown) => {
+    const result = await commit(id);
+    // Reached only when the commit succeeded.
+    await flushPendingPostCommitPurges(String(id));
+    return result;
+  };
+  if (rollback) {
+    db.rollbackTransaction = async (id: unknown) => {
+      txBuckets.delete(String(id));
+      return rollback(id);
+    };
+  }
+}
+
+/** Queues a purge for after the database commit. Without a transaction it flushes on a microtask. */
+export function schedulePostCommitPurge(options: SchedulePostCommitPurgeOptions): ScheduledPurge {
+  const { req } = options;
+  const paths = normalizePurgePaths(options.paths);
+  const noop: ScheduledPurge = {
+    mode: options.mode,
+    paths,
+    viaTransaction: false,
+    flush: async () => [],
+  };
+  const ctx = (req?.context ?? {}) as Record<string, unknown>;
+  if (ctx.disableRevalidate === true || ctx.skipPurge === true) return noop;
+  if (!options.reason?.trim()) throw new Error('[PURGE ERROR] A non-empty reason is required.');
+
+  const entry: PendingEntry = {
+    mode: options.mode,
+    paths,
+    reasons: [options.reason.trim()],
+    actorId: options.actorId,
+    reloadRoutes: options.reloadRoutes,
+    options: {
+      fetchImpl: options.fetchImpl,
+      timeoutMs: options.timeoutMs,
+      maxRetries: options.maxRetries,
+      retryDelayMs: options.retryDelayMs,
+    },
+  };
+
+  const txId = req?.transactionID;
+  if (typeof txId === 'string' || typeof txId === 'number') {
+    const key = String(txId);
+    wrapTransactionLifecycle(req.payload?.db);
+    const bucket = txBuckets.get(key) ?? [];
+    bucket.push(entry);
+    txBuckets.set(key, bucket);
+    return { mode: options.mode, paths, viaTransaction: true, flush: () => flushPendingPostCommitPurges(key) };
+  }
+
+  const owner = req as unknown as object;
+  const existing = reqBuckets.get(owner);
+  if (existing) {
+    existing.push(entry);
+    return { mode: options.mode, paths, viaTransaction: false, flush: () => flushPendingPostCommitPurges(owner) };
+  }
+  reqBuckets.set(owner, [entry]);
+  const pending = Promise.resolve().then(() => flushPendingPostCommitPurges(owner));
+  pending.catch(() => {}); // already logged by dispatch; callers that await `flush` still see the rejection
+  return { mode: options.mode, paths, viaTransaction: false, flush: () => pending };
+}
+
+function pathFromDoc(doc: unknown): string[] {
+  const slug = (doc as { slug?: unknown } | null)?.slug;
+  return typeof slug === 'string' && slug.trim() ? [slug.trim() === 'home' ? '/' : slug.trim()] : [];
+}
+
+function scheduleFromDoc(doc: unknown, req: PayloadRequest, reason: string) {
+  const paths = pathFromDoc(doc);
+  const actorId = (req?.user as { id?: string | number } | null | undefined)?.id;
+  schedulePostCommitPurge({
+    req,
+    mode: paths.length > 0 ? 'url' : 'version_bump',
+    paths,
+    reason,
+    actorId: actorId === undefined ? undefined : String(actorId),
+  });
+}
+
+export const purgeGatewayCacheAfterChange: CollectionAfterChangeHook = ({ doc, req }) => {
+  scheduleFromDoc(doc, req, 'document changed');
+  return doc;
+};
+
+export const purgeGatewayCacheAfterDelete: CollectionAfterDeleteHook = ({ doc, req }) => {
+  scheduleFromDoc(doc, req, 'document deleted');
+  return doc;
+};
