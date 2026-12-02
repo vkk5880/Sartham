@@ -86,7 +86,7 @@ beforeEach(() => {
 afterEach(() => {
   for (const k of ENV_KEYS) {
     if (savedEnv[k] === undefined) delete process.env[k];
-    else process.env[k] = savedEnv[k];
+    else (process.env as Record<string, string | undefined>)[k] = savedEnv[k];
   }
   vi.restoreAllMocks();
 });
