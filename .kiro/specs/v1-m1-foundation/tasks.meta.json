@@ -412,6 +412,11 @@
         "executionId": "bb465952-8eca-4124-b977-27c3e22b86f2",
         "chatSessionId": "sess_776998b1-e533-4a8b-9401-89ecc762f3b0",
         "timestamp": 1796195234243
+      },
+      {
+        "executionId": "bb465952-8eca-4124-b977-27c3e22b86f2",
+        "chatSessionId": "sess_776998b1-e533-4a8b-9401-89ecc762f3b0",
+        "timestamp": 1796198343452
       }
     ],
     "1.6.1 Writer lifecycle tracker": [
@@ -419,6 +424,11 @@
         "executionId": "67d63a68-426d-4138-a38a-14efb05a6e65",
         "chatSessionId": "sess_776998b1-e533-4a8b-9401-89ecc762f3b0",
         "timestamp": 1796182009960
+      },
+      {
+        "executionId": "bb465952-8eca-4124-b977-27c3e22b86f2",
+        "chatSessionId": "sess_776998b1-e533-4a8b-9401-89ecc762f3b0",
+        "timestamp": 1796198342039
       }
     ],
     "1.6.2 Internal quiesce endpoint": [
@@ -426,6 +436,11 @@
         "executionId": "67d63a68-426d-4138-a38a-14efb05a6e65",
         "chatSessionId": "sess_776998b1-e533-4a8b-9401-89ecc762f3b0",
         "timestamp": 1796182009967
+      },
+      {
+        "executionId": "bb465952-8eca-4124-b977-27c3e22b86f2",
+        "chatSessionId": "sess_776998b1-e533-4a8b-9401-89ecc762f3b0",
+        "timestamp": 1796198342428
       }
     ],
     "1.6.3 Multi-worker quiesce and SIGTERM gate": [
@@ -433,6 +448,11 @@
         "executionId": "67d63a68-426d-4138-a38a-14efb05a6e65",
         "chatSessionId": "sess_776998b1-e533-4a8b-9401-89ecc762f3b0",
         "timestamp": 1796182009974
+      },
+      {
+        "executionId": "bb465952-8eca-4124-b977-27c3e22b86f2",
+        "chatSessionId": "sess_776998b1-e533-4a8b-9401-89ecc762f3b0",
+        "timestamp": 1796198343085
       }
     ],
     "1.7.1 Telemetry event contract in the SDK": [
@@ -491,6 +511,16 @@
         "executionId": "67d63a68-426d-4138-a38a-14efb05a6e65",
         "chatSessionId": "sess_776998b1-e533-4a8b-9401-89ecc762f3b0",
         "timestamp": 1796182010000
+      },
+      {
+        "executionId": "bb465952-8eca-4124-b977-27c3e22b86f2",
+        "chatSessionId": "sess_776998b1-e533-4a8b-9401-89ecc762f3b0",
+        "timestamp": 1796198346222
+      },
+      {
+        "executionId": "bb465952-8eca-4124-b977-27c3e22b86f2",
+        "chatSessionId": "sess_776998b1-e533-4a8b-9401-89ecc762f3b0",
+        "timestamp": 1796198508405
       }
     ],
     "2. Checkpoint 1 - Milestone V1-M1 sign-off": [
@@ -498,6 +528,16 @@
         "executionId": "67d63a68-426d-4138-a38a-14efb05a6e65",
         "chatSessionId": "sess_776998b1-e533-4a8b-9401-89ecc762f3b0",
         "timestamp": 1796182010010
+      },
+      {
+        "executionId": "bb465952-8eca-4124-b977-27c3e22b86f2",
+        "chatSessionId": "sess_776998b1-e533-4a8b-9401-89ecc762f3b0",
+        "timestamp": 1796198511411
+      },
+      {
+        "executionId": "bb465952-8eca-4124-b977-27c3e22b86f2",
+        "chatSessionId": "sess_776998b1-e533-4a8b-9401-89ecc762f3b0",
+        "timestamp": 1796199676009
       }
     ],
     "1.2.3a Worker metadata and pool sizing": [
@@ -538,6 +578,20 @@
         "executionId": "bb465952-8eca-4124-b977-27c3e22b86f2",
         "chatSessionId": "sess_776998b1-e533-4a8b-9401-89ecc762f3b0",
         "timestamp": 1796194393874
+      }
+    ],
+    "1.6.1a Writer admission wiring": [
+      {
+        "executionId": "bb465952-8eca-4124-b977-27c3e22b86f2",
+        "chatSessionId": "sess_776998b1-e533-4a8b-9401-89ecc762f3b0",
+        "timestamp": 1796198342093
+      }
+    ],
+    "1.8 Gate verification": [
+      {
+        "executionId": "bb465952-8eca-4124-b977-27c3e22b86f2",
+        "chatSessionId": "sess_776998b1-e533-4a8b-9401-89ecc762f3b0",
+        "timestamp": 1796198508421
       }
     ]
   }
