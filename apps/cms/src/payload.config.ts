@@ -86,6 +86,7 @@ export default buildConfig({
         Logo: '@/components/admin-shell/AdminGraphics#AdminLogo',
         Icon: '@/components/admin-shell/AdminGraphics#AdminIcon',
       },
+      actions: ['@/components/admin-shell/TopUtilityBar#TopUtilityBar'],
     },
   },
   collections: applyPayloadLifecycleHooks(CORE_COLLECTIONS),
