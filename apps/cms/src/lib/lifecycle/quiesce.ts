@@ -63,13 +63,13 @@ export function getActiveWritersCount(): number {
 }
 
 /** Evaluated at call time. SQLite admits only the primary worker; Postgres admits every worker. */
-export function assertPrimaryWriterAllowed(): void {
-  const driver = process.env.DB_DRIVER?.trim().toLowerCase();
+export function assertPrimaryWriterAllowed(driverOverride?: string): void {
+  const driver = (driverOverride ?? process.env.DB_DRIVER)?.trim().toLowerCase();
   if (driver && driver !== 'sqlite') return;
   if (getWorkerInfo().isPrimaryWriter !== true) throw new NonPrimaryWriterError();
 }
 
-export interface TrackWriterOptions {
+export interface TrackActiveWriterOptions {
   /** Admits leased-job work that must finish while the node drains. */
   allowDuringQuiesce?: boolean;
 }
@@ -94,7 +94,7 @@ export function isQuiesceAllowedInContext(): boolean {
  * Takes a writer slot synchronously and returns an idempotent release function.
  * Used where the slot must outlive one callback (a Payload transaction, a request).
  */
-export function beginWriter(options: TrackWriterOptions = {}): () => void {
+export function beginWriter(options: TrackActiveWriterOptions = {}): () => void {
   if (options.allowDuringQuiesce !== true && !isQuiesceAllowedInContext() && isQuiescing()) throw new QuiescingError();
   assertPrimaryWriterAllowed();
   return acquireSlot();
@@ -116,7 +116,7 @@ function acquireSlot(): () => void {
   };
 }
 
-export async function trackActiveWriter<T>(fn: () => Promise<T> | T, options: TrackWriterOptions = {}): Promise<T> {
+export async function trackActiveWriter<T>(fn: () => Promise<T> | T, options: TrackActiveWriterOptions = {}): Promise<T> {
   const allowed = options.allowDuringQuiesce === true || isQuiesceAllowedInContext();
   if (!allowed && isQuiescing()) throw new QuiescingError();
   assertPrimaryWriterAllowed();
@@ -130,7 +130,7 @@ export async function trackActiveWriter<T>(fn: () => Promise<T> | T, options: Tr
 }
 
 /** Wraps an already-started promise. Prefer `trackActiveWriter` so rejected admissions never touch the database. */
-export function trackWriter<T>(promise: Promise<T>, options: TrackWriterOptions = {}): Promise<T> {
+export function trackWriter<T>(promise: Promise<T>, options: TrackActiveWriterOptions = {}): Promise<T> {
   return trackActiveWriter(() => promise, options);
 }
 
@@ -151,7 +151,7 @@ export function drainWriters(timeoutMs: number = DEFAULT_DRAIN_TIMEOUT_MS): Prom
 }
 
 interface ShutdownState {
-  handler?: () => void;
+  handlers: Map<NodeJS.Signals, () => void>;
   inFlight?: Promise<boolean>;
 }
 
@@ -202,7 +202,7 @@ type AnyRequest = { transactionID?: unknown } | null | undefined;
 const admittedTransactions = new Set<string>();
 
 /** Throws `QuiescingError` or `NonPrimaryWriterError`. Requests admitted earlier and leased-job work keep going while draining. */
-export function assertWriteAdmissionAllowed(req?: AnyRequest): void {
+export function assertWriteAdmissionAllowed(driverOverride?: string, req?: AnyRequest): void {
   if (req && typeof req === 'object') {
     if (admittedRequests.has(req)) return;
     // Payload starts the transaction before the operation hooks run, so a drain may begin in between.
@@ -210,7 +210,7 @@ export function assertWriteAdmissionAllowed(req?: AnyRequest): void {
     if ((typeof id === 'string' || typeof id === 'number') && admittedTransactions.has(String(id))) return;
   }
   if (!isQuiesceAllowedInContext() && isQuiescing()) throw new QuiescingError();
-  assertPrimaryWriterAllowed();
+  assertPrimaryWriterAllowed(driverOverride);
 }
 
 /** Payload turns unknown errors into `500`. Admission failures must surface as retryable `503`. */
@@ -224,7 +224,7 @@ async function toPayloadError(error: unknown): Promise<unknown> {
 
 async function admit(req?: AnyRequest): Promise<void> {
   try {
-    assertWriteAdmissionAllowed(req);
+    assertWriteAdmissionAllowed(undefined, req);
   } catch (error) {
     throw await toPayloadError(error);
   }
@@ -450,28 +450,34 @@ export const DEFAULT_GRACEFUL_SHUTDOWN_TIMEOUT_MS = 8000;
 export function resolveGracefulShutdownTimeoutMs(): number {
   const raw = process.env.DRAIN_TIMEOUT_MS?.trim();
   if (!raw || !/^\d+$/.test(raw)) return DEFAULT_GRACEFUL_SHUTDOWN_TIMEOUT_MS;
-  const value = Number(raw);
-  return value >= 1 ? value : DEFAULT_GRACEFUL_SHUTDOWN_TIMEOUT_MS;
+  return Number(raw);
 }
 
 export interface GracefulShutdownOptions {
   timeoutMs?: number;
   /** Defaults to `process.exit`. Injected by signal tests so Vitest is never terminated. */
-  exit?: (code: number) => void;
+  onExit?: (code: number) => void;
+  /** Signals to handle. Defaults to `['SIGTERM']`. */
+  signals?: readonly NodeJS.Signals[];
+}
+
+export interface GracefulShutdownRegistration {
+  signals: readonly NodeJS.Signals[];
+  unregister: () => void;
 }
 
 const SHUTDOWN_KEY = Symbol.for('sartham.cms.gracefulShutdown');
 function shutdownState(): ShutdownState {
   const g = globalThis as Record<symbol, unknown>;
-  return (g[SHUTDOWN_KEY] ??= {}) as ShutdownState;
+  return (g[SHUTDOWN_KEY] ??= { handlers: new Map() }) as ShutdownState;
 }
 
 /** Stops admitting writes, waits for in-flight writers, then exits `0` when drained or `1` on timeout. Repeat signals coalesce. */
-export function handleGracefulShutdownSignal(_signal: string = 'SIGTERM', options: GracefulShutdownOptions = {}): Promise<boolean> {
+export function handleGracefulShutdownSignal(options: Pick<GracefulShutdownOptions, 'timeoutMs' | 'onExit'> = {}): Promise<boolean> {
   const shutdown = shutdownState();
   if (shutdown.inFlight) return shutdown.inFlight;
   setQuiescing(true);
-  const exit = options.exit ?? ((code: number) => process.exit(code));
+  const exit = options.onExit ?? ((code: number) => process.exit(code));
   const run = drainWriters(options.timeoutMs ?? resolveGracefulShutdownTimeoutMs()).then(
     (drained) =>
       // Exit on the next turn so a response queued right after the last commit is written first.
@@ -486,20 +492,28 @@ export function handleGracefulShutdownSignal(_signal: string = 'SIGTERM', option
   return run;
 }
 
-/** Registers one `SIGTERM` listener per process, however often it is called. */
-export function registerGracefulShutdownHandlers(options: GracefulShutdownOptions = {}): void {
+/** Registers one listener per signal per process, however often it is called. */
+export function registerGracefulShutdownHandlers(options: GracefulShutdownOptions = {}): GracefulShutdownRegistration {
   const shutdown = shutdownState();
-  if (shutdown.handler) return;
-  const handler = () => {
-    void handleGracefulShutdownSignal('SIGTERM', options);
-  };
-  shutdown.handler = handler;
-  process.on('SIGTERM', handler);
+  const signals = options.signals ?? (['SIGTERM'] as const);
+  for (const signal of signals) {
+    if (shutdown.handlers.has(signal)) continue;
+    const handler = () => {
+      void handleGracefulShutdownSignal({ timeoutMs: options.timeoutMs, onExit: options.onExit });
+    };
+    shutdown.handlers.set(signal, handler);
+    process.on(signal, handler);
+  }
+  return { signals, unregister: () => signals.forEach((signal) => unregisterGracefulShutdownHandlers(signal)) };
 }
 
-export function unregisterGracefulShutdownHandlers(): void {
+/** Removes the listener for `signal`, or every registered listener when omitted. */
+export function unregisterGracefulShutdownHandlers(signal?: NodeJS.Signals): void {
   const shutdown = shutdownState();
-  if (shutdown.handler) process.removeListener('SIGTERM', shutdown.handler);
-  shutdown.handler = undefined;
-  shutdown.inFlight = undefined;
+  for (const [name, handler] of [...shutdown.handlers]) {
+    if (signal !== undefined && name !== signal) continue;
+    process.removeListener(name, handler);
+    shutdown.handlers.delete(name);
+  }
+  if (shutdown.handlers.size === 0) shutdown.inFlight = undefined;
 }
