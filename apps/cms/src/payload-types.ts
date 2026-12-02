@@ -74,6 +74,8 @@ export interface Config {
     'audit-logs': AuditLog;
     'pending-approvals': PendingApproval;
     jobs: Job;
+    'template-routes': TemplateRoute;
+    'puck-templates': PuckTemplate;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -88,6 +90,8 @@ export interface Config {
     'audit-logs': AuditLogsSelect<false> | AuditLogsSelect<true>;
     'pending-approvals': PendingApprovalsSelect<false> | PendingApprovalsSelect<true>;
     jobs: JobsSelect<false> | JobsSelect<true>;
+    'template-routes': TemplateRoutesSelect<false> | TemplateRoutesSelect<true>;
+    'puck-templates': PuckTemplatesSelect<false> | PuckTemplatesSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -97,8 +101,12 @@ export interface Config {
     defaultIDType: number;
   };
   fallbackLocale: null;
-  globals: {};
-  globalsSelect: {};
+  globals: {
+    'theme-tokens': ThemeToken;
+  };
+  globalsSelect: {
+    'theme-tokens': ThemeTokensSelect<false> | ThemeTokensSelect<true>;
+  };
   locale: null;
   widgets: {
     collections: CollectionsWidget;
@@ -228,13 +236,17 @@ export interface Page {
   title: string;
   slug: string;
   blocks?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
+    | (
+        | HeroBlock
+        | FeatureGridBlock
+        | FeatureSplitBlock
+        | PricingTableBlock
+        | StatsBandBlock
+        | LogoCloudBlock
+        | FAQAccordionBlock
+        | ContactFormBlock
+        | CollectionQueryBlock
+      )[]
     | null;
   puckData?:
     | {
@@ -249,6 +261,195 @@ export interface Page {
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "HeroBlock".
+ */
+export interface HeroBlock {
+  variant?: ('mist' | 'dusk' | 'veil') | null;
+  eyebrow?: string | null;
+  heading: string;
+  subheading?: string | null;
+  primaryCta?: {
+    label?: string | null;
+    href?: string | null;
+  };
+  secondaryCta?: {
+    label?: string | null;
+    href?: string | null;
+  };
+  mediaUrl?: string | null;
+  mediaAlt?: string | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'hero';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "FeatureGridBlock".
+ */
+export interface FeatureGridBlock {
+  variant?: ('mist' | 'dusk' | 'veil') | null;
+  heading?: string | null;
+  description?: string | null;
+  columns?: ('2' | '3' | '4') | null;
+  items?:
+    | {
+        title: string;
+        description?: string | null;
+        icon?:
+          ('sparkles' | 'zap' | 'shield' | 'globe' | 'lock' | 'rocket' | 'layers' | 'heart' | 'star' | 'check') | null;
+        id?: string | null;
+      }[]
+    | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'feature-grid';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "FeatureSplitBlock".
+ */
+export interface FeatureSplitBlock {
+  variant?: ('mist' | 'dusk' | 'veil') | null;
+  mediaPosition?: ('left' | 'right') | null;
+  eyebrow?: string | null;
+  heading: string;
+  body?: string | null;
+  bullets?:
+    | {
+        label: string;
+        id?: string | null;
+      }[]
+    | null;
+  cta?: {
+    label?: string | null;
+    href?: string | null;
+  };
+  mediaUrl?: string | null;
+  mediaAlt?: string | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'feature-split';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PricingTableBlock".
+ */
+export interface PricingTableBlock {
+  variant?: ('mist' | 'dusk' | 'veil') | null;
+  heading?: string | null;
+  subheading?: string | null;
+  tiers?:
+    | {
+        name: string;
+        price: string;
+        interval?: string | null;
+        description?: string | null;
+        highlighted?: boolean | null;
+        features?:
+          | {
+              label: string;
+              id?: string | null;
+            }[]
+          | null;
+        ctaLabel?: string | null;
+        ctaHref?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'pricing-table';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "StatsBandBlock".
+ */
+export interface StatsBandBlock {
+  variant?: ('mist' | 'dusk' | 'veil') | null;
+  heading?: string | null;
+  stats?:
+    | {
+        value: string;
+        label: string;
+        caption?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'stats-band';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "LogoCloudBlock".
+ */
+export interface LogoCloudBlock {
+  variant?: ('mist' | 'dusk' | 'veil') | null;
+  heading?: string | null;
+  logos?:
+    | {
+        name: string;
+        imageUrl: string;
+        href?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'logo-cloud';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "FAQAccordionBlock".
+ */
+export interface FAQAccordionBlock {
+  variant?: ('mist' | 'dusk' | 'veil') | null;
+  heading?: string | null;
+  subheading?: string | null;
+  items?:
+    | {
+        question: string;
+        answer: string;
+        id?: string | null;
+      }[]
+    | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'faq-accordion';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ContactFormBlock".
+ */
+export interface ContactFormBlock {
+  variant?: ('mist' | 'dusk' | 'veil') | null;
+  form?: (number | null) | User;
+  heading?: string | null;
+  description?: string | null;
+  submitLabel?: string | null;
+  successMessage?: string | null;
+  submitEndpoint?: string | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'contact-form';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "CollectionQueryBlock".
+ */
+export interface CollectionQueryBlock {
+  variant?: ('mist' | 'dusk' | 'veil') | null;
+  heading?: string | null;
+  targetCollection?: ('posts' | 'pages') | null;
+  layout?: ('grid' | 'list') | null;
+  limit?: number | null;
+  basePath?: string | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'collection-query';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -395,6 +596,57 @@ export interface Job {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "template-routes".
+ */
+export interface TemplateRoute {
+  id: number;
+  routePattern: string;
+  cacheMode?: ('public_cached' | 'complete_ssr' | 'always_bypass') | null;
+  ttlSeconds?: number | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Reusable component templates for the visual editor
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "puck-templates".
+ */
+export interface PuckTemplate {
+  id: number;
+  /**
+   * A descriptive name for this template
+   */
+  name: string;
+  /**
+   * Optional description of what this template contains
+   */
+  description?: string | null;
+  /**
+   * Category for organizing templates (e.g., "Hero", "Footer", "CTA")
+   */
+  category?: string | null;
+  /**
+   * Serialized Puck component data
+   */
+  content:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  /**
+   * Optional thumbnail URL for template preview
+   */
+  thumbnail?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -444,6 +696,14 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'jobs';
         value: number | Job;
+      } | null)
+    | ({
+        relationTo: 'template-routes';
+        value: number | TemplateRoute;
+      } | null)
+    | ({
+        relationTo: 'puck-templates';
+        value: number | PuckTemplate;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -594,12 +854,209 @@ export interface MediaSelect<T extends boolean = true> {
 export interface PagesSelect<T extends boolean = true> {
   title?: T;
   slug?: T;
-  blocks?: T;
+  blocks?:
+    | T
+    | {
+        hero?: T | HeroBlockSelect<T>;
+        'feature-grid'?: T | FeatureGridBlockSelect<T>;
+        'feature-split'?: T | FeatureSplitBlockSelect<T>;
+        'pricing-table'?: T | PricingTableBlockSelect<T>;
+        'stats-band'?: T | StatsBandBlockSelect<T>;
+        'logo-cloud'?: T | LogoCloudBlockSelect<T>;
+        'faq-accordion'?: T | FAQAccordionBlockSelect<T>;
+        'contact-form'?: T | ContactFormBlockSelect<T>;
+        'collection-query'?: T | CollectionQueryBlockSelect<T>;
+      };
   puckData?: T;
   aiBatchId?: T;
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "HeroBlock_select".
+ */
+export interface HeroBlockSelect<T extends boolean = true> {
+  variant?: T;
+  eyebrow?: T;
+  heading?: T;
+  subheading?: T;
+  primaryCta?:
+    | T
+    | {
+        label?: T;
+        href?: T;
+      };
+  secondaryCta?:
+    | T
+    | {
+        label?: T;
+        href?: T;
+      };
+  mediaUrl?: T;
+  mediaAlt?: T;
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "FeatureGridBlock_select".
+ */
+export interface FeatureGridBlockSelect<T extends boolean = true> {
+  variant?: T;
+  heading?: T;
+  description?: T;
+  columns?: T;
+  items?:
+    | T
+    | {
+        title?: T;
+        description?: T;
+        icon?: T;
+        id?: T;
+      };
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "FeatureSplitBlock_select".
+ */
+export interface FeatureSplitBlockSelect<T extends boolean = true> {
+  variant?: T;
+  mediaPosition?: T;
+  eyebrow?: T;
+  heading?: T;
+  body?: T;
+  bullets?:
+    | T
+    | {
+        label?: T;
+        id?: T;
+      };
+  cta?:
+    | T
+    | {
+        label?: T;
+        href?: T;
+      };
+  mediaUrl?: T;
+  mediaAlt?: T;
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PricingTableBlock_select".
+ */
+export interface PricingTableBlockSelect<T extends boolean = true> {
+  variant?: T;
+  heading?: T;
+  subheading?: T;
+  tiers?:
+    | T
+    | {
+        name?: T;
+        price?: T;
+        interval?: T;
+        description?: T;
+        highlighted?: T;
+        features?:
+          | T
+          | {
+              label?: T;
+              id?: T;
+            };
+        ctaLabel?: T;
+        ctaHref?: T;
+        id?: T;
+      };
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "StatsBandBlock_select".
+ */
+export interface StatsBandBlockSelect<T extends boolean = true> {
+  variant?: T;
+  heading?: T;
+  stats?:
+    | T
+    | {
+        value?: T;
+        label?: T;
+        caption?: T;
+        id?: T;
+      };
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "LogoCloudBlock_select".
+ */
+export interface LogoCloudBlockSelect<T extends boolean = true> {
+  variant?: T;
+  heading?: T;
+  logos?:
+    | T
+    | {
+        name?: T;
+        imageUrl?: T;
+        href?: T;
+        id?: T;
+      };
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "FAQAccordionBlock_select".
+ */
+export interface FAQAccordionBlockSelect<T extends boolean = true> {
+  variant?: T;
+  heading?: T;
+  subheading?: T;
+  items?:
+    | T
+    | {
+        question?: T;
+        answer?: T;
+        id?: T;
+      };
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ContactFormBlock_select".
+ */
+export interface ContactFormBlockSelect<T extends boolean = true> {
+  variant?: T;
+  form?: T;
+  heading?: T;
+  description?: T;
+  submitLabel?: T;
+  successMessage?: T;
+  submitEndpoint?: T;
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "CollectionQueryBlock_select".
+ */
+export interface CollectionQueryBlockSelect<T extends boolean = true> {
+  variant?: T;
+  heading?: T;
+  targetCollection?: T;
+  layout?: T;
+  limit?: T;
+  basePath?: T;
+  id?: T;
+  blockName?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -680,6 +1137,30 @@ export interface JobsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "template-routes_select".
+ */
+export interface TemplateRoutesSelect<T extends boolean = true> {
+  routePattern?: T;
+  cacheMode?: T;
+  ttlSeconds?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "puck-templates_select".
+ */
+export interface PuckTemplatesSelect<T extends boolean = true> {
+  name?: T;
+  description?: T;
+  category?: T;
+  content?: T;
+  thumbnail?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv_select".
  */
 export interface PayloadKvSelect<T extends boolean = true> {
@@ -720,6 +1201,106 @@ export interface PayloadMigrationsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "theme-tokens".
+ */
+export interface ThemeToken {
+  id: number;
+  activeThemeSlug: string;
+  activeThemeVersion?: string | null;
+  activeThemeRevision?: string | null;
+  presetId: string;
+  lightTokens?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  darkTokens?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  radius?: number | null;
+  typography?: {
+    headingFont?: string | null;
+    bodyFont?: string | null;
+    typesetSize?: ('sm' | 'base' | 'lg') | null;
+    typesetLeading?: ('snug' | 'normal' | 'relaxed') | null;
+  };
+  layoutSettings?: {
+    colorScheme?: ('auto' | 'light' | 'dark') | null;
+    navigationLayout?: ('inline' | 'stacked' | 'centered') | null;
+    feedLayout?: ('magazine' | 'grid' | 'list') | null;
+    postLayout?: ('post-banner' | 'post-classic' | 'post-simple') | null;
+    layoutWidth?: ('boxed' | 'wide' | 'full') | null;
+    showReadingProgress?: boolean | null;
+  };
+  customSettings?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  approvedThemeBundles?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "theme-tokens_select".
+ */
+export interface ThemeTokensSelect<T extends boolean = true> {
+  activeThemeSlug?: T;
+  activeThemeVersion?: T;
+  activeThemeRevision?: T;
+  presetId?: T;
+  lightTokens?: T;
+  darkTokens?: T;
+  radius?: T;
+  typography?:
+    | T
+    | {
+        headingFont?: T;
+        bodyFont?: T;
+        typesetSize?: T;
+        typesetLeading?: T;
+      };
+  layoutSettings?:
+    | T
+    | {
+        colorScheme?: T;
+        navigationLayout?: T;
+        feedLayout?: T;
+        postLayout?: T;
+        layoutWidth?: T;
+        showReadingProgress?: T;
+      };
+  customSettings?: T;
+  approvedThemeBundles?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "collections_widget".
  */
 export interface CollectionsWidget {
@@ -727,6 +1308,30 @@ export interface CollectionsWidget {
     [k: string]: unknown;
   };
   width: 'full';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "LexicalCalloutBlock".
+ */
+export interface LexicalCalloutBlock {
+  tone?: ('info' | 'warning' | 'tip' | 'quote') | null;
+  title?: string | null;
+  body: string;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'callout';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "LexicalCodeBlock".
+ */
+export interface LexicalCodeBlock {
+  language?: ('ts' | 'tsx' | 'js' | 'go' | 'css' | 'bash' | 'json' | 'sql') | null;
+  filename?: string | null;
+  code: string;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'code';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
