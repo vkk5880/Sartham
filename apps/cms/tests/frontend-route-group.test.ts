@@ -51,10 +51,9 @@ describe('(frontend) route group', () => {
     expect(html).toContain('child');
   });
 
-  it('page default-exports a component that renders without request scope', async () => {
-    const mod = await import('@/app/(frontend)/page');
-    expect(typeof mod.default).toBe('function');
-    const html = renderToStaticMarkup(createElement(mod.default));
-    expect(html).toContain('<main');
+  it('page default-exports an async server component with generateMetadata (rendered in newsroom_home.test.tsx)', () => {
+    const src = source('page.tsx');
+    expect(src).toMatch(/export default async function HomePage/);
+    expect(src).toMatch(/export async function generateMetadata/);
   });
 });
