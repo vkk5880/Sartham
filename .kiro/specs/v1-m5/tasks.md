@@ -55,7 +55,7 @@ Latency benchmarks, the full `go build`, the full `go test -race ./...` and the 
 
 ## Tasks
 
-- [ ] 0. 5.0 Module, config, supervisor foundations
+- [x] 0. 5.0 Module, config, supervisor foundations
   - Fail-closed config loader, disk guard, `SystemSettings` reader, RAM-aware sizing and the loopback worker pool.
   - _Requirements: 2.1, 2.3, 2.9, 3.1-3.14, 4.1-4.12_
 
@@ -108,7 +108,7 @@ Latency benchmarks, the full `go build`, the full `go test -race ./...` and the 
     - _Requirements: 2.2, 2.3, 4.4, 4.5, 4.6, 4.7, 4.8, 4.9, 4.10, 4.11, 4.12_
     - _Plan: /docs/plans/milestone-v1-m5/task-5.0-module-and-supervisor-foundations/task-5.0.3b-worker-spawn-backoff-and-quiesce.md_
 
-- [ ] 1. 5.1 Proxy, balancer, TLS and static assets
+- [x] 1. 5.1 Proxy, balancer, TLS and static assets
   - Upstream pool with single-writer fencing, hardened reverse proxy, theme and plugin static server, auto-TLS and the first router.
   - _Requirements: 5.1-5.12, 6.1-6.9, 7.1-7.9_
 
@@ -162,7 +162,7 @@ Latency benchmarks, the full `go build`, the full `go test -race ./...` and the 
     - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7, 7.8, 7.9_
     - _Plan: /docs/plans/milestone-v1-m5/task-5.1-proxy-balancer-tls-and-static/task-5.1.4-certmagic-tls-and-router-core.md_
 
-- [ ] 2. 5.2 Cache, route tree and singleflight
+- [x] 2. 5.2 Cache, route tree and singleflight
   - Auth bypass and cache keys, L2 stores, `otter/v2` L1 with O(1) SWR, dynamic radix route tree and the herd collapse.
   - _Requirements: 8.1-8.7, 9.1-9.11, 10.1-10.13_
 
@@ -239,7 +239,7 @@ Latency benchmarks, the full `go build`, the full `go test -race ./...` and the 
     - _Requirements: 10.8, 10.9, 10.10, 10.11, 10.12, 10.13_
     - _Plan: /docs/plans/milestone-v1-m5/task-5.2-cache-route-tree-and-singleflight/task-5.2.5-singleflight-herd-and-micro-ttl.md_
 
-- [ ] 3. 5.3 LiveSlot hydrator and custom resolvers
+- [x] 3. 5.3 LiveSlot hydrator and custom resolvers
   - Dual-database readers with positive allowlists, JWT and session verification, trusted theme `customSlots`, the HTML hydrator and the soft-navigation API.
   - _Requirements: 2.7, 2.8, 11.1-11.12, 12.1-12.12, 13.1-13.12_
 
@@ -304,7 +304,7 @@ Latency benchmarks, the full `go build`, the full `go test -race ./...` and the 
     - _Requirements: 13.8, 13.9, 13.10, 13.11, 13.12_
     - _Plan: /docs/plans/milestone-v1-m5/task-5.3-liveslot-hydrator-and-custom-resolvers/task-5.3.4-batched-soft-nav-api-endpoint.md_
 
-- [ ] 4. 5.4 HMAC purge, observability, SSRF firewall and wiring
+- [x] 4. 5.4 HMAC purge, observability, SSRF firewall and wiring
   - Signed purge and route reload, W3C trace and Prometheus metrics, the egress firewall, the importable pipeline and the E2E and contract suites.
   - _Requirements: 2.2, 2.4, 2.5, 2.6, 2.11, 11.11, 14.1-14.10, 15.1-15.11, 16.1-16.9, 17.1-17.6_
 
