@@ -55,11 +55,11 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
 
 ## Tasks
 
-- [ ] 1. 2C.1 Token engine, presets and visual customizer
+- [x] 1. 2C.1 Token engine, presets and visual customizer
   - Tokens, `.typeset`, theme global, preview bridge and the `/admin/custom/theme-customizer` view.
   - _Requirements: 2.1-2.10_
 
-  - [ ] 1.1 2C.1.1 `(frontend)/globals.css` tokens and `.typeset` layer
+  - [x] 1.1 2C.1.1 `(frontend)/globals.css` tokens and `.typeset` layer
     - **Files:** `/apps/cms/src/app/(frontend)/globals.css`, `/apps/cms/tests/theme_globals_css.test.ts`.
     - **Depends on (merge order only):** none (reads M2A 2A.2.1 contract). **Wave:** 0. **Branch:** `wt/2C.1.1`
     - **Tests first:** compile the stylesheet with `@tailwindcss/postcss` against a sample snippet using `bg-background`, `text-foreground`, `bg-card`, `bg-primary`, `border-input`, `rounded-lg`, `rounded-4xl`, `dark:bg-card` and `.typeset` with `data-typeset-size="lg"` and `data-typeset-leading="relaxed"`. Assert zero compile errors, the `dark` custom variant, all 19 colour tokens in `@theme inline`, `--radius-sm` to `--radius-4xl`, `--layout-max-width`, `--font-heading`, `--font-sans`, every `.typeset` selector wrapped in `:where(...)`, zero `!important`, zero `--admin-` or `--theme-elevation-` variables.
@@ -71,7 +71,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - **Commit:** `feat(theme): extend frontend globals.css with full oklch @theme inline tokens and .typeset`
     - _Requirements: 2.1_
     - _Plan: /docs/plans/milestone-v1-m2c-host/task-2c.1-tokens-and-customizer/task-2c.1.1-frontend-globals-tokens-and-typeset.md_
-  - [ ] 1.2 2C.1.2 Sanitized `tokenCompiler.ts` and allowlisted `fontLoader.ts`
+  - [x] 1.2 2C.1.2 Sanitized `tokenCompiler.ts` and allowlisted `fontLoader.ts`
     - **Files:** `/apps/cms/src/lib/themes/tokenCompiler.ts`, `/apps/cms/src/lib/themes/fontLoader.ts`, `/apps/cms/tests/theme_token_compiler.test.ts`.
     - **Depends on (merge order only):** none (reads M2A 2A.4.4 schemas). **Wave:** 0. **Branch:** `wt/2C.1.2`
     - **Tests first:** canonical output has `:root{`, `.dark{`, `--primary:oklch(...)`, `--radius:0.625rem` and `--layout-max-width` of `72rem` (boxed), `90rem` (wide), `100%` (full). Manifest `customSettings` of types `oklch` (with `darkDefault`), `range` (all six units), `font`, `select`, `text` and `boolean` emit variables, and `tokens.customSettings` overrides win over defaults. `range` clamps to finite bounds and rejects `NaN`, `Infinity`, `pt` and `calc(10px)`. `font` rejects names outside the allowlist, `select` rejects values outside `options`. Collisions with the 23 built-in variables, `--admin-*`, `--theme-*` and keys `__proto__`, `constructor`, `prototype` throw. `url(`, `expression(`, `@import`, `{`, `}`, `;`, `<` and `</style><script>` in fonts, colours and strings throw, and no `<` is ever emitted. `getGoogleFontsHref(["Newsreader","Inter","Newsreader"])` deduplicates and drops `;` or `http://` names.
@@ -83,7 +83,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - **Commit:** `feat(theme): add injection-safe tokenCompiler with customSettings and allowlisted fontLoader`
     - _Requirements: 2.2_
     - _Plan: /docs/plans/milestone-v1-m2c-host/task-2c.1-tokens-and-customizer/task-2c.1.2-token-compiler-and-font-loader.md_
-  - [ ] 1.3 2C.1.3 Zero-FOUC `ThemeModeScript` and cache-pure `(frontend)/layout.tsx`
+  - [x] 1.3 2C.1.3 Zero-FOUC `ThemeModeScript` and cache-pure `(frontend)/layout.tsx`
     - **Files:** `/apps/cms/src/components/ThemeModeScript.tsx`, `/apps/cms/src/app/(frontend)/layout.tsx` (shared, additive edit), `/apps/cms/tests/theme_tokens_css.test.ts`.
     - **Depends on (merge order only):** 1.1, 1.2. **Wave:** 1. **Branch:** `wt/2C.1.3`
     - **Tests first:** source scan: layout and `ThemeModeScript` contain no `cookies`, `headers`, `draftMode`, `document.cookie`, `AdminFrontendDock` or `ThemePreviewListener`. In jsdom, an empty `localStorage` with `defaultScheme="dark"` adds `.dark` at once, and `localStorage cms-theme-mode=dark` with `defaultScheme="light"` wins with no cookie written. The layout emits `<style id="cms-theme-tokens">` and `bg-background text-foreground`.
@@ -95,7 +95,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - **Commit:** `feat(theme): add zero-fouc ThemeModeScript and cache-pure frontend layout tokens`
     - _Requirements: 2.3_
     - _Plan: /docs/plans/milestone-v1-m2c-host/task-2c.1-tokens-and-customizer/task-2c.1.3-theme-mode-script-and-layout.md_
-  - [ ] 1.4 2C.1.4 Six `oklch` presets and the `ThemeTokens` global
+  - [x] 1.4 2C.1.4 Six `oklch` presets and the `ThemeTokens` global
     - **Files:** `/apps/cms/src/lib/themes/presets.ts`, `/apps/cms/src/globals/ThemeTokens.ts` (shared, additive edit), `/apps/cms/tests/theme_presets.test.ts`.
     - **Depends on (merge order only):** 1.2. Reads M2B 2B.3.5 `purgeGateway`. **Wave:** 1. **Branch:** `wt/2C.1.4`
     - **Tests first:** all six presets (`newsroom-classic`, `midnight-ink`, `editorial-serif`, `minimal-saas`, `warm-paper`, `high-contrast`) pass `ThemeTokensPayloadSchema`. `ThemeTokens.slug` is `theme-tokens`, public read, update is `isEditorOrAdmin`, a `customSettings` JSON field exists, `beforeValidate` and `afterChange` are registered. `beforeValidate` rejects `customSettings` holding `</style><script>` or a `__proto__` key and fills defaults on partial updates.
@@ -107,7 +107,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - **Commit:** `feat(theme): add 6 curated oklch presets and ThemeTokens global with customSettings`
     - _Requirements: 2.4_
     - _Plan: /docs/plans/milestone-v1-m2c-host/task-2c.1-tokens-and-customizer/task-2c.1.4-theme-presets-and-global-schema.md_
-  - [ ] 1.5 2C.1.5 Register `ThemeTokens` and prove the O(1) cache purge
+  - [x] 1.5 2C.1.5 Register `ThemeTokens` and prove the O(1) cache purge
     - **Files:** `/apps/cms/src/payload.config.ts` (shared, additive edit), `/apps/cms/src/payload-types.ts` (regenerated by the main session, do not edit), `/apps/cms/migrations/sqlite/20261129_102351_theme_tokens_global.ts` (generated by the main session), `/apps/cms/migrations/postgres/20261129_102352_theme_tokens_global.ts` (generated by the main session), `/apps/cms/tests/theme_global.test.ts`.
     - **Depends on (merge order only):** 1.4. First link of the `payload.config.ts` chain. **Wave:** 1. **Branch:** `wt/2C.1.5`
     - **Tests first:** on a temp `CMS_DATA_DIR` SQLite DB, `updateGlobal` persists tokens and `customSettings`, and `compileThemeTokensCss` reflects them. With `GATEWAY_INTERNAL_URL` and `INTERNAL_HMAC_SECRET` (32+ chars) set, an intercepted `POST /internal/purge` carries valid M1 `v1` HMAC headers (`purpose: cache_purge`, timestamp, nonce, body digest). With the gateway unset the hook returns without throwing.
@@ -119,7 +119,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - **Commit:** `feat(cms): register ThemeTokens global and verify o(1) purge hook`
     - _Requirements: 2.5_
     - _Plan: /docs/plans/milestone-v1-m2c-host/task-2c.1-tokens-and-customizer/task-2c.1.5-register-theme-tokens-and-purge.md_
-  - [ ] 1.6 2C.1.6 Origin-checked `PreviewBridge` and isolated `ThemePreviewListener`
+  - [x] 1.6 2C.1.6 Origin-checked `PreviewBridge` and isolated `ThemePreviewListener`
     - **Files:** `/apps/cms/src/components/theme-customizer/PreviewBridge.tsx`, `/apps/cms/src/components/runtime/ThemePreviewListener.tsx`, `/apps/cms/tests/theme_preview_bridge.test.ts`.
     - **Depends on (merge order only):** 1.2. **Wave:** 1. **Branch:** `wt/2C.1.6`
     - **Tests first:** jsdom: a valid envelope with matching `channelId`, `source === window.parent` and same origin updates `<style id="cms-theme-tokens">` in under 16 ms and toggles `.dark`. A `manifestCustomSettings` field on `event.data` is ignored and only the server-passed `initialManifestCustomSettings` is used. Foreign origin, foreign `event.source`, wrong `channelId` and malformed envelopes are dropped. The listener detaches on unmount. A source scan shows no import from `theme-customizer/*`, `admin-shell/*` or `@payloadcms/*` in the listener.
@@ -131,7 +131,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - **Commit:** `feat(theme): implement origin-checked PreviewBridge and isolated ThemePreviewListener`
     - _Requirements: 2.6_
     - _Plan: /docs/plans/milestone-v1-m2c-host/task-2c.1-tokens-and-customizer/task-2c.1.6-preview-bridge-and-listener.md_
-  - [ ] 1.7 2C.1.7 Mount `ThemePreviewListener` in the preview layout and route iframe previews
+  - [x] 1.7 2C.1.7 Mount `ThemePreviewListener` in the preview layout and route iframe previews
     - **Files:** `/apps/cms/src/app/(frontend-preview)/__preview/layout.tsx` (shared, additive edit), `/apps/cms/src/app/(frontend-preview)/%5F_preview/layout.tsx` (shared, additive edit), `/apps/cms/src/proxy.ts` (shared, additive edit), `/apps/cms/tests/theme_preview_isolation.test.ts`, `/apps/cms/tests/frontend_preview_routing.test.ts`.
     - **Depends on (merge order only):** 1.3, 1.5, 1.6. First link of the preview-layout chain. Reads M2B 2B.5.3. **Wave:** 2. **Branch:** `wt/2C.1.7`
     - **Tests first:** the preview layout imports the listener, `ThemeModeScript` and `compileThemeTokensCss`, keeps `AdminFrontendDock` and `force-dynamic`, and imports nothing from `theme-customizer/*` or `(payload)/custom.css`. `(frontend)/layout.tsx` has zero references to the listener. The `%5F_preview` bridge re-exports the layout. `proxy.ts` rewrites same-origin `?themePreview=1` and `?livePreview=1` iframe requests for verified editors only.
@@ -143,7 +143,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - **Commit:** `feat(preview): mount ThemePreviewListener and theme tokens in (frontend-preview) layout`
     - _Requirements: 2.7_
     - _Plan: /docs/plans/milestone-v1-m2c-host/task-2c.1-tokens-and-customizer/task-2c.1.7-mount-preview-listener-in-layout.md_
-  - [ ] 1.8 2C.1.8 `ColorTokenPicker` and `TypographyControls`
+  - [x] 1.8 2C.1.8 `ColorTokenPicker` and `TypographyControls`
     - **Files:** `/apps/cms/src/components/theme-customizer/ColorTokenPicker.tsx`, `/apps/cms/src/components/theme-customizer/TypographyControls.tsx`, `/apps/cms/eslint.config.mjs` (shared, additive edit), `/apps/cms/tests/customizer_controls.test.tsx`.
     - **Depends on (merge order only):** 1.4. Reads M2A Base UI primitives. **Wave:** 1. **Branch:** `wt/2C.1.8`
     - **Tests first:** inside `.cms-admin-surface`, choosing `midnight-ink` calls `onChange` with that palette and keeps `activeThemeSlug`. A valid `oklch(0.55 0.2 250)` calls `onChange`. `javascript:alert(1)` sets `aria-invalid="true"` and does not call `onChange`. The radius slider and the `Playfair Display` heading font call `onChange`.
@@ -155,7 +155,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - **Commit:** `feat(admin): add ColorTokenPicker and TypographyControls for theme customizer`
     - _Requirements: 2.8_
     - _Plan: /docs/plans/milestone-v1-m2c-host/task-2c.1-tokens-and-customizer/task-2c.1.8-customizer-color-and-typography.md_
-  - [ ] 1.9 2C.1.9 `CustomSettingsControls`, `LayoutControls` and `CustomizerShell`
+  - [x] 1.9 2C.1.9 `CustomSettingsControls`, `LayoutControls` and `CustomizerShell`
     - **Files:** `/apps/cms/src/components/theme-customizer/CustomSettingsControls.tsx`, `/apps/cms/src/components/theme-customizer/LayoutControls.tsx`, `/apps/cms/src/components/theme-customizer/CustomizerShell.tsx`, `/apps/cms/tests/customizer_shell.test.tsx`.
     - **Depends on (merge order only):** 1.6, 1.8. **Wave:** 2. **Branch:** `wt/2C.1.9`
     - **Tests first:** with a manifest of a `range` (`tickerSpeed`), a `boolean` and a `text` setting, the Theme Settings tab renders all three and edits call `sendThemePreview` with updated `customSettings`. `fetch("/api/globals/theme-tokens")` is called zero times during draft edits. The 375, 768 and 1280 px toggles resize the iframe wrapper. Reset Draft restores the initial state. `__proto__`, `constructor` and `prototype` keys are refused.
@@ -167,7 +167,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - **Commit:** `feat(admin): add manifest-driven CustomSettingsControls, LayoutControls, and CustomizerShell`
     - _Requirements: 2.9_
     - _Plan: /docs/plans/milestone-v1-m2c-host/task-2c.1-tokens-and-customizer/task-2c.1.9-customizer-custom-settings-and-shell.md_
-  - [ ] 1.10 2C.1.10 `/admin/custom/theme-customizer` route and E2E
+  - [x] 1.10 2C.1.10 `/admin/custom/theme-customizer` route and E2E
     - **Files:** `/apps/cms/src/app/(payload)/admin/custom/theme-customizer/page.tsx` (shared, additive edit), `/apps/cms/src/lib/admin/capabilities.ts` (shared, additive edit), `/apps/cms/tests/theme_customizer.spec.ts`, `/apps/cms/tests/admin_nav_config.test.ts` (shared, additive edit).
     - **Depends on (merge order only):** 1.5, 1.7, 1.9. Reads M2B 2B.1.2 `renderAdminCustomView`. **Wave:** 2. **Branch:** `wt/2C.1.10`
     - **Tests first:** `admin_nav_config.test.ts` asserts the `theme-customizer` capability. The Playwright spec (written here, run at the checkpoint) covers anonymous and `member` lockout with zero controls, editor and superadmin render inside the Payload template, the under-16 ms iframe token update, zero dock nodes inside `?themePreview=1`, and public `/` keeping old tokens until Publish. It binds ports 3190 to 3195 and cleans up in `afterAll`.
@@ -180,11 +180,11 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - _Requirements: 2.10_
     - _Plan: /docs/plans/milestone-v1-m2c-host/task-2c.1-tokens-and-customizer/task-2c.1.10-theme-customizer-route-and-e2e.md_
 
-- [ ] 2. 2C.2 Lexical rich text and editorial SEO
+- [x] 2. 2C.2 Lexical rich text and editorial SEO
   - Lexical editor factory, typeset renderer, Schema.org helpers and the save-time validation hook.
   - _Requirements: 3.1-3.6_
 
-  - [ ] 2.1 2C.2.1 Lexical editor factory and `Callout` / `Code` block schemas
+  - [x] 2.1 2C.2.1 Lexical editor factory and `Callout` / `Code` block schemas
     - **Files:** `/apps/cms/src/fields/lexical/blocks.ts`, `/apps/cms/src/fields/lexicalEditor.ts`, `/apps/cms/src/collections/Posts.ts` (shared, additive edit), `/apps/cms/src/payload.config.ts` (shared, additive edit), `/apps/cms/src/app/(payload)/admin/importMap.js` (regenerated by the main session, do not edit), `/apps/cms/src/payload-types.ts` (regenerated by the main session, do not edit), `/apps/cms/tests/lexical_config.test.ts`.
     - **Depends on (merge order only):** 1.5 (merge order, `payload.config.ts` chain). **Wave:** 2. **Branch:** `wt/2C.2.1`
     - **Tests first:** slugs `callout` (tones `info`, `warning`, `tip`, `quote`) and `code`; `createLexicalEditor()` includes blocks, upload, heading, link, table and HTML conversion features and boots inside `buildConfig`; `Posts.content` uses it; `fields/lexical/*` is never imported from `components/lexical/*`.
@@ -196,7 +196,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - **Commit:** `feat(lexical): configure standardized Lexical editor factory and custom block schemas`
     - _Requirements: 3.1_
     - _Plan: /docs/plans/milestone-v1-m2c-host/task-2c.2-lexical-and-seo/task-2c.2.1-lexical-editor-config-and-blocks.md_
-  - [ ] 2.2 2C.2.2 Lexical `CodeBlock` and `MediaBlock` presenters
+  - [x] 2.2 2C.2.2 Lexical `CodeBlock` and `MediaBlock` presenters
     - **Files:** `/apps/cms/src/components/lexical/CodeBlock.tsx`, `/apps/cms/src/components/lexical/MediaBlock.tsx`, `/apps/cms/tests/lexical_blocks.test.tsx`.
     - **Depends on (merge order only):** 1.1. Reads M2A 2A.4.1 `ThemeMediaAsset`. **Wave:** 1. **Branch:** `wt/2C.2.2`
     - **Tests first:** a code string `const x = "<script>alert(1)</script>";` renders token spans with `<script>` as literal text and zero script elements; the copy button reports a copied state; `MediaBlock` renders accessible `alt` and caption and rejects unsafe URLs.
@@ -208,7 +208,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - **Commit:** `feat(lexical): add CodeBlock and MediaBlock typeset components`
     - _Requirements: 3.2_
     - _Plan: /docs/plans/milestone-v1-m2c-host/task-2c.2-lexical-and-seo/task-2c.2.2-lexical-code-and-media-blocks.md_
-  - [ ] 2.3 2C.2.3 `CalloutBlock` and XSS-safe `.typeset` `LexicalRenderer`
+  - [x] 2.3 2C.2.3 `CalloutBlock` and XSS-safe `.typeset` `LexicalRenderer`
     - **Files:** `/apps/cms/src/components/lexical/CalloutBlock.tsx`, `/apps/cms/src/components/lexical/LexicalRenderer.tsx`, `/apps/cms/tests/lexical_renderer.test.tsx`.
     - **Depends on (merge order only):** 2.2. **Wave:** 1. **Branch:** `wt/2C.2.3`
     - **Tests first:** a Lexical tree with `h2`, `h3`, bullet and ordered lists, `blockquote`, `table`, `upload`, `code`, `callout`, a safe `https://` link and probes (`javascript:alert(1)`, `data:text/html,...`, raw `<script>` text) renders inside `.typeset` with size and leading attributes, unsafe links neutralized and no script elements. `sanitizeHref` strips whitespace and control characters first, so ` 	javascript:` is rejected.
@@ -220,7 +220,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - **Commit:** `feat(lexical): implement CalloutBlock and XSS-safe typeset LexicalRenderer`
     - _Requirements: 3.3_
     - _Plan: /docs/plans/milestone-v1-m2c-host/task-2c.2-lexical-and-seo/task-2c.2.3-lexical-callout-and-typeset-renderer.md_
-  - [ ] 2.4 2C.2.4 Schema.org `jsonLd.ts` and static SEO `metadata.ts`
+  - [x] 2.4 2C.2.4 Schema.org `jsonLd.ts` and static SEO `metadata.ts`
     - **Files:** `/apps/cms/src/lib/seo/jsonLd.ts`, `/apps/cms/src/lib/seo/metadata.ts`, `/apps/cms/tests/lexical_and_seo.test.ts`.
     - **Depends on (merge order only):** 2.3. **Wave:** 2. **Branch:** `wt/2C.2.4`
     - **Tests first:** article, web page, breadcrumb and product builders emit `@context: https://schema.org` with canonical URLs. `serializeJsonLd` turns every `<` into `\u003c`, so a headline containing `</script><script>` leaves no raw `<`. Published metadata is `index, follow` unless `noIndex` is set.
@@ -233,7 +233,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - _Requirements: 3.4_
     - _Plan: /docs/plans/milestone-v1-m2c-host/task-2c.2-lexical-and-seo/task-2c.2.4-schema-org-jsonld-and-seo-metadata.md_
 
-  - [ ] 2.5 2C.2.5 Save and publish validation hook for rich content and JSON-LD URLs (spec addition)
+  - [x] 2.5 2C.2.5 Save and publish validation hook for rich content and JSON-LD URLs (spec addition)
     - **Files:** `/apps/cms/src/fields/lexicalEditor.ts` (shared, additive edit), `/apps/cms/src/lib/seo/jsonLd.ts` (shared, additive edit), `/apps/cms/src/collections/Posts.ts` (shared, additive edit), `/apps/cms/tests/lexical_save_validation.test.ts`.
     - **Depends on (merge order only):** 2.1, 2.4. Last M2C link of the `Posts.ts` chain. **Wave:** 3. **Branch:** `wt/2C.2.5`
     - **Tests first:** against a temp SQLite Payload DB, saving or publishing a `Posts` document is rejected with a field error when its Lexical content holds a link or media URL using `javascript:`, `data:`, `vbscript:`, a `//` prefix or a control character, or raw script or unsafe HTML text. The same document with `https://`, `http://`, `mailto:`, `/path`, `#anchor` and an internal document link is accepted. A canonical URL or image URL that feeds JSON-LD and is unsafe is rejected, and a document with missing optional JSON-LD fields still saves. Rendering a stored unsafe document through `LexicalRenderer` and `serializeJsonLd` still neutralizes the link and escapes `</script>` (second layer).
@@ -246,11 +246,11 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - _Requirements: 3.5, 3.6_
     - _Plan: none (spec addition). Related: /docs/plans/milestone-v1-m2c-host/task-2c.2-lexical-and-seo/task-2c.2.3-lexical-callout-and-typeset-renderer.md and task-2c.2.4-schema-org-jsonld-and-seo-metadata.md_
 
-- [ ] 3. 2C.3 Nine universal blocks and `blocksAsJSON`
+- [x] 3. 2C.3 Nine universal blocks and `blocksAsJSON`
   - Nine independent blocks, then the registry and the `Pages` edit.
   - _Requirements: 4.1-4.10_
 
-  - [ ] 3.1 2C.3.1 `Hero` universal block
+  - [x] 3.1 2C.3.1 `Hero` universal block
     - **Files:** `/apps/cms/src/blocks/Hero.ts`, `/apps/cms/src/components/blocks/Hero.tsx`, `/apps/cms/src/components/blocks/blockShared.ts`, `/apps/cms/tests/block_hero.test.tsx`.
     - **Depends on (merge order only):** none. Reads M2A 2A.1.4, 2A.3.1. Owns `blockShared.ts`. **Wave:** 0. **Branch:** `wt/2C.3.1`
     - **Tests first:** `HeroBlock.slug` is `hero`, variants `mist|dusk|veil`. Render all three and check heading, eyebrow, subheading, both CTAs and `data-variant`. Source scan: no `@payloadcms/*`, `framer-motion` or hardcoded palette classes. `javascript:` and `data:` CTA hrefs are neutralized.
@@ -262,7 +262,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - **Commit:** `feat(blocks): add Hero universal block schema and presenter`
     - _Requirements: 4.1_
     - _Plan: /docs/plans/milestone-v1-m2c-host/task-2c.3-universal-blocks/task-2c.3.1-block-hero.md_
-  - [ ] 3.2 2C.3.2 `FeatureGrid` universal block
+  - [x] 3.2 2C.3.2 `FeatureGrid` universal block
     - **Files:** `/apps/cms/src/blocks/FeatureGrid.ts`, `/apps/cms/src/components/blocks/FeatureGrid.tsx`, `/apps/cms/tests/block_feature_grid.test.tsx`.
     - **Depends on (merge order only):** none. Reads M2A 2A.1.4, 2A.3.2. **Wave:** 0. **Branch:** `wt/2C.3.2`
     - **Tests first:** slug `feature-grid`. Render across variants with `columns="3"`; item titles and descriptions render; empty `items` renders safely; no forbidden imports.
@@ -274,7 +274,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - **Commit:** `feat(blocks): add FeatureGrid universal block schema and presenter`
     - _Requirements: 4.2_
     - _Plan: /docs/plans/milestone-v1-m2c-host/task-2c.3-universal-blocks/task-2c.3.2-block-feature-grid.md_
-  - [ ] 3.3 2C.3.3 `FeatureSplit` universal block
+  - [x] 3.3 2C.3.3 `FeatureSplit` universal block
     - **Files:** `/apps/cms/src/blocks/FeatureSplit.ts`, `/apps/cms/src/components/blocks/FeatureSplit.tsx`, `/apps/cms/tests/block_feature_split.test.tsx`.
     - **Depends on (merge order only):** none. Reads M2A 2A.1.4, 2A.3.1. **Wave:** 0. **Branch:** `wt/2C.3.3`
     - **Tests first:** slug `feature-split`. `mediaPosition` left and right across variants; heading, bullets, CTA, accessible `alt`, `data-media-position`; sanitized `cta.href`.
@@ -286,7 +286,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - **Commit:** `feat(blocks): add FeatureSplit universal block schema and presenter`
     - _Requirements: 4.3_
     - _Plan: /docs/plans/milestone-v1-m2c-host/task-2c.3-universal-blocks/task-2c.3.3-block-feature-split.md_
-  - [ ] 3.4 2C.3.4 `PricingTable` universal block
+  - [x] 3.4 2C.3.4 `PricingTable` universal block
     - **Files:** `/apps/cms/src/blocks/PricingTable.ts`, `/apps/cms/src/components/blocks/PricingTable.tsx`, `/apps/cms/tests/block_pricing_table.test.tsx`.
     - **Depends on (merge order only):** none. Reads M2A 2A.1.4, 2A.3.1, 2A.3.2. **Wave:** 0. **Branch:** `wt/2C.3.4`
     - **Tests first:** slug `pricing-table`. Three tiers with one `highlighted` (`data-highlighted="true"`), feature lists, CTA labels; 1 to 4 tiers render; every `ctaHref` is sanitized.
@@ -298,7 +298,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - **Commit:** `feat(blocks): add PricingTable universal block schema and presenter`
     - _Requirements: 4.4_
     - _Plan: /docs/plans/milestone-v1-m2c-host/task-2c.3-universal-blocks/task-2c.3.4-block-pricing-table.md_
-  - [ ] 3.5 2C.3.5 `StatsBand` universal block
+  - [x] 3.5 2C.3.5 `StatsBand` universal block
     - **Files:** `/apps/cms/src/blocks/StatsBand.ts`, `/apps/cms/src/components/blocks/StatsBand.tsx`, `/apps/cms/tests/block_stats_band.test.tsx`.
     - **Depends on (merge order only):** 1.1. Reads M2A 2A.1.4. **Wave:** 1. **Branch:** `wt/2C.3.5`
     - **Tests first:** slug `stats-band`. Four metrics use `<dl>`, `<dt>`, `<dd>` and `data-variant`.
@@ -310,7 +310,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - **Commit:** `feat(blocks): add StatsBand universal block schema and presenter`
     - _Requirements: 4.5_
     - _Plan: /docs/plans/milestone-v1-m2c-host/task-2c.3-universal-blocks/task-2c.3.5-block-stats-band.md_
-  - [ ] 3.6 2C.3.6 `LogoCloud` universal block
+  - [x] 3.6 2C.3.6 `LogoCloud` universal block
     - **Files:** `/apps/cms/src/blocks/LogoCloud.ts`, `/apps/cms/src/components/blocks/LogoCloud.tsx`, `/apps/cms/tests/block_logo_cloud.test.tsx`.
     - **Depends on (merge order only):** 1.1. Reads M2A 2A.1.4. **Wave:** 1. **Branch:** `wt/2C.3.6`
     - **Tests first:** slug `logo-cloud`. Five logos (linked, unlinked, one `javascript:` probe) keep exact `alt` text and the unsafe href is neutralized.
@@ -322,7 +322,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - **Commit:** `feat(blocks): add LogoCloud universal block schema and presenter`
     - _Requirements: 4.6_
     - _Plan: /docs/plans/milestone-v1-m2c-host/task-2c.3-universal-blocks/task-2c.3.6-block-logo-cloud.md_
-  - [ ] 3.7 2C.3.7 `FAQAccordion` universal block
+  - [x] 3.7 2C.3.7 `FAQAccordion` universal block
     - **Files:** `/apps/cms/src/blocks/FAQAccordion.ts`, `/apps/cms/src/components/blocks/FAQAccordion.tsx`, `/apps/cms/tests/block_faq_accordion.test.tsx`.
     - **Depends on (merge order only):** none. Reads M2A 2A.1.4, 2A.3.8. **Wave:** 0. **Branch:** `wt/2C.3.7`
     - **Tests first:** slug `faq-accordion`. Three Q&A pairs; clicking a trigger sets `aria-expanded="true"` and shows the answer; multi-expand and keyboard navigation come from Base UI `Accordion`.
@@ -334,7 +334,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - **Commit:** `feat(blocks): add FAQAccordion universal block using Base UI Accordion`
     - _Requirements: 4.7_
     - _Plan: /docs/plans/milestone-v1-m2c-host/task-2c.3-universal-blocks/task-2c.3.7-block-faq-accordion.md_
-  - [ ] 3.8 2C.3.8 `ContactForm` universal block
+  - [x] 3.8 2C.3.8 `ContactForm` universal block
     - **Files:** `/apps/cms/src/blocks/ContactForm.ts`, `/apps/cms/src/components/blocks/ContactForm.tsx`, `/apps/cms/tests/block_contact_form.test.tsx`, `/apps/cms/tests/features_forms_host_wiring.test.ts` (shared, additive edit).
     - **Depends on (merge order only):** none. Reads M2A 2A.1.4, 2A.3.1 to 2A.3.3 and the M3 `FormIsland` contract from `/docs/plans/milestone-v1-m3/OUTPUTS.md`. **Wave:** 0. **Branch:** `wt/2C.3.8`
     - **Tests first:** slug `contact-form`. The form shows an `email` input, a hidden honeypot and a `Send Message` button; an empty submit gives an accessible error without submitting; a valid submit calls `onSubmit` or `fetch` and shows `successMessage`; `isPreview` blocks submission. The block's `submitEndpoint` accepts only relative `/api/...` paths (`validateSubmitEndpointField`, `isSafeSubmitEndpoint`). `features_forms_host_wiring.test.ts` checks that the presenter imports `@/features/forms/client` only (never `@/features/forms`) and falls back to a standalone form when `form` is unset.
@@ -346,7 +346,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - **Commit:** `feat(blocks): add ContactForm universal block schema and Base UI presenter`
     - _Requirements: 4.8_
     - _Plan: /docs/plans/milestone-v1-m2c-host/task-2c.3-universal-blocks/task-2c.3.8-block-contact-form.md_
-  - [ ] 3.9 2C.3.9 `CollectionQuery` universal block
+  - [x] 3.9 2C.3.9 `CollectionQuery` universal block
     - **Files:** `/apps/cms/src/blocks/CollectionQuery.ts`, `/apps/cms/src/components/blocks/CollectionQuery.tsx`, `/apps/cms/tests/block_collection_query.test.tsx`.
     - **Depends on (merge order only):** none. Reads M2A 2A.1.4, 2A.3.1, 2A.3.2, 2A.4.1 `ThemeArticleData`. **Wave:** 0. **Branch:** `wt/2C.3.9`
     - **Tests first:** slug `collection-query`, `limit` default `3`. Grid and list layouts across variants and an empty list render. Link rules: `pages` without `href` or `basePath` resolves to `/${slug}`; a server-supplied validated `href` per item wins; `basePath` is sanitized; `javascript:` and protocol-relative values are dropped. The default never builds `/${targetCollection}/${slug}`.
@@ -358,7 +358,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - **Commit:** `feat(blocks): add CollectionQuery universal block schema and pure SDK presenter`
     - _Requirements: 4.9_
     - _Plan: /docs/plans/milestone-v1-m2c-host/task-2c.3-universal-blocks/task-2c.3.9-block-collection-query.md_
-  - [ ] 3.10 2C.3.10 Universal blocks registry and `Pages.ts` `blocksAsJSON`
+  - [x] 3.10 2C.3.10 Universal blocks registry and `Pages.ts` `blocksAsJSON`
     - **Files:** `/apps/cms/src/blocks/index.ts`, `/apps/cms/src/collections/Pages.ts` (shared, additive edit), `/apps/cms/tests/universal_blocks.test.ts`.
     - **Depends on (merge order only):** 3.1 to 3.9. Reads M2B 2B.4.6. First link of the `Pages.ts` chain. **Wave:** 1. **Branch:** `wt/2C.3.10`
     - **Tests first:** `universalBlocks` has 9 entries, `UNIVERSAL_BLOCKS` has 9 keys, `UNIVERSAL_BLOCK_SLUGS` matches. `Pages` uses `blockReferences: universalBlocks`, `blocks: []`, `admin.initCollapsed === true` and `custom.blocksAsJSON === true`. On a temp SQLite DB, a page with all 9 blocks and a 50-block page save and read back, and the schema has zero `pages_blocks_*` tables.
@@ -371,11 +371,11 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - _Requirements: 4.10_
     - _Plan: /docs/plans/milestone-v1-m2c-host/task-2c.3-universal-blocks/task-2c.3.10-blocks-registry-and-blocks-as-json.md_
 
-- [ ] 4. 2C.4 App islands, tri-mode `<LiveSlot>` and `TemplateRoutes`
+- [x] 4. 2C.4 App islands, tri-mode `<LiveSlot>` and `TemplateRoutes`
   - Error boundary, LiveSlot, wrappers, endpoints, islands and the route-policy collection.
   - _Requirements: 5.1-5.7_
 
-  - [ ] 4.1 2C.4.1 `AppIslandShell` error boundary and editor safe mode
+  - [x] 4.1 2C.4.1 `AppIslandShell` error boundary and editor safe mode
     - **Files:** `/apps/cms/src/components/islands/AppIslandShell.tsx`, `/apps/cms/tests/app_island_shell.test.tsx`.
     - **Depends on (merge order only):** none (reads M2A 2A.1.4). **Wave:** 0. **Branch:** `wt/2C.4.1`
     - **Tests first:** a throwing child inside `<AppIslandShell islandId="cart">` shows a `role="status"` fallback and the parent stays mounted. `isEditorPreview` renders an inert placeholder with no child side effects. A `fallback` prop shows before the hydration gate opens. No React 19 hydration warning.
@@ -387,7 +387,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - **Commit:** `feat(islands): add opaque AppIslandShell error boundary and editor safe mode`
     - _Requirements: 5.1_
     - _Plan: /docs/plans/milestone-v1-m2c-host/task-2c.4-islands-and-liveslots/task-2c.4.1-app-island-shell-boundary.md_
-  - [ ] 4.2 2C.4.2 Hybrid tri-mode `<LiveSlot>` and golden key fixture
+  - [x] 4.2 2C.4.2 Hybrid tri-mode `<LiveSlot>` and golden key fixture
     - **Files:** `/apps/cms/src/components/islands/LiveSlot.tsx`, `/apps/cms/tests/live_slot_hydrator.test.tsx`, `/apps/cms/tests/fixtures/liveslot_custom_keys.golden.json`.
     - **Depends on (merge order only):** 4.1. **Wave:** 1. **Branch:** `wt/2C.4.2`
     - **Tests first:** the golden fixture `tests/fixtures/liveslot_custom_keys.golden.json` plus tests: `renderToString` in `edge` mode for `posts:views:1`, an `:auth` key and `custom:<name>:<args>` produces the `{{live:...}}` markers and the same text as the first client pass (zero hydration mismatches, also with `__LIVE_SLOTS__` present). `client` and `ssr` modes resolve through batched fetches. Batches hold at most 50 keys and 4096 bytes, with at most 4 concurrent requests. RFC 3986 args are encoded and `validateLiveSlotWireKey` rejects bad keys. `:auth` keys go only to `/api/live-query` with `credentials: same-origin`. `bumpLiveSlotAuthGeneration` drops stale responses. No `localStorage` or `sessionStorage`.
@@ -399,7 +399,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - **Commit:** `feat(liveslot): implement tri-mode LiveSlot with custom:name:args grammar and bounded batching`
     - _Requirements: 5.2_
     - _Plan: /docs/plans/milestone-v1-m2c-host/task-2c.4-islands-and-liveslots/task-2c.4.2-hybrid-liveslot.md_
-  - [ ] 4.3 2C.4.3 Four `<LiveSlot>` developer wrappers
+  - [x] 4.3 2C.4.3 Four `<LiveSlot>` developer wrappers
     - **Files:** `/apps/cms/src/components/slots/PriceField.tsx`, `/apps/cms/src/components/slots/StockBadge.tsx`, `/apps/cms/src/components/slots/ViewCounter.tsx`, `/apps/cms/src/components/slots/CartCountBadge.tsx`, `/apps/cms/tests/live_slot_wrappers.test.tsx`.
     - **Depends on (merge order only):** 4.2. Reads M2A 2A.3.1 `Badge`. **Wave:** 1. **Branch:** `wt/2C.4.3`
     - **Tests first:** `ViewCounter rowId="42"` emits `{{live:posts:views:42}}` in `edge` mode and resolves `posts:views:42`. `PriceField`, `StockBadge` and `CartCountBadge` render `data-unavailable="true"` and fire no network request in any mode while the commerce collections are absent. `mode` and `initialValue` pass through.
@@ -411,7 +411,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - **Commit:** `feat(liveslot): add ViewCounter and explicit M2-unavailable commerce slot wrappers`
     - _Requirements: 5.3_
     - _Plan: /docs/plans/milestone-v1-m2c-host/task-2c.4-islands-and-liveslots/task-2c.4.3-liveslot-developer-wrappers.md_
-  - [ ] 4.4 2C.4.4 `/api/live-slots` dev fallback and authenticated `/api/live-query`
+  - [x] 4.4 2C.4.4 `/api/live-slots` dev fallback and authenticated `/api/live-query`
     - **Files:** `/apps/cms/src/app/api/live-slots/route.ts`, `/apps/cms/src/app/api/live-query/route.ts`, `/apps/cms/tests/live_slot_api.test.ts`.
     - **Depends on (merge order only):** 4.2. Reads M1 1.5.2 `Pages` and `Posts`. **Wave:** 2. **Branch:** `wt/2C.4.4`
     - **Tests first:** public `GET` and `POST /api/live-slots` resolve published `posts:views`, `posts:title`, `pages:title` and published public `_custom_schemas` keys with `Cache-Control: no-store`. Drafts, disallowed fields (`posts:slug`, `users:password`, `users:email`) and `*:auth` keys leak nothing. Malformed keys (`../bad`, oversize) give `400`. `/api/live-query` gives `401` to anonymous callers and serves only the caller's own `:auth` slots, never another user's.
@@ -423,7 +423,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - **Commit:** `feat(liveslot): add batched /api/live-slots fallback and authenticated /api/live-query`
     - _Requirements: 5.4_
     - _Plan: /docs/plans/milestone-v1-m2c-host/task-2c.4-islands-and-liveslots/task-2c.4.4-liveslot-dev-and-live-query-routes.md_
-  - [ ] 4.5 2C.4.5 `AuthIsland` and `CartDrawerIsland`
+  - [x] 4.5 2C.4.5 `AuthIsland` and `CartDrawerIsland`
     - **Files:** `/apps/cms/src/components/islands/AuthIsland.tsx`, `/apps/cms/src/components/islands/CartDrawerIsland.tsx`, `/apps/cms/tests/islands_auth_cart.test.tsx`.
     - **Depends on (merge order only):** 4.1, 4.3. Reads M2A `Sheet`, `DropdownMenu`, `Avatar`, `Badge`, `Button`. **Wave:** 2. **Branch:** `wt/2C.4.5`
     - **Tests first:** `AuthIsland user={null}` shows a Sign In link and an authenticated user shows an avatar menu. `CartDrawerIsland` opens a `Sheet` and updates its badge on `CART_ADD_EVENT` (`dispatchCartAddItem`). With `isEditorPreview` both render safe placeholders and make no network call.
@@ -435,7 +435,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - **Commit:** `feat(islands): implement AuthIsland and CartDrawerIsland client islands`
     - _Requirements: 5.5_
     - _Plan: /docs/plans/milestone-v1-m2c-host/task-2c.4-islands-and-liveslots/task-2c.4.5-auth-and-cart-islands.md_
-  - [ ] 4.6 2C.4.6 `SearchModalIsland` and islands / LiveSlot E2E
+  - [x] 4.6 2C.4.6 `SearchModalIsland` and islands / LiveSlot E2E
     - **Files:** `/apps/cms/src/components/islands/SearchModalIsland.tsx`, `/apps/cms/tests/islands_search.test.tsx`, `/apps/cms/tests/islands_and_liveslots.spec.ts`.
     - **Depends on (merge order only):** 4.4, 4.5, 2.4. Reads M2A `Dialog`, `Button`, `Input`. **Wave:** 2. **Branch:** `wt/2C.4.6`
     - **Tests first:** unit: the dialog opens, queries `/api/pages?where[title][like]=...&where[_status][equals]=published`, honours `searchEndpoint` and `resultBasePath`, and shows a placeholder in `isEditorPreview`. The Playwright spec (written here, run at the checkpoint) covers islands and LiveSlot behaviour on ephemeral ports.
@@ -447,7 +447,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - **Commit:** `feat(islands): implement SearchModalIsland and islands/liveslots E2E verification`
     - _Requirements: 5.6_
     - _Plan: /docs/plans/milestone-v1-m2c-host/task-2c.4-islands-and-liveslots/task-2c.4.6-search-island-and-liveslot-e2e.md_
-  - [ ] 4.7 2C.4.7 `TemplateRoutes` collection and gateway reload hook
+  - [x] 4.7 2C.4.7 `TemplateRoutes` collection and gateway reload hook
     - **Files:** `/apps/cms/src/collections/TemplateRoutes.ts`, `/apps/cms/src/payload.config.ts` (shared, additive edit), `/apps/cms/src/payload-types.ts` (regenerated by the main session, do not edit), `/apps/cms/migrations/sqlite/20261129_104259_template_routes_collection.ts` (generated by the main session), `/apps/cms/migrations/postgres/20261129_104301_template_routes_collection.ts` (generated by the main session), `/apps/cms/tests/template_routes.test.ts`.
     - **Depends on (merge order only):** 2.1 (merge order, `payload.config.ts` chain). Reads M2A `RoutePolicySchema`, M2B `purgeGateway`. **Wave:** 2. **Branch:** `wt/2C.4.7`
     - **Tests first:** on a temp `CMS_DATA_DIR`: superadmin CRUD works for `public_cached`, `complete_ssr`, `always_bypass` with patterns such as `/`, `/pricing`, `/products/:slug`, `/blog/*`. Anonymous and `member` reads return zero rows. `editor` and `admin` can read but editor create, update and delete are denied. Invalid patterns, sibling `:param` conflicts, TTL above the cap and the 11 protected prefixes (`/admin`, `/api`, `/__preview`, `/setup`, `/cart`, `/checkout`, `/login` and the rest listed in `OUTPUTS.md`) are rejected. A change purges both the old and the new path. `cache_mode` and `ttl_seconds` stay nullable in SQL.
@@ -460,11 +460,11 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - _Requirements: 5.7_
     - _Plan: /docs/plans/milestone-v1-m2c-host/task-2c.4-islands-and-liveslots/task-2c.4.7-template-routes-collection.md_
 
-- [ ] 5. 2C.5 Puck page builder and dynamic `[...slug]` SSR
+- [x] 5. 2C.5 Puck page builder and dynamic `[...slug]` SSR
   - Block renderer, Puck config and plugin, draft lockout, SSR route and live preview.
   - _Requirements: 6.1-6.5_
 
-  - [ ] 5.1 2C.5.1 `BlockRenderer` and isolated `puckThemeStyles`
+  - [x] 5.1 2C.5.1 `BlockRenderer` and isolated `puckThemeStyles`
     - **Files:** `/apps/cms/src/components/blocks/BlockRenderer.tsx`, `/apps/cms/src/features/puck/puckThemeStyles.ts`, `/apps/cms/eslint.config.mjs` (shared, additive edit), `/apps/cms/tests/puck_styles_renderer.test.tsx`.
     - **Depends on (merge order only):** 1.2, 3.10; ESLint config after 1.8. **Wave:** 2. **Branch:** `wt/2C.5.1`
     - **Tests first:** all 9 blocks plus an unknown `blockType` render without throwing (unknown ignored). `resolvePuckEditorStylesheets` accepts valid slug and version, rejects `..`, `/` and `\`, and never returns `(payload)/custom.css` or `--admin-*`.
@@ -476,7 +476,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - **Commit:** `feat(puck): add BlockRenderer and isolated puckThemeStyles resolver`
     - _Requirements: 6.1_
     - _Plan: /docs/plans/milestone-v1-m2c-host/task-2c.5-puck-and-pages-ssr/task-2c.5.1-block-renderer-and-puck-stylesheets.md_
-  - [ ] 5.2 2C.5.2 9-block `puckConfig.tsx` and RBAC `createCmsPuckPlugin`
+  - [x] 5.2 2C.5.2 9-block `puckConfig.tsx` and RBAC `createCmsPuckPlugin`
     - **Files:** `/apps/cms/src/features/puck/puckConfig.tsx`, `/apps/cms/src/features/puck/plugin.ts` (shared, additive edit), `/apps/cms/tests/puck_config.test.tsx`.
     - **Depends on (merge order only):** 5.1. First link of the `puck/plugin.ts` chain. Reads M1 `isEditorOrAdmin`. **Wave:** 3. **Branch:** `wt/2C.5.2`
     - **Tests first:** `puckConfig.components` has the 9 keys with valid `defaultProps` and variants `mist|dusk|veil`, and each `render(defaultProps)` renders in jsdom. `createCmsPuckPlugin()` denies anonymous (`401`) and `member` (`403`) in every Puck access callback.
@@ -488,7 +488,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - **Commit:** `feat(puck): author 9-block puckConfig and RBAC-gated payload-puck plugin`
     - _Requirements: 6.2_
     - _Plan: /docs/plans/milestone-v1-m2c-host/task-2c.5-puck-and-pages-ssr/task-2c.5.2-puck-config-and-plugin.md_
-  - [ ] 5.3 2C.5.3 Register the Puck plugin and lock `Pages` draft reads
+  - [x] 5.3 2C.5.3 Register the Puck plugin and lock `Pages` draft reads
     - **Files:** `/apps/cms/src/collections/Pages.ts` (shared, additive edit), `/apps/cms/src/payload.config.ts` (shared, additive edit), `/apps/cms/src/lib/admin/guardCustomAdminView.ts` (shared, additive edit), `/apps/cms/src/app/(payload)/admin/[[...segments]]/page.tsx` (shared, additive edit), `/apps/cms/src/app/(payload)/admin/importMap.js` (regenerated by the main session, do not edit), `/apps/cms/src/payload-types.ts` (regenerated by the main session, do not edit), `/apps/cms/migrations/sqlite/20261129_121304_puck_templates_collection.ts` (generated by the main session), `/apps/cms/migrations/postgres/20261129_121308_puck_templates_collection.ts` (generated by the main session), `/apps/cms/tests/puck_plugin_access.test.ts`.
     - **Depends on (merge order only):** 2.1, 3.10, 4.7, 5.2. `payload.config.ts` and `Pages.ts` chains. **Wave:** 3. **Branch:** `wt/2C.5.3`
     - **Tests first:** on a temp `CMS_DATA_DIR`, with `overrideAccess: false` and `draft: true`, anonymous and `member` callers get only published pages and zero draft rows (CVE-2026-39397, GHSA-cphw-vvv5-c8p7). `/admin/puck-editor/*` rejects anonymous (`401` or login redirect) and `member` (`403` or `notFound()`). Editor access works. Existing `collections.test.ts` and `universal_blocks.test.ts` keep passing.
@@ -500,7 +500,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - **Commit:** `feat(puck): register payload-puck 0.12.1 plugin and lock draft Pages access`
     - _Requirements: 6.3_
     - _Plan: /docs/plans/milestone-v1-m2c-host/task-2c.5-puck-and-pages-ssr/task-2c.5.3-register-puck-plugin-and-rbac-test.md_
-  - [ ] 5.4 2C.5.4 `hydratePageBlocks` and cache-pure `(frontend)/[...slug]` SSR route
+  - [x] 5.4 2C.5.4 `hydratePageBlocks` and cache-pure `(frontend)/[...slug]` SSR route
     - **Files:** `/apps/cms/src/features/puck/hydratePageData.ts`, `/apps/cms/src/app/(frontend)/[...slug]/page.tsx` (shared, additive edit), `/apps/cms/tests/ssr_rendering.test.ts`, `/apps/cms/tests/features_forms_host_wiring.test.ts` (shared, additive edit).
     - **Depends on (merge order only):** 2.4, 3.8, 5.2, 5.3. **Wave:** 3. **Branch:** `wt/2C.5.4`
     - **Tests first:** source scan: no `cookies`, `headers`, `draftMode` or `editorial-newsroom` import. Spies on `payload.find` show `draft: false`, `overrideAccess: false` and minimal `select` projections, including nested relations. Repeated `CollectionQuery` signatures are deduplicated and limited (`MAX_COLLECTION_QUERY_BLOCKS`, `MAX_CONTACT_FORM_BLOCKS`). `ContactForm` blocks get their `FormDefinition` in one batch. The page emits JSON-LD and renders in under 30 ms p95 (benchmark only at the checkpoint).
@@ -512,7 +512,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - **Commit:** `feat(frontend): implement cache-pure [...slug] Puck SSR page renderer`
     - _Requirements: 6.4_
     - _Plan: /docs/plans/milestone-v1-m2c-host/task-2c.5-puck-and-pages-ssr/task-2c.5.4-frontend-dynamic-slug-ssr-route.md_
-  - [ ] 5.5 2C.5.5 `LivePreviewWrapper`, `__preview/[...slug]` and Puck E2E
+  - [x] 5.5 2C.5.5 `LivePreviewWrapper`, `__preview/[...slug]` and Puck E2E
     - **Files:** `/apps/cms/src/components/LivePreviewWrapper.tsx`, `/apps/cms/src/app/(frontend-preview)/__preview/[...slug]/page.tsx`, `/apps/cms/src/app/(frontend-preview)/%5F_preview/[...slug]/page.tsx`, `/apps/cms/tests/puck_builder.spec.ts`.
     - **Depends on (merge order only):** 1.7, 5.4. Reads M2B 2B.5.3 `DockTargetMeta`. **Wave:** 3. **Branch:** `wt/2C.5.5`
     - **Tests first:** the Playwright spec `puck_builder.spec.ts` (written here, run at the checkpoint along with `frontend_admin_dock.spec.ts`) covers anonymous and `member` lockout of `/admin/puck-editor/pages/<id>`, editor block editing with tokens injected into the Puck iframe and no admin CSS leak, Publish, and the preview route reflecting the draft.
@@ -525,11 +525,11 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - _Requirements: 6.5_
     - _Plan: /docs/plans/milestone-v1-m2c-host/task-2c.5-puck-and-pages-ssr/task-2c.5.5-puck-live-preview-wrapper-and-e2e.md_
 
-- [ ] 6. 2C.6 Inline visual editor host wiring
+- [x] 6. 2C.6 Inline visual editor host wiring
   - Plugin registration, zero-attribute helper and provider mount.
   - _Requirements: 7.1-7.3_
 
-  - [ ] 6.1 2C.6.1 Register `payload-inline-visual-editor` 1.0.1
+  - [x] 6.1 2C.6.1 Register `payload-inline-visual-editor` 1.0.1
     - **Files:** `/apps/cms/src/features/inline-editor/plugin.ts`, `/apps/cms/src/payload.config.ts` (shared, additive edit), `/apps/cms/src/lib/admin/guardCustomAdminView.ts` (shared, additive edit), `/apps/cms/src/app/(payload)/admin/[[...segments]]/page.tsx` (shared, additive edit), `/apps/cms/src/app/(payload)/admin/importMap.js` (regenerated by the main session, do not edit), `/apps/cms/tests/inline_plugin.test.ts`.
     - **Depends on (merge order only):** 5.3 (merge order, `payload.config.ts` chain). **Wave:** 3. **Branch:** `wt/2C.6.1`
     - **Tests first:** Payload boots with the Puck plugin and the inline editor plugin with no collision. `posts` access still uses `isEditorOrAdmin`. The plugin config lists `posts`, `header` and `footer` as targets, and an editor edit to `header.siteTitle` and `footer.copyright` is accepted while anonymous and `member` edits are refused (the header and footer checks run once the M3 globals are on `main`). Negative HTTP tests on `PATCH /api/inline-editor/:collection/:id`: anonymous and `member` rejected, non-preview or live-published mutations get `403`, protected fields are refused, bodies over `MAX_INLINE_EDITOR_BODY_BYTES` are refused.
@@ -541,7 +541,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - **Commit:** `feat(editor): configure and register payload-inline-visual-editor 1.0.1 plugin`
     - _Requirements: 7.1_
     - _Plan: /docs/plans/milestone-v1-m2c-host/task-2c.6-inline-visual-editor/task-2c.6.1-inline-editor-plugin-registration.md_
-  - [ ] 6.2 2C.6.2 Zero-attribute `editableField.ts` and `InlineVisualProvider`
+  - [x] 6.2 2C.6.2 Zero-attribute `editableField.ts` and `InlineVisualProvider`
     - **Files:** `/apps/cms/src/features/inline-editor/editableField.ts`, `/apps/cms/src/features/inline-editor/InlineVisualProvider.tsx`, `/apps/cms/tests/inline_editable_field.test.ts`.
     - **Depends on (merge order only):** 6.1. **Wave:** 3. **Branch:** `wt/2C.6.2`
     - **Tests first:** `getEditableFieldProps` returns `{}` with `enabled` false or omitted, and exact `data-pve-*` attributes (verified against the installed package) when true. A source scan shows `editableField.ts` has no runtime import of `next/headers`, `payload` or `@payload-inline-visual-editor/react`.
@@ -553,7 +553,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - **Commit:** `feat(editor): add zero-attr editableField helper and InlineVisualProvider`
     - _Requirements: 7.2_
     - _Plan: /docs/plans/milestone-v1-m2c-host/task-2c.6-inline-visual-editor/task-2c.6.2-inline-editable-field-and-provider.md_
-  - [ ] 6.3 2C.6.3 Mount `InlineVisualProvider` only in the preview layout
+  - [x] 6.3 2C.6.3 Mount `InlineVisualProvider` only in the preview layout
     - **Files:** `/apps/cms/src/app/(frontend-preview)/__preview/layout.tsx` (shared, additive edit), `/apps/cms/src/app/(frontend-preview)/%5F_preview/layout.tsx` (shared, additive edit), `/apps/cms/tests/inline_preview_mount.test.tsx`.
     - **Depends on (merge order only):** 1.7, 6.2. Preview-layout chain. **Wave:** 3. **Branch:** `wt/2C.6.3`
     - **Tests first:** a fixture spreading `getEditableFieldProps(... enabled: false)` has no `data-pve-*`. With `enabled: true` inside `InlineVisualProvider` it has them. `(frontend)/layout.tsx` has zero provider or `data-pve-*` references, and the dock, `ThemePreviewListener` and `force-dynamic` stay in the preview layout.
@@ -566,11 +566,11 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - _Requirements: 7.3_
     - _Plan: /docs/plans/milestone-v1-m2c-host/task-2c.6-inline-visual-editor/task-2c.6.3-mount-inline-provider-in-preview-layout.md_
 
-- [ ] 7. 2C.7 React 19 import map and Zone 3 theme registry
+- [x] 7. 2C.7 React 19 import map and Zone 3 theme registry
   - Host bridge, scanner, registry, import map and CSP, ESM loader, mounts and the themes gallery.
   - _Requirements: 8.1-8.7_
 
-  - [ ] 7.1 2C.7.1 `HostReactBridge` and versioned `/api/runtime/shim/[...pkg]`
+  - [x] 7.1 2C.7.1 `HostReactBridge` and versioned `/api/runtime/shim/[...pkg]`
     - **Files:** `/apps/cms/src/components/runtime/HostReactBridge.tsx`, `/apps/cms/src/app/api/runtime/shim/[...pkg]/route.ts`, `/apps/cms/tests/runtime_shim_route.test.ts`.
     - **Depends on (merge order only):** none (reads M2A 2A.1.1, 2A.1.4). **Wave:** 0. **Branch:** `wt/2C.7.1`
     - **Tests first:** requests to `/api/runtime/shim/<reactVersion>/react`, `react-dom`, `react-dom/client`, `react/jsx-runtime` and the `?v=<reactVersion>` variants return `200` with a JavaScript content type, static deterministic ESM that reads the frozen `globalThis.__CMS_REACT_HOST__`, and `immutable` caching only on versioned URLs. Unlisted packages, traversal, encoded traversal and mismatched versions give `404`. No cookie or request header is reflected.
@@ -582,7 +582,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - **Commit:** `feat(runtime): add hardened HostReactBridge and versioned /api/runtime/shim ESM bridge`
     - _Requirements: 8.1_
     - _Plan: /docs/plans/milestone-v1-m2c-host/task-2c.7-importmap-and-theme-registry/task-2c.7.1-host-react-bridge-and-shim-route.md_
-  - [ ] 7.2 2C.7.2 Runtime theme paths and dual-mode scanner
+  - [x] 7.2 2C.7.2 Runtime theme paths and dual-mode scanner
     - **Files:** `/apps/cms/src/lib/themes/paths.ts`, `/apps/cms/src/lib/themes/scanner.ts`, `/apps/cms/tests/theme_scanner.test.ts`.
     - **Depends on (merge order only):** none (reads M1 `getCmsDataDir`, M2A 2A.4.3). **Wave:** 0. **Branch:** `wt/2C.7.2`
     - **Tests first:** `resolveThemeAssetPath("shop-demo","dist/styles.css")` resolves inside the real themes directory. Plain and URL-encoded traversal, backslash and null-byte probes, slug traversal, and symlinks or junctions that escape are rejected. The scanner merges built-in manifests (`registerBuiltInThemeManifest`, no hardcoded stubs) with Zone 3 packages, validates manifests and rejects GPL-family licences.
@@ -594,7 +594,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - **Commit:** `feat(themes): add dynamic CMS_DATA_DIR theme paths and dual-mode scanner`
     - _Requirements: 8.2_
     - _Plan: /docs/plans/milestone-v1-m2c-host/task-2c.7-importmap-and-theme-registry/task-2c.7.2-runtime-theme-paths-and-scanner.md_
-  - [ ] 7.3 2C.7.3 Cached theme registry and dev asset route
+  - [x] 7.3 2C.7.3 Cached theme registry and dev asset route
     - **Files:** `/apps/cms/src/globals/ThemeTokens.ts` (shared, additive edit), `/apps/cms/src/lib/themes/registry.ts`, `/apps/cms/src/app/api/runtime/themes/[...path]/route.ts`, `/apps/cms/src/payload-types.ts` (regenerated by the main session, do not edit), `/apps/cms/migrations/sqlite/20261129_122229_theme_tokens_version_revision.ts` (generated by the main session), `/apps/cms/migrations/postgres/20261129_122232_theme_tokens_version_revision.ts` (generated by the main session), `/apps/cms/tests/theme_registry.test.ts`.
     - **Depends on (merge order only):** 1.4, 1.5, 7.2. Second link of the `ThemeTokens.ts` chain. **Wave:** 2. **Branch:** `wt/2C.7.3`
     - **Tests first:** with 12 fixture themes in a temp data dir, 1,000 switches show per-switch latency under 100 ms and post-GC RSS growth under 10% (run with `NODE_OPTIONS="--expose-gc"`), zero restarts, and the DB columns `activeThemeSlug`, `activeThemeVersion`, `activeThemeRevision` updated. The cache is bounded to `MAX_CACHED_THEME_REVISIONS` (4). A failed activation rolls back atomically. `syncThemeRegistryFromDb` picks up a revision change from another worker. The purge is retried after commit. `/api/runtime/themes/[...path]` serves allowed assets, gives `404` on traversal and sets no cookie.
@@ -606,7 +606,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - **Commit:** `feat(themes): implement cached theme registry and dev asset fallback route`
     - _Requirements: 8.3_
     - _Plan: /docs/plans/milestone-v1-m2c-host/task-2c.7-importmap-and-theme-registry/task-2c.7.3-theme-registry-and-dev-asset-route.md_
-  - [ ] 7.4 2C.7.4 `importMap.ts`, per-plane CSP and the import map in the public layout
+  - [x] 7.4 2C.7.4 `importMap.ts`, per-plane CSP and the import map in the public layout
     - **Files:** `/apps/cms/src/lib/runtime/importMap.ts`, `/apps/cms/src/app/(frontend)/layout.tsx` (shared, additive edit), `/apps/cms/src/proxy.ts` (shared, additive edit), `/apps/cms/tests/runtime_import_map_head.test.ts`, `/apps/cms/tests/runtime_csp_headers.spec.ts`.
     - **Depends on (merge order only):** 1.3, 1.7, 7.1, 7.3. Second link of the `(frontend)/layout.tsx` chain. Reads M1 1.4.2 and M2B 2B.5.1. **Wave:** 3. **Branch:** `wt/2C.7.4`
     - **Tests first:** `serializeThemeImportMap()` is valid JSON with `react`, `react-dom`, `react-dom/client`, `react/jsx-runtime` pointing at versioned shim URLs and no `<`. `computeScriptSha256` of it appears in `buildThemeCspHeader({ plane: "public" })`, which also covers the Next.js Flight inline scripts through `extractInlineScriptHashes` and never uses `nonce-`. `/setup` gets the `preview` plane CSP. `theme_tokens_css.test.ts` and `cms-mode-lib.test.ts` keep passing. The Playwright CSP spec is written here and runs at the checkpoint.
@@ -618,7 +618,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - **Commit:** `feat(runtime): emit React 19 import map and per-plane deterministic CSP headers`
     - _Requirements: 8.4_
     - _Plan: /docs/plans/milestone-v1-m2c-host/task-2c.7-importmap-and-theme-registry/task-2c.7.4-import-map-head-emitter.md_
-  - [ ] 7.5 2C.7.5 Integrity-verified `esmBlockLoader` and `themeBundleTrust`
+  - [x] 7.5 2C.7.5 Integrity-verified `esmBlockLoader` and `themeBundleTrust`
     - **Files:** `/apps/cms/src/lib/runtime/themeBundleTrust.ts`, `/apps/cms/src/lib/runtime/esmBlockLoader.tsx`, `/apps/cms/src/globals/ThemeTokens.ts` (shared, additive edit), `/apps/cms/src/payload-types.ts` (regenerated by the main session, do not edit), `/apps/cms/migrations/sqlite/20261129_122833_theme_tokens_approved_bundles.ts` (generated by the main session), `/apps/cms/migrations/postgres/20261129_122835_theme_tokens_approved_bundles.ts` (generated by the main session), `/apps/cms/tests/esm_block_loader.test.ts`.
     - **Depends on (merge order only):** 5.2, 7.1, 7.3. Third link of the `ThemeTokens.ts` chain. **Wave:** 3. **Branch:** `wt/2C.7.5`
     - **Tests first:** `assertSafeThemeModuleUrl` accepts `/_themes/<slug>/<version>/dist/ui.esm.js` and `/api/runtime/themes/...` and rejects traversal, `https://evil.example/a.js`, `data:` and `javascript:` before any `fetch` or `import()`. An unapproved bundle, a digest mismatch or a missing capability is rejected before `import()`. A verified bundle loads once and is cached, and loader errors are contained.
@@ -630,7 +630,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - **Commit:** `feat(runtime): implement integrity-verified same-origin esmBlockLoader with DB trust gate`
     - _Requirements: 8.5_
     - _Plan: /docs/plans/milestone-v1-m2c-host/task-2c.7-importmap-and-theme-registry/task-2c.7.5-esm-block-loader.md_
-  - [ ] 7.6 2C.7.6 Mount `EsmBlockLoader` across the three host planes and `next start` E2E
+  - [x] 7.6 2C.7.6 Mount `EsmBlockLoader` across the three host planes and `next start` E2E
     - **Files:** `/apps/cms/src/app/(frontend)/layout.tsx` (shared, additive edit), `/apps/cms/src/app/(frontend-preview)/__preview/layout.tsx` (shared, additive edit), `/apps/cms/src/app/(frontend-preview)/%5F_preview/layout.tsx` (shared, additive edit), `/apps/cms/src/features/puck/plugin.ts` (shared, additive edit), `/apps/cms/src/components/blocks/PuckPageRenderer.tsx`, `/apps/cms/src/app/(frontend)/[...slug]/page.tsx` (shared, additive edit), `/apps/cms/tests/runtime_import_map.spec.ts`.
     - **Depends on (merge order only):** 6.3, 7.4, 7.5. Last link of the layout, preview-layout and `puck/plugin.ts` chains. **Wave:** 3. **Branch:** `wt/2C.7.6`
     - **Tests first:** the Playwright spec `runtime_import_map.spec.ts` (written here, run at the checkpoint against `next build` and `next start`) writes a temporary Zone 3 theme (`manifest.json`, `dist/ui.esm.js` using `useState` and `useEffect`, `dist/styles.css`) into a temp data dir, removes it in `finally`, and checks that the import map resolves React, the block mounts on public, preview and Puck pages with zero duplicate-React hook errors, and CSP allows it.
@@ -642,7 +642,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - **Commit:** `feat(runtime): mount EsmBlockLoader across public, preview, and Puck host`
     - _Requirements: 8.6_
     - _Plan: /docs/plans/milestone-v1-m2c-host/task-2c.7-importmap-and-theme-registry/task-2c.7.6-mount-esm-loader-and-import-map-e2e.md_
-  - [ ] 7.7 2C.7.7 `superadmin` themes gallery and `0 ms` switcher
+  - [x] 7.7 2C.7.7 `superadmin` themes gallery and `0 ms` switcher
     - **Files:** `/apps/cms/src/components/theme-customizer/ThemeGallery.tsx`, `/apps/cms/src/app/(payload)/admin/custom/themes/page.tsx`, `/apps/cms/src/app/(payload)/admin/custom/themes/actions.ts`, `/apps/cms/src/app/(payload)/admin/custom/theme-customizer/page.tsx` (shared, additive edit), `/apps/cms/src/lib/admin/capabilities.ts` (shared, additive edit), `/apps/cms/tests/theme_switcher_admin.test.ts`, `/apps/cms/tests/admin_nav_config.test.ts` (shared, additive edit).
     - **Depends on (merge order only):** 7.3, 7.6, 1.10. Reads M2B 2B.1.1, 2B.1.2. **Wave:** 3. **Branch:** `wt/2C.7.7`
     - **Tests first:** anonymous, `member` and `editor` requests to `/admin/custom/themes` and `activateThemeAction("shop-demo")` are rejected with no theme list. A superadmin sees Zone 1 and Zone 3 themes with licence badges inside the Payload template, and activation updates the DB revision, revalidates `/admin/custom/themes` and `/admin/custom/theme-customizer` and returns an `ActivateThemeActionResult`. `admin_nav_config.test.ts` asserts the `themes` flag.
@@ -654,7 +654,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - **Commit:** `feat(admin): build superadmin /admin/custom/themes gallery and 0ms switcher`
     - _Requirements: 8.7_
     - _Plan: /docs/plans/milestone-v1-m2c-host/task-2c.7-importmap-and-theme-registry/task-2c.7.7-admin-themes-gallery-switcher.md_
-- [ ] 8. Checkpoint 2C: theme host engine sign-off
+- [-] 8. Checkpoint 2C: theme host engine sign-off
   - **Depends on:** every task above merged and all wave gates passed. **Branch:** none (runs on `main`).
   - **Run, in order, stopping at the first non-zero exit:** `pnpm --filter cms lint`; `pnpm --filter cms typecheck`; `pnpm --filter cms test` with the 47-file list in section 2 of the checkpoint plan; `pnpm --filter cms build`; `pnpm --filter cms exec playwright test tests/theme_customizer.spec.ts tests/islands_and_liveslots.spec.ts tests/puck_builder.spec.ts tests/frontend_admin_dock.spec.ts tests/runtime_csp_headers.spec.ts tests/runtime_import_map.spec.ts`. A listed file that does not exist yet is reported as skipped.
   - **Confirm:** the ten exit standards in Requirement 9.2.
@@ -675,6 +675,16 @@ Items found during implementation that belong to a later task or milestone go he
 - **Pages and M3 SEO fields:** `Pages` and the M3 SEO fields do not yet call the save-time URL check from task 2.5. M3 wires them to the exported check.
 - **V1-M2D:** `editorial-newsroom` components, `PostHero`, `ArticleCard`, `Header`, `Footer` inline-editor bindings, `/blog/*` routes and theme chrome. Not started.
 - **V1-M5 and V2-M1:** Go hydrator `:auth` injection, `/_themes/*` static server and the `mycms build` packager. Out of scope for this spec.
+- **Migrations and types (all merged tasks):** besides the five migration pairs above, 7.3 adds `activeThemeVersion` / `activeThemeRevision` and 7.5 adds `approvedThemeBundles` to `ThemeTokens`; 6.1 adds nothing to the schema. Task 3.10 (`Pages.blocks` as `blocksAsJSON`) needs a check that the column stays JSON. Regenerate `/apps/cms/src/payload-types.ts` and `/apps/cms/src/app/(payload)/admin/importMap.js` after the migrations. `tests/collections.test.ts` ("seven core collections") and the migration tests may need updating for `template-routes`.
+- **Task 7.4 CSP gap:** per-response hashing of inline Flight (`__next_f.push`) scripts on the public plane (`installPublicHtmlCspResponseHook`, using `extractInlineScriptHashes`) is not built. `runtime_csp_headers.spec.ts` will likely expose it. Needs a follow-up task.
+- **Task 4.6:** the E2E does not click through `AuthIsland`, `CartDrawerIsland` or `SearchModalIsland`, or test `__LIVE_SLOTS__` reload hydration, because no public page mounts the islands yet. Owner: V1-M2D host page.
+- **Task 4.4:** `resolveCustomEntryLiveSlots` is not wired into `/api/live-slots`, commerce `:auth` keys are missing from `/api/live-query`, and the key grammar is duplicated in both routes. Owner: schema-builder milestone and V1-M5.
+- **Task 5.4 / 5.5:** the Decision D5 `ext_<schema>` table-engine lookup is not implemented (returns `notFound()`), and `mapPayloadFormToPublicDefinition` should be replaced by the M3 forms mapper.
+- **Task 7.6:** `EsmBlockLoader` is not mounted in the Puck editor view. `resolveCmsPuckThemeBundle` is ready for it.
+- **Task 6.1:** the inline-editor `PATCH /api/inline-editor/:collection/:id` request shape (`preview`, `data`, `expectedUpdatedAt`, `x-inline-editor-preview` header) is not in `design.md` yet; header/footer HTTP tests wait for the M3 globals.
+- **Task 7.2 / 7.3:** `R2_THEME_INDEX_URL` env var and `activateTheme` owning the post-commit purge (`skipThemeTokensPurge` context) are choices not in `design.md`. Record them there.
+- **Task 1.10:** the preview channel id is `cms-theme-preview` (not `theme-customizer`) to match the existing preview layout.
+- **Task 1.1 / gate risks:** `postcss` import in `theme_globals_css.test.ts` may not resolve under pnpm; `@theme inline` font variables look self-referential.
 - **Checkpoint tag:** `v1.0.0-m2c-passed` is created only after the user confirms.
 
 ## Notes
