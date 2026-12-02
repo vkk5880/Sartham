@@ -34,6 +34,11 @@ The table below is the target version set. It replaces every older version pin f
 
 ## Target versions
 
+Held-back pins (user decision):
+
+- `@lhci/cli` stays at `0.15.1`. Version `0.16.1` pulls in Lighthouse 13, which adds `sentry@0.50.0` (`FSL-1.1-Apache-2.0`) and `argparse@3.0.4` (`PSF-2.0`), and both fail `pnpm check:licenses`. Do not weaken the license guard or its tests to allow `0.16.1`.
+
+
 | Package / Toolchain | Target Version |
 | --- | --- |
 | `node` | `>=24.0.0` (`26.13.0`) |
@@ -87,7 +92,7 @@ The table below is the target version set. It replaces every older version pin f
 | `jsdom` | `31.0.1` |
 | `@playwright/test` | `1.65.1` |
 | `@axe-core/playwright` | `4.14.1` |
-| `@lhci/cli` | `0.16.1` |
+| `@lhci/cli` | `0.15.1` (held back, see note) |
 | `eslint` | `9.39.5` |
 | `eslint-config-next` | `16.4.6` |
 | `@types/node` | `26.6.11` |
