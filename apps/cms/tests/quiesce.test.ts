@@ -47,7 +47,7 @@ import { pathToFileURL } from 'node:url';
 const bootTimer = setInterval(() => {}, 1000);
 const cmsRequire = createRequire(process.env.CMS_DIR + '/package.json');
 // Load the heavy packages one at a time before the app graph. Loading them all through the app graph at once
-// under the tsx loader intermittently deadlocks module evaluation on Node 22.
+// under the tsx loader intermittently deadlocked module evaluation (seen on Node 22; kept as a precaution on Node 26).
 for (const name of ['payload', '@payloadcms/richtext-lexical', 'sharp', '@payloadcms/db-sqlite', 'next/server']) {
   await import(pathToFileURL(cmsRequire.resolve(name)).href);
 }
