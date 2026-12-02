@@ -1,0 +1,125 @@
+@layer theme, base, payload-default, components, utilities;
+
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+
+@source ".";
+@source "../../components/admin-shell";
+@source "../../components/theme-customizer";
+@source "../../components/ui";
+@source "../../features";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *, .dark, .dark *));
+
+.cms-admin-surface {
+  @import "tailwindcss/preflight.css" layer(base);
+}
+
+@layer base {
+  :where(.cms-admin-surface) {
+    font-family: var(--admin-font-sans);
+    color: var(--admin-foreground);
+  }
+}
+
+:root {
+  --admin-background: oklch(1 0 0);
+  --admin-foreground: oklch(0.145 0 0);
+  --admin-card: oklch(1 0 0);
+  --admin-card-foreground: oklch(0.145 0 0);
+  --admin-popover: oklch(1 0 0);
+  --admin-popover-foreground: oklch(0.145 0 0);
+  --admin-primary: oklch(0.205 0 0);
+  --admin-primary-foreground: oklch(0.985 0 0);
+  --admin-secondary: oklch(0.97 0 0);
+  --admin-secondary-foreground: oklch(0.205 0 0);
+  --admin-muted: oklch(0.97 0 0);
+  --admin-muted-foreground: oklch(0.556 0 0);
+  --admin-accent: oklch(0.97 0 0);
+  --admin-accent-foreground: oklch(0.205 0 0);
+  --admin-destructive: oklch(0.577 0.245 27.325);
+  --admin-destructive-foreground: oklch(0.985 0 0);
+  --admin-border: oklch(0.922 0 0);
+  --admin-input: oklch(0.922 0 0);
+  --admin-ring: oklch(0.708 0 0);
+  --admin-radius: 0.5rem;
+  --admin-font-sans: ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+  --admin-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+[data-theme="dark"] {
+  --admin-background: oklch(0.145 0 0);
+  --admin-foreground: oklch(0.985 0 0);
+  --admin-card: oklch(0.205 0 0);
+  --admin-card-foreground: oklch(0.985 0 0);
+  --admin-popover: oklch(0.205 0 0);
+  --admin-popover-foreground: oklch(0.985 0 0);
+  --admin-primary: oklch(0.922 0 0);
+  --admin-primary-foreground: oklch(0.205 0 0);
+  --admin-secondary: oklch(0.269 0 0);
+  --admin-secondary-foreground: oklch(0.985 0 0);
+  --admin-muted: oklch(0.269 0 0);
+  --admin-muted-foreground: oklch(0.708 0 0);
+  --admin-accent: oklch(0.269 0 0);
+  --admin-accent-foreground: oklch(0.985 0 0);
+  --admin-destructive: oklch(0.704 0.191 22.216);
+  --admin-destructive-foreground: oklch(0.985 0 0);
+  --admin-border: oklch(1 0 0 / 10%);
+  --admin-input: oklch(1 0 0 / 15%);
+  --admin-ring: oklch(0.556 0 0);
+  --admin-radius: 0.5rem;
+  --admin-font-sans: ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+  --admin-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+/* Payload native variable bridge. Elevation 0 is the page background; 1000 is the strongest foreground. */
+:root,
+[data-theme="dark"] {
+  --theme-bg: var(--admin-background);
+  --theme-input-bg: var(--admin-input);
+  --theme-border-color: var(--admin-border);
+  --theme-text: var(--admin-foreground);
+  --style-radius-s: calc(var(--admin-radius) - 4px);
+  --style-radius-m: calc(var(--admin-radius) - 2px);
+  --theme-elevation-0: var(--admin-background);
+  --theme-elevation-50: color-mix(in oklch, var(--admin-background), var(--admin-foreground) 5%);
+  --theme-elevation-100: color-mix(in oklch, var(--admin-background), var(--admin-foreground) 10%);
+  --theme-elevation-150: color-mix(in oklch, var(--admin-background), var(--admin-foreground) 15%);
+  --theme-elevation-200: color-mix(in oklch, var(--admin-background), var(--admin-foreground) 20%);
+  --theme-elevation-300: color-mix(in oklch, var(--admin-background), var(--admin-foreground) 30%);
+  --theme-elevation-400: color-mix(in oklch, var(--admin-background), var(--admin-foreground) 40%);
+  --theme-elevation-500: color-mix(in oklch, var(--admin-background), var(--admin-foreground) 50%);
+  --theme-elevation-600: color-mix(in oklch, var(--admin-background), var(--admin-foreground) 60%);
+  --theme-elevation-700: color-mix(in oklch, var(--admin-background), var(--admin-foreground) 70%);
+  --theme-elevation-800: color-mix(in oklch, var(--admin-background), var(--admin-foreground) 80%);
+  --theme-elevation-900: color-mix(in oklch, var(--admin-background), var(--admin-foreground) 90%);
+  --theme-elevation-1000: var(--admin-foreground);
+}
+
+@theme inline {
+  --color-background: var(--admin-background);
+  --color-foreground: var(--admin-foreground);
+  --color-card: var(--admin-card);
+  --color-card-foreground: var(--admin-card-foreground);
+  --color-popover: var(--admin-popover);
+  --color-popover-foreground: var(--admin-popover-foreground);
+  --color-primary: var(--admin-primary);
+  --color-primary-foreground: var(--admin-primary-foreground);
+  --color-secondary: var(--admin-secondary);
+  --color-secondary-foreground: var(--admin-secondary-foreground);
+  --color-muted: var(--admin-muted);
+  --color-muted-foreground: var(--admin-muted-foreground);
+  --color-accent: var(--admin-accent);
+  --color-accent-foreground: var(--admin-accent-foreground);
+  --color-destructive: var(--admin-destructive);
+  --color-destructive-foreground: var(--admin-destructive-foreground);
+  --color-border: var(--admin-border);
+  --color-input: var(--admin-input);
+  --color-ring: var(--admin-ring);
+  --radius-sm: calc(var(--admin-radius) - 4px);
+  --radius-md: calc(var(--admin-radius) - 2px);
+  --radius-lg: var(--admin-radius);
+  --radius-xl: calc(var(--admin-radius) + 4px);
+  --font-sans: var(--admin-font-sans);
+  --font-mono: var(--admin-font-mono);
+}
