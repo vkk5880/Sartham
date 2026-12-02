@@ -48,7 +48,10 @@ const json = (status: number, body: Record<string, unknown>): Response =>
 
 class BodyTooLargeError extends Error {}
 
-async function readBoundedText(req: Request, maxBytes: number): Promise<string> {
+async function readBoundedText(
+  req: { headers: Headers; body?: ReadableStream<Uint8Array> | null },
+  maxBytes: number,
+): Promise<string> {
   const declared = req.headers.get('content-length')
   if (declared !== null && /^\d+$/.test(declared) && Number(declared) > maxBytes) throw new BodyTooLargeError()
   if (!req.body) return ''
@@ -73,7 +76,7 @@ function normalizeOrigin(value: string): string {
 }
 
 /** Browser-sent cross-site signals are refused. Requests with no browser headers (bearer clients) pass. */
-function isTrustedOrigin(req: Request, extra: readonly string[]): boolean {
+function isTrustedOrigin(req: { headers: Headers; url?: string }, extra: readonly string[]): boolean {
   const fetchSite = req.headers.get('sec-fetch-site')?.toLowerCase()
   if (fetchSite === 'cross-site' || fetchSite === 'same-site') return false
   const origin = req.headers.get('origin')

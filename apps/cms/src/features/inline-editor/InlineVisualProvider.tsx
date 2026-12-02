@@ -7,7 +7,7 @@ export type InlineVisualProviderProps = {
   enabled: boolean
   docId?: string
   collection?: string
-  children: ReactNode
+  children?: ReactNode
 }
 
 /**

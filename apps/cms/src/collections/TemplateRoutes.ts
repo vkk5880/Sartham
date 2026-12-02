@@ -35,7 +35,8 @@ const LITERAL_SEGMENT = /^[A-Za-z0-9._~!$&'()+,;=@%-]+$/;
 const ENCODED_TRAVERSAL = /%(2e|2f|5c)/i;
 const WHITESPACE_OR_CONTROL = /[\s\u0000-\u001f\u007f]/; // eslint-disable-line no-control-regex
 
-const badRequest = (message: string): APIError => new APIError(message, 400, undefined, true);
+const badRequest = (message: string): APIError<Record<string, unknown> | null> =>
+  new APIError<Record<string, unknown> | null>(message, 400, null, true);
 
 /**
  * Validates a route pattern against the gateway Radix trie grammar and returns the normalized form.

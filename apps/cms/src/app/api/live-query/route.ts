@@ -50,7 +50,7 @@ export async function GET(request: Request): Promise<NextResponse> {
   let user: { id: number | string; collection?: string } | null = null;
   try {
     const result = await payload.auth({ headers: request.headers });
-    user = (result.user as typeof user) ?? null;
+    user = (result.user as { id: number | string; collection?: string } | null) ?? null;
   } catch {
     user = null;
   }

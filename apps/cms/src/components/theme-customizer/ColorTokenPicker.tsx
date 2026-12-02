@@ -95,7 +95,7 @@ export function ColorTokenPicker({ value, onChange }: ColorTokenPickerProps) {
     <div className="grid gap-4">
       <div role="radiogroup" aria-label="Colour preset" className="grid grid-cols-2 gap-2">
         {THEME_PRESET_LIST.map((preset) => {
-          const id = preset.id as ThemePresetId
+          const id = preset.presetId as ThemePresetId
           const selected = value.presetId === id
           return (
             <button
