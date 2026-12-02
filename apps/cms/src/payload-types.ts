@@ -426,7 +426,7 @@ export interface FAQAccordionBlock {
  */
 export interface ContactFormBlock {
   variant?: ('mist' | 'dusk' | 'veil') | null;
-  form?: (number | null) | User;
+  form?: number | null;
   heading?: string | null;
   description?: string | null;
   submitLabel?: string | null;
