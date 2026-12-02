@@ -16,6 +16,8 @@ interface WriterState {
   active: number;
   generation: number;
   waiters: Set<Waiter>;
+  /** The drain every concurrent quiesce call shares. */
+  quiesceDrain?: Promise<boolean>;
 }
 
 function state(): WriterState {
@@ -153,11 +155,33 @@ interface ShutdownState {
   inFlight?: Promise<boolean>;
 }
 
+export const QUIESCE_HMAC_PURPOSE = 'quiesce';
+export const QUIESCE_MAX_BODY_BYTES = 16_384;
+export const DEFAULT_QUIESCE_TIMEOUT_MS = 8000;
+export const MIN_QUIESCE_TIMEOUT_MS = 100;
+export const MAX_QUIESCE_TIMEOUT_MS = 30_000;
+
+/**
+ * Closes write admission at once and waits for in-flight writers. Concurrent callers share one drain.
+ * A timeout resolves `false` and leaves the node quiescing; only `resetLifecycleState()` (tests) reopens it.
+ */
+export function quiesceAndDrain(timeoutMs: number = DEFAULT_QUIESCE_TIMEOUT_MS): Promise<boolean> {
+  setQuiescing(true);
+  const s = state();
+  if (s.quiesceDrain) return s.quiesceDrain;
+  const drain = drainWriters(timeoutMs).finally(() => {
+    if (s.quiesceDrain === drain) s.quiesceDrain = undefined;
+  });
+  s.quiesceDrain = drain;
+  return drain;
+}
+
 /** Test isolation: clears the flag and counter and invalidates slots held by in-flight writers. */
 export function resetLifecycleState(): void {
   const s = state();
   s.generation += 1;
   s.active = 0;
+  s.quiesceDrain = undefined;
   setQuiescing(false);
   notifyIfDrained(s);
   const shutdown = (globalThis as Record<symbol, ShutdownState | undefined>)[Symbol.for('sartham.cms.gracefulShutdown')];
