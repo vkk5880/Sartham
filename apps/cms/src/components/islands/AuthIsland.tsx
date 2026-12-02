@@ -40,9 +40,11 @@ function AuthIslandInner({
 }: AuthIslandProps): React.ReactElement | null {
   const [user, setUser] = React.useState<AuthIslandUser | null | undefined>(userProp);
 
-  React.useEffect(() => {
+  const [seenUserProp, setSeenUserProp] = React.useState(userProp);
+  if (seenUserProp !== userProp) {
+    setSeenUserProp(userProp);
     setUser(userProp);
-  }, [userProp]);
+  }
 
   React.useEffect(() => {
     if (userProp !== undefined) return;

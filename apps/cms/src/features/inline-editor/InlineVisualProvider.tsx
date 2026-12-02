@@ -1,7 +1,7 @@
 'use client'
 
 import { configurePayloadEditable, VisualEditing } from '@payload-inline-visual-editor/react'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useSyncExternalStore, type ReactNode } from 'react'
 
 export type InlineVisualProviderProps = {
   enabled: boolean
@@ -15,17 +15,19 @@ export type InlineVisualProviderProps = {
  * activates no editor listeners. When enabled it opens the attribute gate and
  * mounts the same-origin site SDK (inert outside the admin iframe handshake).
  */
+const subscribeNever = () => () => {}
+const getOrigin = (): string => window.location.origin
+const getServerOrigin = (): null => null
+
 export function InlineVisualProvider({
   enabled,
   docId,
   collection,
   children,
 }: InlineVisualProviderProps) {
-  const [serverURL, setServerURL] = useState<string | null>(null)
-
-  useEffect(() => {
-    if (enabled) setServerURL(window.location.origin)
-  }, [enabled])
+  // null on the server and during hydration, the page origin afterwards.
+  const origin = useSyncExternalStore(subscribeNever, getOrigin, getServerOrigin)
+  const serverURL = enabled ? origin : null
 
   if (!enabled) return <>{children}</>
 
