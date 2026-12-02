@@ -27,10 +27,10 @@ afterEach(() => {
 describe('apps/cms/package.json pins', () => {
   it('pins the core stack exactly', () => {
     expect(pkg.dependencies).toMatchObject({
-      payload: '3.94.0',
-      '@payloadcms/next': '3.94.0',
-      '@payloadcms/ui': '3.94.0',
-      '@payloadcms/richtext-lexical': '3.94.0',
+      payload: '3.94.2',
+      '@payloadcms/next': '3.94.2',
+      '@payloadcms/ui': '3.94.2',
+      '@payloadcms/richtext-lexical': '3.94.2',
       next: '16.4.6',
       react: '19.3.1',
       'react-dom': '19.3.1',
@@ -39,11 +39,11 @@ describe('apps/cms/package.json pins', () => {
       '@sartham/sdk': 'workspace:*',
     });
     expect(pkg.devDependencies).toMatchObject({
-      typescript: '5.7.2',
-      vitest: '3.0.7',
-      '@types/react': '19.0.2',
-      '@types/react-dom': '19.0.2',
-      '@types/node': '22.10.2',
+      typescript: '7.0.2',
+      vitest: '5.1.2',
+      '@types/react': '19.3.3',
+      '@types/react-dom': '19.3.0',
+      '@types/node': '26.6.11',
     });
   });
 

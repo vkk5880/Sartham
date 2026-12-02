@@ -220,8 +220,8 @@ describe('Local API helpers', () => {
 });
 
 describe('auth contract, cookies and CSRF', () => {
-  it('records the pinned payload@3.94.0 contract', () => {
-    expect(PAYLOAD_AUTH_CONTRACT.payloadVersion).toBe('3.94.0');
+  it('records the pinned payload@3.94.2 contract', () => {
+    expect(PAYLOAD_AUTH_CONTRACT.payloadVersion).toBe('3.94.2');
     expect(PAYLOAD_AUTH_CONTRACT.extractionOrder).toEqual(['JWT', 'Bearer', 'cookie']);
     expect(PAYLOAD_AUTH_CONTRACT.cookieName).toBe('payload-token');
     expect(PAYLOAD_AUTH_CONTRACT.hydration).toBe('per-request');
