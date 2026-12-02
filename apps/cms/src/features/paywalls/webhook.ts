@@ -30,7 +30,7 @@ export interface HandlePaymentWebhookInput {
   siteUrl?: string;
 }
 export interface WebhookResult {
-  status: 200 | 400 | 404 | 500;
+  status: 200 | 400 | 404 | 500 | 503;
   body: Rec;
 }
 
@@ -53,7 +53,13 @@ function strongest(statuses: SubscriptionStatus[]): SubscriptionStatus {
 const periodEnd = (event: NormalizedBillingEvent): string | undefined =>
   event.currentPeriodEnd === undefined ? undefined : new Date(event.currentPeriodEnd).toISOString();
 
-async function applyEvent(ctx: { payload: any; req: any; event: NormalizedBillingEvent; dedupKey: string; siteUrl?: string }): Promise<void> {
+/**
+ * `ignored` means the event needs no local change by design (unpaid, stale, unrelated). `unresolved` means it
+ * refers to a user, tier or subscription that is not stored yet, so the provider must retry it later.
+ */
+type ApplyOutcome = 'applied' | 'ignored' | 'unresolved';
+
+async function applyEvent(ctx: { payload: any; req: any; event: NormalizedBillingEvent; dedupKey: string; siteUrl?: string }): Promise<ApplyOutcome> {
   const { payload, req, event } = ctx;
   const common = { req, overrideAccess: true as const, depth: 0 };
 
@@ -101,9 +107,10 @@ async function applyEvent(ctx: { payload: any; req: any; event: NormalizedBillin
 
   switch (event.type) {
     case 'checkout.completed': {
-      if (event.paid !== true || !user || !subKey) return; // unpaid or unresolved: grant nothing, queue nothing
+      if (event.paid !== true || !subKey) return 'ignored'; // unpaid: grant nothing, queue nothing
+      if (!user) return 'unresolved';
       const tier = await findTier();
-      if (!tier) return;
+      if (!tier) return 'unresolved';
       const status = event.status ? normalizeSubscriptionStatus(event.status) : 'active';
       const data = {
         user: user.id,
@@ -125,7 +132,7 @@ async function applyEvent(ctx: { payload: any; req: any; event: NormalizedBillin
     }
     case 'subscription.updated': {
       if (subscription) {
-        if (typeof subscription.lastEventCreated === 'number' && event.createdAt < subscription.lastEventCreated) return; // older than stored state
+        if (typeof subscription.lastEventCreated === 'number' && event.createdAt < subscription.lastEventCreated) return 'ignored'; // older than stored state
         await payload.update({
           collection: 'subscriptions',
           id: subscription.id,
@@ -134,23 +141,23 @@ async function applyEvent(ctx: { payload: any; req: any; event: NormalizedBillin
         });
       } else if (user && subKey) {
         const tier = await findTier();
-        if (!tier) return;
+        if (!tier) return 'unresolved';
         subscription = (await payload.create({
           collection: 'subscriptions',
           data: { user: user.id, tier: tier.id, provider: event.provider, providerSubscriptionId: event.subscriptionId, status: normalizeSubscriptionStatus(event.status), currentPeriodEnd: periodEnd(event), lastEventCreated: event.createdAt },
           ...common,
         })) as Rec;
-      } else return;
+      } else return subKey ? 'unresolved' : 'ignored';
       break;
     }
     case 'subscription.deleted': {
-      if (!subscription) return;
-      if (typeof subscription.lastEventCreated === 'number' && event.createdAt < subscription.lastEventCreated) return;
+      if (!subscription) return subKey ? 'unresolved' : 'ignored';
+      if (typeof subscription.lastEventCreated === 'number' && event.createdAt < subscription.lastEventCreated) return 'ignored';
       await payload.update({ collection: 'subscriptions', id: subscription.id, data: { status: 'canceled', lastEventCreated: event.createdAt }, ...common });
       break;
     }
     case 'invoice.paid': {
-      if (event.paid === false) return;
+      if (event.paid === false) return 'ignored';
       if (subscription && !(typeof subscription.lastEventCreated === 'number' && event.createdAt < subscription.lastEventCreated)) {
         await payload.update({
           collection: 'subscriptions',
@@ -163,15 +170,15 @@ async function applyEvent(ctx: { payload: any; req: any; event: NormalizedBillin
       break;
     }
     case 'invoice.payment_failed': {
-      if (!subscription) return;
-      if (typeof subscription.lastEventCreated === 'number' && event.createdAt < subscription.lastEventCreated) return;
+      if (!subscription) return subKey ? 'unresolved' : 'ignored';
+      if (typeof subscription.lastEventCreated === 'number' && event.createdAt < subscription.lastEventCreated) return 'ignored';
       await payload.update({ collection: 'subscriptions', id: subscription.id, data: { status: 'past_due', lastEventCreated: event.createdAt }, ...common });
       break;
     }
   }
 
   const ownerId = userId ?? user?.id;
-  if (ownerId === undefined || ownerId === null) return;
+  if (ownerId === undefined || ownerId === null) return 'applied';
 
   // Recompute from every subscription of this user. Roles are never touched.
   const all = await payload.find({ collection: 'subscriptions', where: { user: { equals: ownerId } }, limit: 100, pagination: false, ...common });
@@ -209,6 +216,7 @@ async function applyEvent(ctx: { payload: any; req: any; event: NormalizedBillin
       });
     }
   }
+  return 'applied';
 }
 
 async function processOnce(input: { payload: any; event: NormalizedBillingEvent; siteUrl?: string }): Promise<WebhookResult> {
@@ -236,7 +244,12 @@ async function processOnce(input: { payload: any; event: NormalizedBillingEvent;
       }
       throw error;
     }
-    await applyEvent({ payload, req, event, dedupKey, siteUrl: input.siteUrl });
+    const outcome = await applyEvent({ payload, req, event, dedupKey, siteUrl: input.siteUrl });
+    if (outcome === 'unresolved') {
+      // Roll back the dedup row so the provider's retry is processed once the user, tier or subscription exists.
+      await killTransaction(req);
+      return { status: 503, body: { error: 'Event cannot be applied yet.', retryable: true } };
+    }
     await commitTransaction(req);
     return { status: 200, body: { received: true } };
   } catch (error) {
