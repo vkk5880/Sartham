@@ -78,6 +78,15 @@ export const CORE_COLLECTIONS = [Users, Media, Pages, Posts, AuditLogs, PendingA
 
 export default buildConfig({
   ...getBasePayloadConfig(),
-  admin: { user: Users.slug },
+  admin: {
+    user: Users.slug,
+    components: {
+      Nav: '@/components/admin-shell/AdminSidebar#AdminSidebar',
+      graphics: {
+        Logo: '@/components/admin-shell/AdminGraphics#AdminLogo',
+        Icon: '@/components/admin-shell/AdminGraphics#AdminIcon',
+      },
+    },
+  },
   collections: applyPayloadLifecycleHooks(CORE_COLLECTIONS),
 });
