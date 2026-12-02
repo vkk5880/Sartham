@@ -1,3 +1,4 @@
+import type { InitPageResult } from 'payload';
 import { createElement, isValidElement, type ReactElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -45,7 +46,7 @@ const payload = { marker: 'payload' };
 const user = { id: 1, roles: ['superadmin'] };
 
 function makeInit(visible = { collections: ['posts'], globals: ['site-settings'] }) {
-  return vi.fn(async () => {
+  return vi.fn(async (): Promise<InitPageResult> => {
     h.order.push('init');
     return {
       cookies: new Map(),
@@ -55,7 +56,7 @@ function makeInit(visible = { collections: ['posts'], globals: ['site-settings']
       req: { i18n: {} },
       translations: {},
       visibleEntities: visible,
-    };
+    } as unknown as InitPageResult;
   });
 }
 

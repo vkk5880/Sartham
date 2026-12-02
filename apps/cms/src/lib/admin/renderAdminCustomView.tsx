@@ -63,6 +63,11 @@ export interface RenderAdminCustomViewOptions<TParams extends RawRouteParams = R
 
 const DEFAULT_ROUTE = '/admin/custom';
 
+/** Server-side I18n shape that `createLocalReq` expects (not exported by name from `payload`). */
+type ServerI18n = NonNullable<
+  NonNullable<Parameters<typeof createLocalReq>[0]['req']>['i18n']
+>;
+
 function firstString(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
 }
@@ -90,7 +95,8 @@ export async function initAdminPage(args: InitAdminPageArgs): Promise<InitPageRe
       req: {
         headers,
         host: headers.get('host') ?? undefined,
-        i18n,
+        // getNextRequestI18n returns the client-facing I18n; createLocalReq expects the server I18n shape.
+        i18n: i18n as unknown as ServerI18n,
         query: Object.fromEntries(
           Object.entries(searchParams).filter(([, v]) => v !== undefined),
         ) as Record<string, unknown>,
@@ -109,7 +115,7 @@ export async function initAdminPage(args: InitAdminPageArgs): Promise<InitPageRe
         firstString(searchParams.locale) ?? localization.defaultLocale,
       ) ?? findLocaleFromCode(localization, localization.defaultLocale))
     : undefined;
-  if (locale) req.locale = locale.code;
+  if (locale) req.locale = locale.code as typeof req.locale;
 
   const permissions = await getAccessResults({ req });
   const visibleEntities = getVisibleEntities({ req });
