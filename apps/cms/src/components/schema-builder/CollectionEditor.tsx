@@ -14,7 +14,7 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 
 export type RbacAction = 'read' | 'create' | 'update' | 'delete'
-export type RbacPolicy = 'public' | 'editor' | 'superadmin'
+export type RbacPolicy = 'public' | 'authenticated' | 'editor' | 'superadmin'
 type RbacRules = CustomSchemaDefinition['rbacRules']
 
 export const DEFAULT_SCHEMA_RBAC_RULES: Readonly<RbacRules> = Object.freeze({
@@ -25,7 +25,7 @@ export const DEFAULT_SCHEMA_RBAC_RULES: Readonly<RbacRules> = Object.freeze({
 })
 
 const RBAC_ACTIONS: readonly RbacAction[] = ['read', 'create', 'update', 'delete']
-const RBAC_POLICIES: readonly RbacPolicy[] = ['public', 'editor', 'superadmin']
+const RBAC_POLICIES: readonly RbacPolicy[] = ['public', 'authenticated', 'editor', 'superadmin']
 const CONFIRM_PUBLIC: ReadonlySet<RbacAction> = new Set(['read', 'create', 'update'])
 const ENGINES = [
   { value: 'jsonb', label: 'JSONB (zero DDL)' },

@@ -117,7 +117,7 @@ export const CustomSchemaStatusSchema = z.enum(['draft', 'published', 'archived'
 export const CustomSchemaOwnerKindSchema = z.enum(['user', 'plugin', 'system'])
 export const CustomEntryStatusSchema = z.enum(['draft', 'published', 'archived'])
 
-export const CustomSchemaRbacPolicySchema = z.enum(['public', 'editor', 'superadmin'])
+export const CustomSchemaRbacPolicySchema = z.enum(['public', 'authenticated', 'editor', 'superadmin'])
 export const CustomSchemaRbacRulesSchema = z.strictObject({
   read: CustomSchemaRbacPolicySchema,
   create: CustomSchemaRbacPolicySchema,
