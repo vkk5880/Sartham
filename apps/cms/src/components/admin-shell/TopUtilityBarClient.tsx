@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import type { CmsMode } from '@/lib/cms-mode'
 import { cn } from '@/lib/utils'
+import { CommandPalette } from '@/components/admin-shell/CommandPalette'
 // slot:imports
 
 export interface TopUtilityBarClientProps {
@@ -92,6 +93,7 @@ export function TopUtilityBarClient({
         </DropdownMenuContent>
       </DropdownMenu>
 
+      <CommandPalette />
       {/* slot:command-palette */}
 
       {isDesktop ? (
