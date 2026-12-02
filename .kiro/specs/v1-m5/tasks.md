@@ -95,7 +95,7 @@ Latency benchmarks, the full `go build`, the full `go test -race ./...` and the 
     - **Commit:** `feat(gateway): add cgroup-aware RAM/RSS budget and oversubscription-safe worker sizing`
     - _Requirements: 4.1, 4.2, 4.3_
     - _Plan: /docs/plans/milestone-v1-m5/task-5.0-module-and-supervisor-foundations/task-5.0.3a-worker-pool-ram-budget-and-sizing.md_
-  - [ ] 0.4 5.0.3b Worker pool spawn, readiness, backoff and signed quiesce
+  - [x] 0.4 5.0.3b Worker pool spawn, readiness, backoff and signed quiesce
     - **Files:** `/apps/gateway/internal/supervisor/pool_manager.go`, `/apps/gateway/internal/supervisor/pool_manager_test.go`.
     - **Depends on (merge order only):** 0.1, 0.2, 0.3. Reads the M1 `/api/health` and `/api/internal/quiesce` contracts. **Wave:** 3. **Branch:** `wt/5.0.3b`
     - **Tests first:** `Start` rejects launch when the disk guard fails. With `N = 2` and worker `1` failing its `/api/health` gate, worker `0` is terminated and `Start` returns an error with zero running workers. Fake workers on `127.0.0.1:3010` and `:3011` pass health, then worker `1` is killed and respawns on `:3011` in under 500 ms, and repeated rapid crashes apply bounded backoff with jitter (`100 ms` up to a `5 s` cap, reset after `10 s` healthy). `Stop` sends a signed `POST /api/internal/quiesce` (purpose `quiesce`, 8-second timeout) before `SIGTERM`, a 2-second grace and forced `SIGKILL` on `504` or a hung worker. A second `Start` returns `ErrPoolAlreadyStarted`, and `Start` after `Stop` returns `ErrPoolStopped`. `OnPoolChange` receives the new endpoint list. Workers appear in `Endpoints()` only after health `200`. No goroutine leaks under `-race`.
