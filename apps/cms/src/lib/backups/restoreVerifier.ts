@@ -247,7 +247,8 @@ export async function extractBackupArchiveToStaging(archivePath: string, options
       const source = e.compressedSize === 0 ? null : fs.createReadStream('', { fd, start, end: start + e.compressedSize - 1, autoClose: false, highWaterMark: 64 * 1024 });
       const out = fs.createWriteStream(target, { flags: 'wx', mode: 0o600 });
       if (source) {
-        await pipeline(...([source, ...(e.method === 8 ? [zlib.createInflateRaw()] : []), check, out] as [NodeJS.ReadableStream, ...NodeJS.WritableStream[]]));
+        if (e.method === 8) await pipeline(source, zlib.createInflateRaw(), check, out);
+        else await pipeline(source, check, out);
       } else {
         out.end();
         await new Promise((r) => out.on('close', r));
