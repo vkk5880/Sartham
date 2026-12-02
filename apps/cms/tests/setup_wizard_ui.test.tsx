@@ -198,7 +198,9 @@ describe('SetupWizardClient', () => {
     const [url, init] = postCalls()[0] as FetchArgs
     expect(url).toBe('/api/setup')
     expect(init?.credentials).toBe('same-origin')
-    expect(JSON.parse(String(init?.body))).toMatchObject({ archetype: 'editorial-newsroom', presetId: 'newsroom-classic' })
+    const sent = init?.body as Blob
+    expect(sent.type).toBe('application/json')
+    expect(JSON.parse(await sent.text())).toMatchObject({ archetype: 'editorial-newsroom', presetId: 'newsroom-classic' })
     await act(async () => {
       resolve(json(201, { ok: true, archetype: 'editorial-newsroom', siteName: 'Acme', seededCounts: { posts: 5, pages: 1 } }))
     })
