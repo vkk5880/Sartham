@@ -494,6 +494,50 @@ func (c *TwoTierCache) InvalidateURLs(ctx context.Context, paths []string) error
 	return errors.Join(errs...)
 }
 
+// InvalidateRoutePatterns hard-revokes every path that matches a route pattern
+// (literals, :param segments and a trailing /*). Cached variants known to L1 and
+// the L2 path index are deleted, and a revocation fence hides any other matching
+// entry (for example one that only L2 still holds) from every later read and
+// from in-flight loads. An L2 failure is returned.
+func (c *TwoTierCache) InvalidateRoutePatterns(ctx context.Context, patterns []string) error {
+	var errs []error
+	for _, pat := range patterns {
+		if _, err := splitPattern(pat); err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		c.recordRevocation(pat, true)
+		c.idxMu.Lock()
+		type hit struct {
+			path string
+			keys []string
+		}
+		var hits []hit
+		for path, set := range c.pathKeys {
+			if !PathMatchesPattern(pat, path) {
+				continue
+			}
+			keys := make([]string, 0, len(set))
+			for k := range set {
+				keys = append(keys, k)
+			}
+			hits = append(hits, hit{path, keys})
+		}
+		c.idxMu.Unlock()
+		for _, h := range hits {
+			for _, k := range h.keys {
+				c.l1.Invalidate(k)
+			}
+			if c.l2 != nil {
+				if err := c.deleteL2Variants(ctx, h.path, h.keys); err != nil {
+					errs = append(errs, err)
+				}
+			}
+		}
+	}
+	return errors.Join(errs...)
+}
+
 func (c *TwoTierCache) deleteL2Variants(ctx context.Context, path string, l1Keys []string) error {
 	c.l2idxMu.Lock()
 	defer c.l2idxMu.Unlock()
