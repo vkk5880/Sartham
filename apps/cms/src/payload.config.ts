@@ -12,6 +12,7 @@ import { Posts } from '@/collections/Posts';
 import { TemplateRoutes } from '@/collections/TemplateRoutes';
 import { Users } from '@/collections/Users';
 import { createCmsFormsPlugin } from '@/features/forms/plugin';
+import { BillingEvents, BillingSettings, EmailSettings, SubscriptionTiers, Subscriptions } from '@/features/paywalls/collections';
 import { Footer, Header, NavigationMenus } from '@/features/menus/collection';
 import { SeoSettings, createCmsSeoPlugin } from '@/features/seo/plugin';
 import { createInlineVisualEditorPlugin } from '@/features/inline-editor/plugin';
@@ -89,7 +90,7 @@ export function getBasePayloadConfig(): Pick<Config, 'db' | 'editor' | 'onInit' 
 export const CORE_COLLECTIONS = [Users, Media, Pages, Posts, AuditLogs, PendingApprovals, Jobs, TemplateRoutes];
 
 /** V1-M3 first-party collections. Plugin collections (forms, form-submissions) come from their plugins. */
-export const M3_COLLECTIONS = [NavigationMenus];
+export const M3_COLLECTIONS = [NavigationMenus, SubscriptionTiers, Subscriptions, BillingEvents];
 
 export default buildConfig({
   ...getBasePayloadConfig(),
@@ -110,6 +111,6 @@ export default buildConfig({
     },
   },
   collections: applyPayloadLifecycleHooks([...CORE_COLLECTIONS, ...M3_COLLECTIONS]),
-  globals: [ThemeTokens, SiteSettings, SystemSettings, Header, Footer, SeoSettings],
+  globals: [ThemeTokens, SiteSettings, SystemSettings, Header, Footer, SeoSettings, BillingSettings, EmailSettings],
   plugins: [createCmsPuckPlugin(), createInlineVisualEditorPlugin(), createCmsFormsPlugin(), createCmsSeoPlugin()],
 });
