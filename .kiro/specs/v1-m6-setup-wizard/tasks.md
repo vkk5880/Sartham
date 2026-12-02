@@ -92,7 +92,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. `tests/
     - **Commit:** `feat(setup): add atomic .installed lockfile, ownership-verified mutex, and bootstrap token`
     - _Requirements: 3.1-3.11_
     - _Plan: /docs/plans/milestone-v1-m6/task-6.0-lockfile-and-setup-contracts/task-6.0.2-atomic-installed-lockfile-guard.md_
-  - [ ] 0.3 6.0.3 `CMS_MODE` `/setup` exemption, fail-closed root prompt and first-user guard
+  - [x] 0.3 6.0.3 `CMS_MODE` `/setup` exemption, fail-closed root prompt and first-user guard
     - **Files:** `/apps/cms/src/lib/cms-mode.ts` (shared, additive), `/apps/cms/src/app/(frontend)/page.tsx` (shared, additive), `/apps/cms/src/proxy.ts` (shared, additive), `/apps/cms/tests/setup_boot_detection.test.ts`.
     - **Depends on (merge order only):** 0.2 (reads `isSystemInstalled`). Reads M1 `cms-mode.ts` and `proxy.ts`, M2C `buildThemeCspHeader`, M2D `(frontend)/page.tsx`. **Wave:** 0. **Branch:** `wt/6.0.3`
     - **Upstream not yet on main:** `newsroom_home.test.tsx` and `cache_pure_ssr.test.ts` (M2D) are not on `main`. The new test stands in for the home component and for `payload.count`.
@@ -300,6 +300,8 @@ Items found during implementation that belong to a later task or milestone go he
 - **Migrations and types:** M6 adds none. If the batch gate shows drift, regenerate `/apps/cms/src/payload-types.ts` and any migration pair on `main`.
 - **Task 0.2 / M2C and M2D e2e specs:** `cache_pure_ssr_matrix.spec.ts`, `inline_visual_editor.spec.ts`, `theme_chrome.spec.ts` and `theme_editorial_templates.spec.ts` call `writeInstalledLockfileAtomic({ installedAt, version: 1 })` without `archetype` and `siteName`. The strict `InstalledLockMetadataSchema` (Requirement 2.7) rejects that payload, so those Playwright specs need the two fields added by their owners (M2C, M2D). The writer's parameter type is widened so they typecheck.
 - **Task 0.2 / typecheck:** three `tsc` errors remain and belong to M2D (`__preview/page.tsx` `leadArticle`, editorial `Header.tsx` `MobileDrawerProps.links`, `theme_editorial_templates.spec.ts:319`).
+- **Task 0.3 / proxy is synchronous:** existing M1 and M2 tests call `proxy()` synchronously, so 0.2 also exports `readInstalledMetadataSync` and `isSystemInstalledSync`. The sync proxy cannot read a request body, so while uninstalled every `POST /api/graphql` (and a `GET` whose `query` has `mutation`) returns `403`, which is stricter than "mutations only". It reopens as soon as `.installed` exists.
+- **Task 0.3 / M2 tests:** `tests/preview_security.test.ts` "proxy() passes anonymous public requests..." now runs against a temp `CMS_DATA_DIR` with `.installed`, because an uninstalled `/` is `no-store` by Requirement 4.8. Two other cases in that file fail on the base commit too (`POST /api/draft` empty redirect returns 200, and `(frontend) layout renders zero dock markup` suspends). They belong to M2 and are not changed here.
 
 ## Notes
 
