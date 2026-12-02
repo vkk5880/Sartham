@@ -9,6 +9,7 @@ import { Media } from '@/collections/Media';
 import { PendingApprovals } from '@/collections/PendingApprovals';
 import { Pages } from '@/collections/Pages';
 import { Posts } from '@/collections/Posts';
+import { TemplateRoutes } from '@/collections/TemplateRoutes';
 import { Users } from '@/collections/Users';
 import { createLexicalEditor } from '@/fields/lexicalEditor';
 import { getDatabaseAdapter, runDatabasePreflight } from '@/db';
@@ -75,7 +76,7 @@ export function getBasePayloadConfig(): Pick<Config, 'db' | 'editor' | 'onInit' 
 }
 
 /** The seven V1-M1 core collections. Later milestones append their own. */
-export const CORE_COLLECTIONS = [Users, Media, Pages, Posts, AuditLogs, PendingApprovals, Jobs];
+export const CORE_COLLECTIONS = [Users, Media, Pages, Posts, AuditLogs, PendingApprovals, Jobs, TemplateRoutes];
 
 export default buildConfig({
   ...getBasePayloadConfig(),
