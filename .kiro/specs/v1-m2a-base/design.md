@@ -212,3 +212,4 @@ Applied from `/.kiro/steering/version-overrides.md`. Only versions changed.
 | --- | --- | --- |
 | `payload`, `@payloadcms/live-preview-react` | `3.94.0` | `3.94.2` |
 | `@delmaredigital/payload-puck` | `0.12.1` | `0.12.4` |
+| `typescript` in `/package.json` and `/apps/cms/package.json` | `7.0.2` | `npm:@typescript/typescript6@6.0.2` (alias), plus `@typescript/native` = `npm:typescript@7.0.2`. Reason: `typescript-eslint@8.74.0` (via `eslint-config-next@16.4.6`) rejects TS 7. User-approved. |
