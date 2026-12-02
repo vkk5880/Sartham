@@ -11,6 +11,9 @@ import {
 import config from '@/payload.config';
 import { ThemeModeScript } from '@/components/ThemeModeScript';
 import { getGoogleFontsHref } from '@/lib/themes/fontLoader';
+import { HostReactBridge } from '@/components/runtime/HostReactBridge';
+import { serializeThemeImportMap } from '@/lib/runtime/importMap';
+import { getThemeRegistry, resolveActiveThemeStylesheetHref } from '@/lib/themes/registry';
 import { compileThemeTokensCss } from '@/lib/themes/tokenCompiler';
 
 export const metadata: Metadata = {
@@ -66,6 +69,12 @@ export default async function FrontendLayout({ children }: { children: ReactNode
     css = compileThemeTokensCss(DEFAULT_TOKENS);
   }
   const fontsHref = getGoogleFontsHref([tokens.typography.headingFont, tokens.typography.bodyFont]);
+  let themeStylesHref: string | null = null;
+  try {
+    themeStylesHref = resolveActiveThemeStylesheetHref(tokens.activeThemeSlug, await getThemeRegistry());
+  } catch {
+    // Registry scan failed: fall back to the compiled built-in styles.
+  }
   const runtime = resolveThemeRuntimeSettings(undefined, tokens);
 
   return (
@@ -73,9 +82,15 @@ export default async function FrontendLayout({ children }: { children: ReactNode
       <head>
         <ThemeModeScript defaultScheme={runtime.colorScheme} />
         {fontsHref ? <link rel="stylesheet" href={fontsHref} /> : null}
+        {/* The import map must precede every module script. */}
+        <script type="importmap" dangerouslySetInnerHTML={{ __html: serializeThemeImportMap() }} />
+        {themeStylesHref ? <link rel="stylesheet" href={themeStylesHref} /> : null}
         <style id="cms-theme-tokens" dangerouslySetInnerHTML={{ __html: css }} />
       </head>
-      <body className="bg-background text-foreground">{children}</body>
+      <body className="bg-background text-foreground">
+        <HostReactBridge />
+        {children}
+      </body>
     </html>
   );
 }
