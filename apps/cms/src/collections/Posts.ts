@@ -12,6 +12,7 @@ import { createLexicalEditor, findUnsafeLexicalContent } from '@/fields/lexicalE
 import { findUnsafeJsonLdUrl } from '@/lib/seo/jsonLd';
 import { isAdmin, isEditorOrAdmin, sanitizePublicUserRelation } from '@/lib/auth/access';
 import { schedulePostCommitPurge } from '@/lib/cache/purge';
+import { applyOnSaveSeoPipeline } from '@/features/seo/pipeline';
 import { ensureUniqueDuplicateSlug, forceDuplicateDraftBeforeOperation } from '@/hooks/duplicateSlug';
 
 export { canReadPublishedVersions };
@@ -163,6 +164,7 @@ export const Posts: CollectionConfig = {
   },
   hooks: {
     beforeOperation: [forceDuplicateDraftBeforeOperation],
+    beforeChange: [applyOnSaveSeoPipeline('posts')],
     afterRead: [sanitizeAndGuardPostAfterRead],
     afterChange: [purgePostsAfterChange],
     afterDelete: [purgePostsAfterDelete],

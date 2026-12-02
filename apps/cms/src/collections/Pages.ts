@@ -2,6 +2,7 @@ import type { Access, CollectionAfterChangeHook, CollectionAfterDeleteHook, Coll
 import { isAdmin, isEditorOrAdmin } from '@/lib/auth/access';
 import { schedulePostCommitPurge } from '@/lib/cache/purge';
 import { universalBlocks } from '@/blocks';
+import { applyOnSaveSeoPipeline } from '@/features/seo/pipeline';
 import { ensureUniqueDuplicateSlug, forceDuplicateDraftBeforeOperation } from '@/hooks/duplicateSlug';
 
 const RESERVED_FIRST_SEGMENTS = new Set([
@@ -104,6 +105,7 @@ export const Pages: CollectionConfig = {
   },
   hooks: {
     beforeOperation: [forceDuplicateDraftBeforeOperation],
+    beforeChange: [applyOnSaveSeoPipeline('pages')],
     afterChange: [purgePagesAfterChange],
     afterDelete: [purgePagesAfterDelete],
   },

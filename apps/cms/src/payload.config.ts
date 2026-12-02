@@ -13,6 +13,7 @@ import { TemplateRoutes } from '@/collections/TemplateRoutes';
 import { Users } from '@/collections/Users';
 import { createCmsFormsPlugin } from '@/features/forms/plugin';
 import { Footer, Header, NavigationMenus } from '@/features/menus/collection';
+import { SeoSettings, createCmsSeoPlugin } from '@/features/seo/plugin';
 import { createInlineVisualEditorPlugin } from '@/features/inline-editor/plugin';
 import { createCmsPuckPlugin } from '@/features/puck/plugin';
 import { createLexicalEditor } from '@/fields/lexicalEditor';
@@ -109,6 +110,6 @@ export default buildConfig({
     },
   },
   collections: applyPayloadLifecycleHooks([...CORE_COLLECTIONS, ...M3_COLLECTIONS]),
-  globals: [ThemeTokens, SiteSettings, SystemSettings, Header, Footer],
-  plugins: [createCmsPuckPlugin(), createInlineVisualEditorPlugin(), createCmsFormsPlugin()],
+  globals: [ThemeTokens, SiteSettings, SystemSettings, Header, Footer, SeoSettings],
+  plugins: [createCmsPuckPlugin(), createInlineVisualEditorPlugin(), createCmsFormsPlugin(), createCmsSeoPlugin()],
 });
