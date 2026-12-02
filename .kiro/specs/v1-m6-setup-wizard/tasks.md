@@ -62,7 +62,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. `tests/
 
 ## Tasks
 
-- [ ] 0. 6.0 Setup contracts, atomic lockfile and boot-state guard
+- [x] 0. 6.0 Setup contracts, atomic lockfile and boot-state guard
   - Browser-safe contracts, the `.installed` marker, the mutex, the bootstrap token and the `CMS_MODE`, CSP and first-user boot guard.
   - _Requirements: 2.1-2.8, 3.1-3.11, 4.1-4.9_
 
@@ -105,7 +105,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. `tests/
     - **Commit:** `feat(setup): exempt /setup across CMS_MODE, fail-closed root prompt, and block native first-user routes`
     - _Requirements: 4.1-4.9_
     - _Plan: /docs/plans/milestone-v1-m6/task-6.0-lockfile-and-setup-contracts/task-6.0.3-cms-mode-and-root-setup-detection.md_
-- [ ] 1. 6.1 Five universal archetype seeds and the atomic batch seeder
+- [x] 1. 6.1 Five universal archetype seeds and the atomic batch seeder
   - Five pure Seed_Plan builders, the registry and the single-transaction seeder with its post-commit purge.
   - _Requirements: 5.1-5.6, 6.1-6.6, 7.1-7.12_
 
@@ -187,7 +187,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. `tests/
     - **Commit:** `feat(setup): implement atomic batch archetype seeder with single tx, id resolution, and post-commit purge`
     - _Requirements: 7.1-7.12_
     - _Plan: /docs/plans/milestone-v1-m6/task-6.1-universal-archetype-seeds/task-6.1.3-atomic-batch-seeder-engine.md_
-- [ ] 2. 6.2 Wizard orchestrator and replay-guarded setup API
+- [x] 2. 6.2 Wizard orchestrator and replay-guarded setup API
   - The first-boot service with DB singleton state, and the hardened `/api/setup` route.
   - _Requirements: 8.1-8.9, 9.1-9.8_
 
@@ -217,7 +217,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. `tests/
     - **Commit:** `feat(api): add hardened GET/POST /api/setup endpoint with 403 replay lock and AuditLogs trail`
     - _Requirements: 9.1-9.8, 14.2_
     - _Plan: /docs/plans/milestone-v1-m6/task-6.2-setup-api-and-lockout/task-6.2.2-setup-api-route-and-replay-audit.md_
-- [ ] 3. 6.3 Setup wizard UI, `/setup` 404 lock and dual-DB and Playwright E2E
+- [x] 3. 6.3 Setup wizard UI, `/setup` 404 lock and dual-DB and Playwright E2E
   - The accessible wizard, the fail-closed route and the two verification suites.
   - _Requirements: 10.1-10.8, 11.1-11.7, 12.1-12.8, 13.1-13.6_
 
@@ -312,6 +312,7 @@ Items found during implementation that belong to a later task or milestone go he
 - **Task 2.1 / singleton state writes:** the claim and the `installed` transition are compare-and-set raw SQL statements on `payload_kv` (bound parameters only), because Payload's `payload.kv` API cannot join a transaction or compare-and-set. `getSetupStatus` also calls `getOrCreateBootstrapToken()` while uninstalled so the token is created and printed on first boot.
 - **Wave 1 gate:** `lint` exit 0. `typecheck`: only the 3 M2D errors. Targeted vitest for 1.3, 2.1, 2.2 and 3.2 plus `cache_pure_ssr.test.ts` pass. Failures that also occur without M6 code and belong to other milestones: `template_routes.test.ts` (unhandled `mockRejectedValue`), `preview_security.test.ts` (`POST /api/draft` empty redirect, layout suspends), `frontend-route-group.test.ts` and `route-groups.test.ts` (their `(payload)` regex also matches `@/payload.config` in the pre-existing root and blog pages; the layout render suspends). One M6 regression was fixed in the gate: `SetupWizardClient` now posts a typed JSON `Blob` so the `(frontend)` source scan for the word `headers` stays clean. `check:licenses` exit 0; `check:workspace` fails only on Node >= 24.
 - **Task 3.3a / PostgreSQL half (D14):** `TEST_POSTGRES_URI` is unset in this sandbox, so the 5 PostgreSQL cases are reported as skipped and the 5x2 matrix is NOT passed. The SQLite half (5 archetypes, token rotation retry, replay audit, 3 timed runs at about 0.3 s each) passes. The PostgreSQL cases pin each case to a `m6_wiz_*` schema through the connection string `options=-c search_path=...`, because the M1 Postgres adapter has no schema-name setting. Open risk for the owner to check on a real PostgreSQL 17 run: `getActivePostgresSchema` (M4) falls back to `public` when the adapter has no `schemaName`, so raw SQL that qualifies tables (`payload_kv`, `ext_<slug>`) may target `public` instead of the search path schema.
+- **Checkpoint 6 (task 4) not passed, left unchecked.** Run in order on `v1-m2c-m6-completion`: (1) `pnpm --filter cms lint` exit 0. (2) `pnpm --filter cms typecheck` exit 1, only the 3 M2D errors (`__preview/page.tsx:126` `leadArticle`, `themes/editorial-newsroom/partials/Header.tsx:186` `MobileDrawerProps.links`, `tests/theme_editorial_templates.spec.ts:319`). Per the stop-at-first-failure rule the gate fails here; the remaining steps were run for information. (3) The 17-file test list: 16 files pass; `cms_mode.test.ts` "live gate" fails because its internal `next build` stops on the same M2D type errors; `wizard.test.ts` reports its 5 PostgreSQL cases as skipped (no `TEST_POSTGRES_URI`). (4) `pnpm --filter cms build` exit 1 on the same 3 M2D type errors (no M6 or lockfile error remains). (5) `playwright test tests/setup_wizard.spec.ts` not run: it needs the standalone build, and no Playwright browser is installed in this sandbox (`~/.cache/ms-playwright` absent). (6) `pnpm tsx scripts/check-theme-licenses.ts` exit 0. To sign off: fix the M2D type errors (owner M2D), run the PostgreSQL 17 half with `TEST_POSTGRES_URI` (D14), install Playwright Chromium and run the spec on Node >= 24, then check task 4. No git tag and no root `/OUTPUTS.md` edit were made.
 
 ## Notes
 
