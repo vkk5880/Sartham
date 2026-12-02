@@ -48,6 +48,7 @@ export function AdminSkinSwitcher({ className }: AdminSkinSwitcherProps) {
 
   const userSkin = user?.adminSkin
   React.useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sync local selection when the server-provided skin changes
     setSkin(toSkin(userSkin))
   }, [userSkin])
 

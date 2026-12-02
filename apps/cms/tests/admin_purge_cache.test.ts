@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import * as React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -137,7 +138,7 @@ describe('purgeGateway', () => {
 describe('PurgeCacheButton', () => {
   it('announces Edge cache bumped only on { ok: true }', async () => {
     fetchMock.mockResolvedValue(new Response(JSON.stringify({ ok: true, mode: 'version_bump' }), { status: 200 }));
-    render(<PurgeCacheButton />);
+    render(React.createElement(PurgeCacheButton));
     fireEvent.click(screen.getByRole('button', { name: 'Purge Edge Cache' }));
     await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Edge cache bumped'));
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
@@ -150,7 +151,7 @@ describe('PurgeCacheButton', () => {
     fetchMock.mockResolvedValue(
       new Response(JSON.stringify({ ok: false, skipped: 'gateway_unconfigured', error: 'x' }), { status: 503 }),
     );
-    render(<PurgeCacheButton />);
+    render(React.createElement(PurgeCacheButton));
     fireEvent.click(screen.getByRole('button'));
     await waitFor(() => expect(screen.getByRole('status').textContent).toMatch(/not configured/i));
     expect(screen.getByRole('status').textContent).not.toContain('Edge cache bumped');
@@ -158,7 +159,7 @@ describe('PurgeCacheButton', () => {
 
   it('does not announce success when a 200 body lacks ok: true', async () => {
     fetchMock.mockResolvedValue(new Response(JSON.stringify({ ok: false }), { status: 200 }));
-    render(<PurgeCacheButton />);
+    render(React.createElement(PurgeCacheButton));
     fireEvent.click(screen.getByRole('button'));
     await waitFor(() => expect(screen.getByRole('status').textContent).toMatch(/could not purge/i));
   });
