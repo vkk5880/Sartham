@@ -21,8 +21,8 @@ The plan files under `/docs/plans/milestone-v1-m2a-base/` stay authoritative for
 
 ## Tasks
 
-- [ ] 1. Toolchain pin reconciliation (D6) (2A.0)
-  - [ ] 1.1 Update the pnpm 12.25.x pin in two locked files (2A.0.1)
+- [x] 1. Toolchain pin reconciliation (D6) (2A.0)
+  - [x] 1.1 Update the pnpm 12.25.x pin in two locked files (2A.0.1)
     - **Files:** `/directory-blueprint.md` (line 6 only) and `/package.json` (`engines.pnpm` only). Both are locked. The user permitted exactly these two edits in Decision D6.
     - **Depends on:** none. **Branch:** `wt/2A.0.1`
     - **Status note (version override):** both edits were already applied on `main` by the `chore(deps)` version-override update, along with other version strings in the same two files. This task is now check-only: run the first two Verify checks, skip the `git diff --numstat` check, and commit with `git commit --allow-empty` and the exact message.
@@ -34,8 +34,8 @@ The plan files under `/docs/plans/milestone-v1-m2a-base/` stay authoritative for
     - _Requirements: 2.12, 2.13, 2.14_
     - _Plan: none (user Decision D6; the plan folder has no pnpm 9 reference). Source: `/.kiro/specs/v1-m2a-base/requirements.md` Decisions._
 
-- [ ] 2. Tooling and boundaries (2A.1)
-  - [ ] 2.1 Pinned dependencies check and `components.json` (2A.1.1)
+- [x] 2. Tooling and boundaries (2A.1)
+  - [x] 2.1 Pinned dependencies check and `components.json` (2A.1.1)
     - **Files:** `/apps/cms/components.json` (new, by hand), `/apps/cms/tests/theme_baseline.test.ts` (new). Check-only: `/apps/cms/package.json`, `/pnpm-lock.yaml`, `/apps/cms/next.config.ts`.
     - **Depends on:** none (V1-M1 contracts read from `/docs/plans/milestone-v1-m1/OUTPUTS.md`). **Branch:** `wt/2A.1.1`
     - **Tests first:** `theme_baseline.test.ts` asserts: exact pins `next` `16.4.6`, `react` and `react-dom` `19.3.1`, `tailwindcss` `4.3.5`, `payload` `3.94.2`, `@payloadcms/live-preview-react` `3.94.2`, `@delmaredigital/payload-puck` `0.12.4`, `@puckeditor/core` `0.24.0`, `payload-inline-visual-editor` `1.0.1`, `@payload-inline-visual-editor/react` `1.0.1`, `@tailwindcss/postcss` `4.3.5`; non-empty exact versions for `@base-ui/react`, `clsx`, `tailwind-merge`, `class-variance-authority`, `lucide-react`, `tw-animate-css`, `eslint`, `eslint-config-next`, `@playwright/test`, `@axe-core/playwright`, `@lhci/cli`, `@testing-library/react`, `jsdom`; `scripts.lint` is `eslint .`; no `@radix-ui/*` entry; no version string with `^`, `~`, `*`, `latest`, `next` or `canary`; `components.json` values from Requirement 3 (`style` `base-nova`, `rsc`, `tsx`, `iconLibrary` `lucide`, empty `tailwind.config`, `tailwind.css` `src/app/(frontend)/globals.css`, `baseColor` `neutral`, `cssVariables`, the five `@/*` aliases, `aliases.ui` `@/components/ui`); `next.config.ts` keeps `output: 'standalone'` and an `outputFileTracingExcludes` entry blocking `../../data/**/*`, `../../starters/**/*`, `../../spikes/**/*`; `pnpm-lock.yaml` resolves exactly one `react` and one `react-dom`, both `19.3.1`. The `components.json` assertions fail first.
@@ -46,7 +46,7 @@ The plan files under `/docs/plans/milestone-v1-m2a-base/` stay authoritative for
     - _Requirements: 2.1-2.9, 3.1-3.4_
     - _Plan: /docs/plans/milestone-v1-m2a-base/task-2a.1-tooling-and-boundaries/task-2a.1.1-pin-theme-deps-and-components-json.md_
 
-  - [ ] 2.2 PostCSS, Vitest and Playwright runner configs (2A.1.2)
+  - [x] 2.2 PostCSS, Vitest and Playwright runner configs (2A.1.2)
     - **Files:** `/apps/cms/postcss.config.mjs` (new), `/apps/cms/playwright.config.ts` (new), `/apps/cms/tests/test_runner_configs.test.ts` (new). Check-only: `/apps/cms/vitest.config.ts`, `/tsconfig.base.json`.
     - **Depends on:** 2A.1.1 (only for the baseline pins; a worktree can start from the contract). **Branch:** `wt/2A.1.2`
     - **Tests first:** `test_runner_configs.test.ts` asserts: `postcss.config.mjs` registers `@tailwindcss/postcss`; the imported Vitest config has `esbuild.jsx` `automatic`, `test.environment` `node`, `testTimeout` `15000`, `minWorkers` `1`, `maxWorkers` `6`, an `exclude` list holding `**/*.spec.ts`, `**/node_modules/**` and `**/.next/**`, an `@` alias resolving to `./src`, and the existing Puck client-shim alias still present; the imported Playwright config has `testDir` `./tests`, `testMatch` `**/*.spec.ts`, `fullyParallel` `true`, one Chromium Desktop Chrome project, `trace` `on-first-retry`, `forbidOnly` and `retries` driven by `CI`, and `use.baseURL` `http://127.0.0.1:3000` when `PLAYWRIGHT_BASE_URL` is unset and the env value when set. With `PLAYWRIGHT_SKIP_WEBSERVER` set the config has no `webServer`, and without it a `webServer` entry exists. Re-import the config after changing env vars (reset the module cache).
@@ -57,7 +57,7 @@ The plan files under `/docs/plans/milestone-v1-m2a-base/` stay authoritative for
     - _Requirements: 4.1-4.9_
     - _Plan: /docs/plans/milestone-v1-m2a-base/task-2a.1-tooling-and-boundaries/task-2a.1.2-postcss-vitest-and-playwright-config.md_
 
-  - [ ] 2.3 `cn()` helper and hardened license guard (2A.1.3)
+  - [x] 2.3 `cn()` helper and hardened license guard (2A.1.3)
     - **Files:** `/apps/cms/src/lib/utils.ts` (new), `/scripts/check-theme-licenses.ts` (extend, do not rewrite), `/apps/cms/tests/theme_license_guard.test.ts` (new).
     - **Depends on:** 2A.1.2 (plan order; no shared file). **Branch:** `wt/2A.1.3`
     - **Tests first:** `cn('px-2 py-1', 'px-4', false && 'hidden')` equals `py-1 px-4`. The guard test spawns the script with `TEST_SCAN_DIR` set to temp fixtures (created in `os.tmpdir()`, removed in `finally`) and expects exit `1` for: `"foo": "latest"`, `"bar": "canary"`, a `pnpm dlx shadcn@latest init` script, `motion` `12.0.0`, `framer-motion` `12.0.0`, a `GPL-3.0` license, `esbuild` inside `apps/cms` `dependencies`, and an import of `@tailark-oss/quartz` or `coss-ui` in `apps/cms/src/example.ts`. It expects exit `0` for a clean fixture with exact MIT pins and for `esbuild` only in `devDependencies`. Cases already covered by `/scripts/check-theme-licenses.test.ts` stay there and must still pass.
@@ -68,7 +68,7 @@ The plan files under `/docs/plans/milestone-v1-m2a-base/` stay authoritative for
     - _Requirements: 5.1-5.3, 6.1-6.16_
     - _Plan: /docs/plans/milestone-v1-m2a-base/task-2a.1-tooling-and-boundaries/task-2a.1.3-cn-utils-and-license-guard.md_
 
-  - [ ] 2.4 Bidirectional ESLint plane boundaries (2A.1.4)
+  - [x] 2.4 Bidirectional ESLint plane boundaries (2A.1.4)
     - **Files:** `/apps/cms/eslint.config.mjs` (new), `/apps/cms/tests/admin_import_boundaries.test.ts` (new). Lint-only fixes to V1-M1 files only if the new rules flag them (see Invariants).
     - **Depends on:** 2A.1.3 (plan order; no shared file). **Branch:** `wt/2A.1.4`
     - **Tests first:** use the programmatic `ESLint` `lintText` API with `filePath`, and assert error and no-error cases from the plan for static, relative, `export ... from`, `import()`, `require()`, computed `import()` and barrel imports. Examples: `ui/button.tsx` importing `@payloadcms/ui`, `next/headers`, a theme manifest or `../admin-shell/AdminSidebar` errors; `(frontend)/page.tsx` importing `next/headers`, `next/cookies`, `AdminFrontendDock`, `ai-elements` or `../(payload)/custom.css` errors; theme templates importing `payload`, `@payloadcms/ui`, `next/headers` or `@/db/index` error; `blocks/Hero.tsx` and `(frontend)/[...slug]/page.tsx` importing a theme module error; `lexical/LexicalRenderer.tsx` importing `@payloadcms/richtext-lexical/react` passes but `@payloadcms/ui` errors; `(frontend-preview)/__preview/layout.tsx` importing `AdminFrontendDock` (alias, relative, `import()`, `require`) passes while `AdminSidebar`, `CustomizerShell` and `custom.css` error; `AdminFrontendDock.tsx` importing `@payloadcms/ui`, `next/cookies`, a theme manifest or `custom.css` errors; `DashboardView.tsx` importing a `(frontend)` stylesheet or a theme manifest errors; computed `import(dynamicTarget)` errors in every restricted plane; barrel imports (`@/lib`, `@/lib/themes`, `@/themes`, `@/components`, `@/features` and their `index` forms) and `export *` in `src/lib/themes/barrel.ts` or `src/lib/index.ts` error. Add a transitive module-graph resolver (resolves `@/*` through `/apps/cms/tsconfig.json` and relative paths across `import`, `export ... from`, `import()` and `require`). Assert it detects the three synthetic 2-hop chains from Requirement 8.9 (fixtures in `os.tmpdir()`), and reports `0` violations across the real files in the public, preview, shared and theme planes.
@@ -79,8 +79,8 @@ The plan files under `/docs/plans/milestone-v1-m2a-base/` stay authoritative for
     - _Requirements: 7.1-7.18, 8.1-8.11_
     - _Plan: /docs/plans/milestone-v1-m2a-base/task-2a.1-tooling-and-boundaries/task-2a.1.4-eslint-import-boundaries.md_
 
-- [ ] 3. CSS plane isolation (2A.2)
-  - [ ] 3.1 Frontend stylesheet split (2A.2.1)
+- [x] 3. CSS plane isolation (2A.2)
+  - [x] 3.1 Frontend stylesheet split (2A.2.1)
     - **Files:** `/apps/cms/src/app/(frontend)/globals.css` (new), `/apps/cms/src/app/(frontend)/layout.tsx` (edit), `/apps/cms/tests/frontend_css_isolation.test.ts` (new).
     - **Depends on:** 2A.1.2 (PostCSS config contract). **Branch:** `wt/2A.2.1`
     - **Tests first:** `/apps/cms/src/app/globals.css` and `/apps/cms/src/app/layout.tsx` do not exist. The frontend stylesheet exists and holds `@import "tailwindcss";`, `@import "tw-animate-css";`, `@custom-variant dark (&:where(.dark, .dark *));`, the 19 `oklch` tokens under both `:root` and `.dark`, `--radius` `0.625rem`, the 19 `--color-*` mappings and `--radius-sm` to `--radius-xl` inside `@theme inline`, and no `--admin-`, `--theme-`, `--theme-elevation-` text, no `data-admin-skin` and no `--nav-width`. `(frontend)/layout.tsx` imports `./globals.css`, still exports `metadata`, and has no `cookies()`, `headers()`, `draftMode()` call and no `@payloadcms/` import. No file under `(payload)/` imports the frontend stylesheet or `../globals.css`.
@@ -91,7 +91,7 @@ The plan files under `/docs/plans/milestone-v1-m2a-base/` stay authoritative for
     - _Requirements: 9.1-9.8_
     - _Plan: /docs/plans/milestone-v1-m2a-base/task-2a.2-css-isolation/task-2a.2.1-frontend-css-split.md_
 
-  - [ ] 3.2 Layered admin stylesheet and Payload token bridge (2A.2.2)
+  - [x] 3.2 Layered admin stylesheet and Payload token bridge (2A.2.2)
     - **Files:** `/apps/cms/src/app/(payload)/custom.css` (new), `/apps/cms/src/app/(payload)/layout.tsx` (edit), `/apps/cms/tests/css_isolation.test.ts` (new).
     - **Depends on:** 2A.2.1 (the frontend stylesheet is compiled in the same test). **Branch:** `wt/2A.2.2`
     - **Tests first:** both stylesheets exist as separate entrypoints. `custom.css` has `@layer theme, base, payload-default, components, utilities;` as its first rule, `@import "tailwindcss/theme.css" layer(theme);`, `@import "tailwindcss/utilities.css" layer(utilities) source(none);` plus `@source` for `.`, `../../components/admin-shell`, `../../components/theme-customizer`, `../../components/ui`, `../../features`, the dark `@custom-variant`, `.cms-admin-surface`, `[data-theme="dark"]`, the 19 `--admin-*` colors with `--admin-radius` `0.5rem`, font variables, `--theme-elevation-0` through `1000` and the other bridge variables, and `@theme inline` mappings. `custom.css` has no `@import` nested inside `@layer base { .cms-admin-surface { ... } }`, no frontend import and no `background-color` on `:where(.cms-admin-surface)`. Compile both files with PostCSS and `@tailwindcss/postcss` against `bg-card`, `text-foreground`, `dark:bg-popover`, `rounded-lg`, `border`, `font-sans`, `font-mono` and assert `0` errors and no global button or input reset. `(payload)/layout.tsx` imports `@payloadcms/next/css` at an earlier position than `./custom.css`. Time the file. If it exceeds 30 seconds, report it and move it to the batch gate with its assertions intact (D5).
@@ -102,7 +102,7 @@ The plan files under `/docs/plans/milestone-v1-m2a-base/` stay authoritative for
     - _Requirements: 10.1-10.14_
     - _Plan: /docs/plans/milestone-v1-m2a-base/task-2a.2-css-isolation/task-2a.2.2-payload-custom-css-bridge.md_
 
-  - [ ] 3.3 Admin CSS and portal Playwright spec (authored, not run) (2A.2.3)
+  - [x] 3.3 Admin CSS and portal Playwright spec (authored, not run) (2A.2.3)
     - **Files:** `/apps/cms/tests/helpers/css-probe.ts` (new), `/apps/cms/tests/admin_css_isolation.spec.ts` (new). No file under `/apps/cms/src/`.
     - **Depends on:** 2A.2.2 and 2A.3.1 to 2A.3.8, all merged into `main` (D8). **Branch:** `wt/2A.2.3`
     - **Tests first:** the spec is the test. It holds the five assertion groups: (1) a successful `pnpm --filter cms build` with `0` Lightning CSS and nested `@import` errors; (2) `/admin/login` inputs with non-zero computed padding, then an isolated `superadmin` session seeded through `runMigrations` and the Payload Local API inside the test setup, then `/admin/collections/posts/create` with non-zero padding and intact geometry for Lexical toolbar buttons and drawers; (3) the probe renders `Button`, `Card`, `Dialog`, `Select`, `Badge` inside `.cms-admin-surface`, opens the `Dialog` and `Select` portals, and asserts computed `backgroundColor`, `color`, `borderColor`, `borderRadius` resolve to `--admin-*` values (never `rgba(0, 0, 0, 0)` or `0px`); (4) toggling `[data-theme="dark"]` on `<html>` updates `--theme-bg`, `--theme-elevation-0..1000`, `--color-card` and `--color-popover` together; (5) built standalone servers for `CMS_MODE=visual` and `CMS_MODE=studio` on ephemeral ports with temporary `CMS_DATA_DIR` SQLite databases, where `/admin` under `studio` loads `0` frontend stylesheet rules. Every spawned server stops in `afterAll`, including after a failed assertion.
@@ -113,10 +113,10 @@ The plan files under `/docs/plans/milestone-v1-m2a-base/` stay authoritative for
     - _Requirements: 11.1-11.12_
     - _Plan: /docs/plans/milestone-v1-m2a-base/task-2a.2-css-isolation/task-2a.2.3-admin-css-portal-e2e.md_
 
-- [ ] 4. Base UI primitives (2A.3)
+- [x] 4. Base UI primitives (2A.3)
   - Shared rules for every sub-task here (Requirement 12): files live flat in `/apps/cms/src/components/ui/`, no barrel. Imports are limited to `@base-ui/react/*`, `class-variance-authority`, `lucide-react`, `react` and `@/lib/utils`. Semantic token classes only, CSS or `tw-animate-css` transitions only, Base UI `render` prop (no `asChild`), no `@payloadcms/*`, `payload`, `next/headers`, `@radix-ui/*`, `vaul`, `framer-motion`, `motion`, `@/db/*` or `admin-shell` import. Every test file starts with `// @vitest-environment jsdom` and holds a source-text scan for zero `@payloadcms/`, `payload`, `@radix-ui/`, `vaul`, `framer-motion` and hardcoded palette classes (`bg-blue-`, `text-slate-`). Every portaled element (backdrop, overlay, positioner, popup) carries the `cms-admin-surface` class. Exact export lists come from `design.md` Contracts and `OUTPUTS.md` Tasks `2A.3.1` to `2A.3.8`. Depends on `cn()` from 2A.1.3 and the ESLint rules from 2A.1.4: `cn` is merged before this wave, and the ESLint rules are checked at the batch gate (lint). All eight run in parallel. Each runs after the real `cn` is merged, so no stand-in is needed.
 
-  - [ ] 4.1 Button and Badge (2A.3.1)
+  - [x] 4.1 Button and Badge (2A.3.1)
     - **Files:** `/apps/cms/src/components/ui/button.tsx`, `/apps/cms/src/components/ui/badge.tsx`, `/apps/cms/tests/ui_primitives_actions.test.tsx`.
     - **Depends on:** 2A.1.3, 2A.1.4 (contracts). **Branch:** `wt/2A.3.1`
     - **Tests first:** `<Button>Click Me</Button>` renders a `<button>` with `inline-flex` and `data-slot="button"`. `<Button variant="destructive" size="sm" className="custom-btn">` carries the destructive classes and `custom-btn`. `<Badge variant="secondary">Active</Badge>` and `<Badge variant="outline">Draft</Badge>` render their text and token classes. Source scan per the shared rules.
@@ -126,7 +126,7 @@ The plan files under `/docs/plans/milestone-v1-m2a-base/` stay authoritative for
     - _Requirements: 12.1-12.10, 13.1-13.5_
     - _Plan: /docs/plans/milestone-v1-m2a-base/task-2a.3-base-ui-primitives/task-2a.3.1-ui-button-and-badge.md_
 
-  - [ ] 4.2 Card and Separator (2A.3.2)
+  - [x] 4.2 Card and Separator (2A.3.2)
     - **Files:** `/apps/cms/src/components/ui/card.tsx`, `/apps/cms/src/components/ui/separator.tsx`, `/apps/cms/tests/ui_primitives_layout.test.tsx`.
     - **Depends on:** 2A.1.3, 2A.1.4 (contracts). **Branch:** `wt/2A.3.2`
     - **Tests first:** a full `Card` tree emits `data-slot` values `card`, `card-header`, `card-title`, `card-description`, `card-action`, `card-content`, `card-footer` and `bg-card` on the root. `<Separator />` has `role="separator"` and horizontal orientation. `<Separator orientation="vertical" />` has `aria-orientation="vertical"`. `card.tsx` has no `'use client'` directive. Source scan.
@@ -136,7 +136,7 @@ The plan files under `/docs/plans/milestone-v1-m2a-base/` stay authoritative for
     - _Requirements: 12.1-12.10, 14.1-14.6_
     - _Plan: /docs/plans/milestone-v1-m2a-base/task-2a.3-base-ui-primitives/task-2a.3.2-ui-card-and-separator.md_
 
-  - [ ] 4.3 Input and Tabs (2A.3.3)
+  - [x] 4.3 Input and Tabs (2A.3.3)
     - **Files:** `/apps/cms/src/components/ui/input.tsx`, `/apps/cms/src/components/ui/tabs.tsx`, `/apps/cms/tests/ui_primitives_forms.test.tsx`.
     - **Depends on:** 2A.1.3, 2A.1.4 (contracts). **Branch:** `wt/2A.3.3`
     - **Tests first:** `<Input placeholder="Email" defaultValue="a@b.com" />` updates its value on a change event, in controlled and uncontrolled modes, and carries `border-input`, `bg-background`, `text-foreground`, `placeholder:text-muted-foreground`, `focus-visible:ring-2`, `focus-visible:ring-ring`. A `Tabs` tree exposes `tablist`, `tab`, `tabpanel`. Clicking the `Type` trigger shows its panel and hides `Colors`. Arrow keys move between triggers. Source scan.
@@ -147,7 +147,7 @@ The plan files under `/docs/plans/milestone-v1-m2a-base/` stay authoritative for
     - _Requirements: 12.1-12.10, 15.1-15.7_
     - _Plan: /docs/plans/milestone-v1-m2a-base/task-2a.3-base-ui-primitives/task-2a.3.3-ui-input-and-tabs.md_
 
-  - [ ] 4.4 Dialog and Sheet portals (2A.3.4)
+  - [x] 4.4 Dialog and Sheet portals (2A.3.4)
     - **Files:** `/apps/cms/src/components/ui/dialog.tsx`, `/apps/cms/src/components/ui/sheet.tsx`, `/apps/cms/tests/ui_primitives_overlays.test.tsx`.
     - **Depends on:** 2A.1.3, 2A.1.4 (contracts). **Branch:** `wt/2A.3.4`
     - **Tests first:** opening a `Dialog` mounts a `role="dialog"` element inside `document.body`, with `cms-admin-surface` on the backdrop and popup. `DialogClose` and `Escape` close it and return focus to the trigger. A `Sheet` with `side="left"` mounts inside `document.body`, carries `cms-admin-surface` on backdrop and popup, applies left-edge classes, and closes on `Escape`. `DialogContent` and `SheetContent` default `showCloseButton` to `true`. Source scan.
@@ -158,7 +158,7 @@ The plan files under `/docs/plans/milestone-v1-m2a-base/` stay authoritative for
     - _Requirements: 12.1-12.10, 16.1-16.8_
     - _Plan: /docs/plans/milestone-v1-m2a-base/task-2a.3-base-ui-primitives/task-2a.3.4-ui-dialog-and-sheet-portals.md_
 
-  - [ ] 4.5 Drawer and DropdownMenu portals (2A.3.5)
+  - [x] 4.5 Drawer and DropdownMenu portals (2A.3.5)
     - **Files:** `/apps/cms/src/components/ui/drawer.tsx`, `/apps/cms/src/components/ui/dropdown-menu.tsx`, `/apps/cms/tests/ui_primitives_menus.test.tsx`.
     - **Depends on:** 2A.1.3, 2A.1.4 (contracts). **Branch:** `wt/2A.3.5`
     - **Tests first:** a `Drawer` opens with `cms-admin-surface` on overlay and content, supports `bottom`, `top`, `left`, `right` through both `direction` and `side`, and closes on `Escape`. A `DropdownMenu` opens with `cms-admin-surface` on every `Positioner` and `Popup` including submenus, fires the item action on click and keyboard activation, closes on `Escape`, and moves with arrow keys. `DropdownMenuItem` accepts `inset` and `variant` `default` or `destructive`. Source scan including zero `vaul`.
@@ -168,7 +168,7 @@ The plan files under `/docs/plans/milestone-v1-m2a-base/` stay authoritative for
     - _Requirements: 12.1-12.10, 17.1-17.9_
     - _Plan: /docs/plans/milestone-v1-m2a-base/task-2a.3-base-ui-primitives/task-2a.3.5-ui-drawer-and-dropdown-portals.md_
 
-  - [ ] 4.6 Select and Switch (2A.3.6)
+  - [x] 4.6 Select and Switch (2A.3.6)
     - **Files:** `/apps/cms/src/components/ui/select.tsx`, `/apps/cms/src/components/ui/switch.tsx`, `/apps/cms/tests/ui_primitives_controls.test.tsx`.
     - **Depends on:** 2A.1.3, 2A.1.4 (contracts). **Branch:** `wt/2A.3.6`
     - **Tests first:** opening a `Select` puts `cms-admin-surface` on both `Positioner` and `Popup` inside `document.body`, and clicking `Alpha` calls `onValueChange` with `a`. `<Switch checked={false} />` has `role="switch"` and `aria-checked="false"`, and a click calls `onCheckedChange`. `SelectTrigger` accepts `size` `sm` or `default`. `select.tsx` has no hardcoded option list. Source scan.
@@ -178,7 +178,7 @@ The plan files under `/docs/plans/milestone-v1-m2a-base/` stay authoritative for
     - _Requirements: 12.1-12.10, 18.1-18.9_
     - _Plan: /docs/plans/milestone-v1-m2a-base/task-2a.3-base-ui-primitives/task-2a.3.6-ui-select-and-switch.md_
 
-  - [ ] 4.7 Slider and Tooltip (2A.3.7)
+  - [x] 4.7 Slider and Tooltip (2A.3.7)
     - **Files:** `/apps/cms/src/components/ui/slider.tsx`, `/apps/cms/src/components/ui/tooltip.tsx`, `/apps/cms/tests/ui_primitives_feedback.test.tsx`.
     - **Depends on:** 2A.1.3, 2A.1.4 (contracts). **Branch:** `wt/2A.3.7`
     - **Tests first:** `<Slider defaultValue={[0.625]} min={0} max={1.25} step={0.125} />` exposes `role="slider"` with `aria-valuemin` `0`, `aria-valuemax` `1.25`, `aria-valuenow` `0.625`. Multi-thumb values work. A `Tooltip` rendered with `open` puts the hint text inside `document.body` with `cms-admin-surface` on `Positioner` and `Popup`. `TooltipProvider` defaults `delay` to `0`. `slider.tsx` has no hardcoded `--radius` range. Source scan.
@@ -188,7 +188,7 @@ The plan files under `/docs/plans/milestone-v1-m2a-base/` stay authoritative for
     - _Requirements: 12.1-12.10, 19.1-19.7_
     - _Plan: /docs/plans/milestone-v1-m2a-base/task-2a.3-base-ui-primitives/task-2a.3.7-ui-slider-and-tooltip.md_
 
-  - [ ] 4.8 Accordion and Avatar (2A.3.8)
+  - [x] 4.8 Accordion and Avatar (2A.3.8)
     - **Files:** `/apps/cms/src/components/ui/accordion.tsx`, `/apps/cms/src/components/ui/avatar.tsx`, `/apps/cms/tests/ui_primitives_display.test.tsx`.
     - **Depends on:** 2A.1.3, 2A.1.4 (contracts). **Branch:** `wt/2A.3.8`
     - **Tests first:** clicking the first `AccordionTrigger` sets `aria-expanded="true"` and shows the panel. The accordion accepts both `multiple` with array values and `type` `single` or `multiple` with scalar values, plus `collapsible`. The trigger renders a rotating `lucide-react` chevron and the content animates through `--accordion-panel-height`. An `Avatar` renders its `AvatarFallback` text before the image loads. A display scan reads every existing `/apps/cms/src/components/ui/*.tsx` file and asserts zero `@payloadcms/*`, `@radix-ui/*`, `framer-motion` and `motion` imports.
@@ -198,8 +198,8 @@ The plan files under `/docs/plans/milestone-v1-m2a-base/` stay authoritative for
     - _Requirements: 12.1-12.10, 20.1-20.8_
     - _Plan: /docs/plans/milestone-v1-m2a-base/task-2a.3-base-ui-primitives/task-2a.3.8-ui-accordion-and-avatar.md_
 
-- [ ] 5. SDK theme contracts (2A.4)
-  - [ ] 5.1 Presentational theme contracts (2A.4.1)
+- [x] 5. SDK theme contracts (2A.4)
+  - [x] 5.1 Presentational theme contracts (2A.4.1)
     - **Files:** `/packages/sdk/src/themes/contracts.ts` (new), `/packages/sdk/tests/theme_contracts.test.ts` (new). Check-only: `/packages/sdk/package.json`.
     - **Depends on:** 2A.1.1 (zod pin check only). **Branch:** `wt/2A.4.1`
     - **Tests first:** compile-time and runtime conformance for `ThemeMediaAsset`, `ThemeAuthorProfile`, `ThemeArticleData` (nested media, author, `categories`, `tags`), `ThemePageData`, `NavigationData` with a 3-level `NavItem` tree, and `ThemeRuntimeSettings` with `customSettings`. Structural assignability to V1-M1 `MediaAsset`, `AuthorProfile`, `ArticleData`. `/packages/sdk/package.json` pins `zod` `4.6.7` with no `^` or `~`. The theme types do not re-export the V1-M1 types.
@@ -210,7 +210,7 @@ The plan files under `/docs/plans/milestone-v1-m2a-base/` stay authoritative for
     - _Requirements: 2.10, 21.1-21.9_
     - _Plan: /docs/plans/milestone-v1-m2a-base/task-2a.4-sdk-theme-contracts/task-2a.4.1-sdk-theme-contracts.md_
 
-  - [ ] 5.2 `oklch` token schemas and CSS sanitizers (2A.4.2)
+  - [x] 5.2 `oklch` token schemas and CSS sanitizers (2A.4.2)
     - **Files:** `/packages/sdk/src/themes/tokens.ts` (new), `/packages/sdk/tests/theme_tokens.test.ts` (new).
     - **Depends on:** 2A.4.1 (it imports `ThemeRuntimeSettings` from `./contracts`). **Branch:** `wt/2A.4.2`
     - **Tests first:** `oklch(0.205 0 0)` and `oklch(0.65 0.22 25 / 90%)` parse under `OklchColorSchema`. It rejects `oklch(0.2 0 0); }</style><script>alert(1)</script>`, `red`, `#ff0000`, `url(javascript:alert(1))`, `expression(alert(1))` and each other pattern in Requirement 22.3. `ThemeColorTokensSchema` is strict with the 19 tokens. `ThemeTokensPayloadSchema` rejects `radius` `-1` and `5` and `typography.headingFont` `Inter;</style>`. `sanitizeCssValue` throws on control and line-separator characters, `<`, `>`, `{`, `}`, `;`, `\`, `/*`, `*/`, `url(`, `image-set(`, `-webkit-image-set(`, `expression(`, `@import`, `@charset`, `@namespace` in any letter case, and returns the trimmed string otherwise. `sanitizeFontFamily` enforces the 128-character cap, balanced quotes and the banned `():/*!` characters. `assertNoPrototypeKeys` throws naming the context label for own `__proto__`, `constructor`, `prototype`. `resolveThemeRuntimeSettings` merges manifest defaults, database overrides (which win) and sanitized `customSettings`, and fills missing fields from defaults.
@@ -221,7 +221,7 @@ The plan files under `/docs/plans/milestone-v1-m2a-base/` stay authoritative for
     - _Requirements: 22.1-22.13_
     - _Plan: /docs/plans/milestone-v1-m2a-base/task-2a.4-sdk-theme-contracts/task-2a.4.2-sdk-theme-tokens-sanitizer.md_
 
-  - [ ] 5.3 `ThemeManifestSchema` and bounded parser (2A.4.3)
+  - [x] 5.3 `ThemeManifestSchema` and bounded parser (2A.4.3)
     - **Files:** `/packages/sdk/src/themes/manifestSchema.ts` (new), `/packages/sdk/tests/theme_manifest.test.ts` (new).
     - **Depends on:** 2A.4.2 (it uses `sanitizeCssValue` and the `oklch` schema). **Branch:** `wt/2A.4.3`
     - **Tests first:** a full `editorial-newsroom` manifest (engine compatibility, entrypoints with `.css`, `.js`, `.webp`, templates, `puckBlocks`, `settings`, and `customSettings` covering `select`, `boolean`, `range`, `oklch`, `font`, `text`) passes `ThemeManifestSchema.parse` and `parseThemeManifestJson(JSON.stringify(...))`, with and without `customSettings`. `RoutePolicySchema` and `LiveSlotModeSchema` accept their three values. `ThemeCustomSlotDefinitionSchema` accepts a read-only `SELECT` and rejects `DROP`, `DELETE`, `;`, `--`, `/*` and every keyword in Requirement 23.15. A manifest above `262_144` bytes throws before `JSON.parse`. The count caps reject `settings`, `customSettings`, `puckBlocks` above `100` and `templates`, `customSlots` above `50`. Uniqueness checks reject duplicate keys, a `settings` and `customSettings` key collision, a repeated `cssVar`, and duplicate IDs or names. Reserved names (`__proto__`, `constructor`, `prototype`, `admin`, `api`, `system`, `internal`, and `site`, `posts`, `categories`, `navigation`, `custom` on `customSlots`) are rejected in any letter case. Extension allowlists: `styles` rejects `.js` and `.scss`, `ui` rejects `.css`, `.html`, `.sh`, `previewImage` accepts `.png`, `.jpg`, `.jpeg`, `.webp`, `.avif` and rejects `.svg`, `.html`. Percent-encoding (`%`, `%2e%2e%2f`, `%2f`, `%5c`, `%zz`) is rejected in entrypoints and slugs. Every reserved slug is rejected. Rejection cases from Requirement 23.23 all fail. A `--admin-*` or `--theme-*` `cssVar` is rejected. A `text` or `font` default holding `</style><script>` is rejected.
@@ -232,7 +232,7 @@ The plan files under `/docs/plans/milestone-v1-m2a-base/` stay authoritative for
     - _Requirements: 23.1-23.24_
     - _Plan: /docs/plans/milestone-v1-m2a-base/task-2a.4-sdk-theme-contracts/task-2a.4.3-sdk-theme-manifest-schema.md_
 
-  - [ ] 5.4 Theme barrel exports (2A.4.4)
+  - [x] 5.4 Theme barrel exports (2A.4.4)
     - **Files:** `/packages/sdk/src/themes/index.ts` (new), `/packages/sdk/src/index.ts` (edit), `/packages/sdk/tests/theme_exports.test.ts` (new). Check-only: `/packages/sdk/package.json`.
     - **Depends on:** 2A.4.3 (the barrel re-exports all three modules; run the real wiring at the batch gate if the quick test cannot use the merged modules, per D9). **Branch:** `wt/2A.4.4`
     - **Tests first:** import `ThemeManifestSchema`, `ThemeCustomSettingFieldSchema`, `ThemeTokensPayloadSchema`, `OklchColorSchema`, `sanitizeCssValue`, `sanitizeFontFamily`, `resolveThemeRuntimeSettings`, the theme types and the V1-M1 `ArticleData` and `ThemeManifest` types from `../src/index`. Run schema parsing and `resolveThemeRuntimeSettings` through the root barrel and compare with a direct module import. Check that `/packages/sdk/package.json` maps `exports["./themes"]` to `./src/themes/index.ts` plus the seven other subpaths named in `OUTPUTS.md` Task 2A.4.4, and that `@sartham/sdk/themes` resolves.
@@ -243,7 +243,7 @@ The plan files under `/docs/plans/milestone-v1-m2a-base/` stay authoritative for
     - _Requirements: 2.10, 24.1-24.7_
     - _Plan: /docs/plans/milestone-v1-m2a-base/task-2a.4-sdk-theme-contracts/task-2a.4.4-sdk-theme-barrel-exports.md_
 
-- [ ] 6. Checkpoint 2A - Milestone V1-M2A sign-off (2A.5)
+- [x] 6. Checkpoint 2A - Milestone V1-M2A sign-off (2A.5)
   - **Depends on:** every task above merged into `main`, and the V1-M1 checkpoint (its task `2`) signed off with all 41 active entries verified. If V1-M1 is not signed off, stop and do not sign off this milestone (Requirement 25.10). Run on `main` in the primary working tree.
   - **Run the gate (PowerShell, one command at a time, stop at the first non-zero exit):**
     - `pnpm install --frozen-lockfile` (only if a manifest or the lockfile changed)

@@ -1,0 +1,397 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 Update the pnpm 12.25.x pin in two locked files (2A.0.1)": [
+      {
+        "executionId": "afc0e76f-649a-446c-8095-ecaf1a82f97b",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796209325744
+      },
+      {
+        "executionId": "afc0e76f-649a-446c-8095-ecaf1a82f97b",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796209331524
+      },
+      {
+        "executionId": "afc0e76f-649a-446c-8095-ecaf1a82f97b",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796209460919
+      }
+    ],
+    "2.1 Pinned dependencies check and `components.json` (2A.1.1)": [
+      {
+        "executionId": "afc0e76f-649a-446c-8095-ecaf1a82f97b",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796209325747
+      },
+      {
+        "executionId": "afc0e76f-649a-446c-8095-ecaf1a82f97b",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796209331546
+      },
+      {
+        "executionId": "afc0e76f-649a-446c-8095-ecaf1a82f97b",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796209461313
+      }
+    ],
+    "2.2 PostCSS, Vitest and Playwright runner configs (2A.1.2)": [
+      {
+        "executionId": "afc0e76f-649a-446c-8095-ecaf1a82f97b",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796209325751
+      },
+      {
+        "executionId": "85a415a2-87cf-4207-8d23-ba44d51eecb9",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796210081598
+      },
+      {
+        "executionId": "85a415a2-87cf-4207-8d23-ba44d51eecb9",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796210559678
+      }
+    ],
+    "2.3 `cn()` helper and hardened license guard (2A.1.3)": [
+      {
+        "executionId": "afc0e76f-649a-446c-8095-ecaf1a82f97b",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796209325758
+      },
+      {
+        "executionId": "85a415a2-87cf-4207-8d23-ba44d51eecb9",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796210566305
+      },
+      {
+        "executionId": "85a415a2-87cf-4207-8d23-ba44d51eecb9",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796210698646
+      }
+    ],
+    "2.4 Bidirectional ESLint plane boundaries (2A.1.4)": [
+      {
+        "executionId": "afc0e76f-649a-446c-8095-ecaf1a82f97b",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796209325762
+      },
+      {
+        "executionId": "85a415a2-87cf-4207-8d23-ba44d51eecb9",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796210703599
+      },
+      {
+        "executionId": "85a415a2-87cf-4207-8d23-ba44d51eecb9",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796211883205
+      }
+    ],
+    "3.1 Frontend stylesheet split (2A.2.1)": [
+      {
+        "executionId": "afc0e76f-649a-446c-8095-ecaf1a82f97b",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796209325765
+      },
+      {
+        "executionId": "85a415a2-87cf-4207-8d23-ba44d51eecb9",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796210567011
+      },
+      {
+        "executionId": "85a415a2-87cf-4207-8d23-ba44d51eecb9",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796210697947
+      }
+    ],
+    "3.2 Layered admin stylesheet and Payload token bridge (2A.2.2)": [
+      {
+        "executionId": "afc0e76f-649a-446c-8095-ecaf1a82f97b",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796209325768
+      },
+      {
+        "executionId": "85a415a2-87cf-4207-8d23-ba44d51eecb9",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796210703611
+      },
+      {
+        "executionId": "85a415a2-87cf-4207-8d23-ba44d51eecb9",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796211144644
+      }
+    ],
+    "3.3 Admin CSS and portal Playwright spec (authored, not run) (2A.2.3)": [
+      {
+        "executionId": "afc0e76f-649a-446c-8095-ecaf1a82f97b",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796209325771
+      },
+      {
+        "executionId": "85a415a2-87cf-4207-8d23-ba44d51eecb9",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796212102612
+      },
+      {
+        "executionId": "85a415a2-87cf-4207-8d23-ba44d51eecb9",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796212290000
+      }
+    ],
+    "4.1 Button and Badge (2A.3.1)": [
+      {
+        "executionId": "afc0e76f-649a-446c-8095-ecaf1a82f97b",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796209325774
+      },
+      {
+        "executionId": "85a415a2-87cf-4207-8d23-ba44d51eecb9",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796210704498
+      },
+      {
+        "executionId": "85a415a2-87cf-4207-8d23-ba44d51eecb9",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796211145351
+      }
+    ],
+    "4.2 Card and Separator (2A.3.2)": [
+      {
+        "executionId": "afc0e76f-649a-446c-8095-ecaf1a82f97b",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796209325777
+      },
+      {
+        "executionId": "85a415a2-87cf-4207-8d23-ba44d51eecb9",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796210704657
+      },
+      {
+        "executionId": "85a415a2-87cf-4207-8d23-ba44d51eecb9",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796211143347
+      }
+    ],
+    "4.3 Input and Tabs (2A.3.3)": [
+      {
+        "executionId": "afc0e76f-649a-446c-8095-ecaf1a82f97b",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796209325780
+      },
+      {
+        "executionId": "85a415a2-87cf-4207-8d23-ba44d51eecb9",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796211888386
+      },
+      {
+        "executionId": "85a415a2-87cf-4207-8d23-ba44d51eecb9",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796212005732
+      }
+    ],
+    "4.4 Dialog and Sheet portals (2A.3.4)": [
+      {
+        "executionId": "afc0e76f-649a-446c-8095-ecaf1a82f97b",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796209325783
+      },
+      {
+        "executionId": "85a415a2-87cf-4207-8d23-ba44d51eecb9",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796211888533
+      },
+      {
+        "executionId": "85a415a2-87cf-4207-8d23-ba44d51eecb9",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796212006424
+      }
+    ],
+    "4.5 Drawer and DropdownMenu portals (2A.3.5)": [
+      {
+        "executionId": "afc0e76f-649a-446c-8095-ecaf1a82f97b",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796209325786
+      },
+      {
+        "executionId": "85a415a2-87cf-4207-8d23-ba44d51eecb9",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796211888591
+      },
+      {
+        "executionId": "85a415a2-87cf-4207-8d23-ba44d51eecb9",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796212007229
+      }
+    ],
+    "4.6 Select and Switch (2A.3.6)": [
+      {
+        "executionId": "afc0e76f-649a-446c-8095-ecaf1a82f97b",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796209325789
+      },
+      {
+        "executionId": "85a415a2-87cf-4207-8d23-ba44d51eecb9",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796211889144
+      },
+      {
+        "executionId": "85a415a2-87cf-4207-8d23-ba44d51eecb9",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796212007749
+      }
+    ],
+    "4.7 Slider and Tooltip (2A.3.7)": [
+      {
+        "executionId": "afc0e76f-649a-446c-8095-ecaf1a82f97b",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796209325792
+      },
+      {
+        "executionId": "85a415a2-87cf-4207-8d23-ba44d51eecb9",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796211889303
+      },
+      {
+        "executionId": "85a415a2-87cf-4207-8d23-ba44d51eecb9",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796212007910
+      }
+    ],
+    "4.8 Accordion and Avatar (2A.3.8)": [
+      {
+        "executionId": "afc0e76f-649a-446c-8095-ecaf1a82f97b",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796209325798
+      },
+      {
+        "executionId": "85a415a2-87cf-4207-8d23-ba44d51eecb9",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796212016683
+      },
+      {
+        "executionId": "85a415a2-87cf-4207-8d23-ba44d51eecb9",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796212097015
+      }
+    ],
+    "5.1 Presentational theme contracts (2A.4.1)": [
+      {
+        "executionId": "afc0e76f-649a-446c-8095-ecaf1a82f97b",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796209325802
+      },
+      {
+        "executionId": "85a415a2-87cf-4207-8d23-ba44d51eecb9",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796210081900
+      },
+      {
+        "executionId": "85a415a2-87cf-4207-8d23-ba44d51eecb9",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796210218637
+      }
+    ],
+    "5.2 `oklch` token schemas and CSS sanitizers (2A.4.2)": [
+      {
+        "executionId": "afc0e76f-649a-446c-8095-ecaf1a82f97b",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796209325806
+      },
+      {
+        "executionId": "85a415a2-87cf-4207-8d23-ba44d51eecb9",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796210567235
+      },
+      {
+        "executionId": "85a415a2-87cf-4207-8d23-ba44d51eecb9",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796210698824
+      }
+    ],
+    "5.3 `ThemeManifestSchema` and bounded parser (2A.4.3)": [
+      {
+        "executionId": "afc0e76f-649a-446c-8095-ecaf1a82f97b",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796209325812
+      },
+      {
+        "executionId": "85a415a2-87cf-4207-8d23-ba44d51eecb9",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796210703800
+      },
+      {
+        "executionId": "85a415a2-87cf-4207-8d23-ba44d51eecb9",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796211144002
+      }
+    ],
+    "5.4 Theme barrel exports (2A.4.4)": [
+      {
+        "executionId": "afc0e76f-649a-446c-8095-ecaf1a82f97b",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796209325815
+      },
+      {
+        "executionId": "85a415a2-87cf-4207-8d23-ba44d51eecb9",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796212102980
+      },
+      {
+        "executionId": "85a415a2-87cf-4207-8d23-ba44d51eecb9",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796212289786
+      }
+    ],
+    "6. Checkpoint 2A - Milestone V1-M2A sign-off (2A.5)": [
+      {
+        "executionId": "afc0e76f-649a-446c-8095-ecaf1a82f97b",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796209325818
+      },
+      {
+        "executionId": "85a415a2-87cf-4207-8d23-ba44d51eecb9",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796212307021
+      },
+      {
+        "executionId": "85a415a2-87cf-4207-8d23-ba44d51eecb9",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796213573999
+      }
+    ],
+    "1. Toolchain pin reconciliation (D6) (2A.0)": [
+      {
+        "executionId": "afc0e76f-649a-446c-8095-ecaf1a82f97b",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796209460923
+      }
+    ],
+    "2. Tooling and boundaries (2A.1)": [
+      {
+        "executionId": "85a415a2-87cf-4207-8d23-ba44d51eecb9",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796211883214
+      }
+    ],
+    "4. Base UI primitives (2A.3)": [
+      {
+        "executionId": "85a415a2-87cf-4207-8d23-ba44d51eecb9",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796212097026
+      }
+    ],
+    "5. SDK theme contracts (2A.4)": [
+      {
+        "executionId": "85a415a2-87cf-4207-8d23-ba44d51eecb9",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796212289825
+      }
+    ],
+    "3. CSS plane isolation (2A.2)": [
+      {
+        "executionId": "85a415a2-87cf-4207-8d23-ba44d51eecb9",
+        "chatSessionId": "sess_b8900ca2-4933-4882-9555-e344e9d9cb20",
+        "timestamp": 1796212290014
+      }
+    ]
+  }
+}
