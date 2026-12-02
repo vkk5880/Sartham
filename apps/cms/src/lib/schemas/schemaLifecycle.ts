@@ -350,8 +350,13 @@ async function applyRevision(
 
   const runStorage = (ctx: StorageContext) => (existing && existing.status !== 'archived' ? driver.evolve(ctx, existing, candidate) : driver.provision(ctx, candidate));
 
-  // PostgreSQL: DDL and metadata commit together.
-  if (dialect === 'postgres' || !driver.requiresDdl) {
+  // A caller that already holds a transaction (V1-M6 first-boot setup) owns atomicity on both dialects.
+  // SQLite DDL is transactional, so no staging marker is needed: a rollback removes the table too.
+  // The staging marker is written outside the caller's transaction and would block on its write lock.
+  const callerOwnsTransaction = Boolean(options.txClient) || (options.req?.transactionID !== undefined && options.req?.transactionID !== null);
+
+  // PostgreSQL, or a caller-owned transaction: DDL and metadata commit together.
+  if (dialect === 'postgres' || !driver.requiresDdl || callerOwnsTransaction) {
     const ownTx = !options.txClient && (options.req?.transactionID === undefined || options.req?.transactionID === null);
     const txId = ownTx && dialect === 'postgres' ? await payload.db.beginTransaction() : null;
     const req = (txId !== null && txId !== undefined
