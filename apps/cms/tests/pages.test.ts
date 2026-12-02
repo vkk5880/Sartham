@@ -13,7 +13,7 @@ import {
 } from '@/collections/Pages';
 
 const schedule = vi.mocked(schedulePostCommitPurge);
-const reqFor = (roles?: string[]) => ({ req: { user: roles ? { id: 7, roles } : undefined } }) as never;
+const reqFor = (roles?: string[]) => ({ req: { user: roles ? { id: 7, roles } : undefined } }) as any;
 const access = Pages.access as Record<string, (a: any) => any>;
 const field = (name: string): Record<string, any> =>
   (Pages.fields as any[]).find((f) => f.name === name) as Record<string, any>;
