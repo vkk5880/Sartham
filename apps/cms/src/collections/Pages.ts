@@ -1,6 +1,7 @@
 import type { Access, CollectionAfterChangeHook, CollectionAfterDeleteHook, CollectionConfig } from 'payload';
 import { isAdmin, isEditorOrAdmin } from '@/lib/auth/access';
 import { schedulePostCommitPurge } from '@/lib/cache/purge';
+import { ensureUniqueDuplicateSlug, forceDuplicateDraftBeforeOperation } from '@/hooks/duplicateSlug';
 
 const RESERVED_FIRST_SEGMENTS = new Set([
   'admin',
@@ -91,7 +92,7 @@ export const purgePagesAfterDelete: CollectionAfterDeleteHook = ({ doc, req }) =
 
 export const Pages: CollectionConfig = {
   slug: 'pages',
-  admin: { useAsTitle: 'title' },
+  admin: { useAsTitle: 'title', defaultColumns: ['title', 'slug', '_status', 'updatedAt'] },
   versions: { drafts: true },
   access: {
     create: isEditorOrAdmin,
@@ -100,7 +101,11 @@ export const Pages: CollectionConfig = {
     read: canReadPublishedVersions,
     readVersions: canReadPublishedVersions,
   },
-  hooks: { afterChange: [purgePagesAfterChange], afterDelete: [purgePagesAfterDelete] },
+  hooks: {
+    beforeOperation: [forceDuplicateDraftBeforeOperation],
+    afterChange: [purgePagesAfterChange],
+    afterDelete: [purgePagesAfterDelete],
+  },
   fields: [
     { name: 'title', type: 'text', required: true },
     {
@@ -110,7 +115,10 @@ export const Pages: CollectionConfig = {
       unique: true,
       index: true,
       validate: (value: unknown) => validatePageSlug(value as string | null | undefined),
-      hooks: { beforeValidate: [({ value }) => (typeof value === 'string' ? value.trim() : value)] },
+      hooks: {
+        beforeValidate: [({ value }) => (typeof value === 'string' ? value.trim() : value)],
+        beforeDuplicate: [ensureUniqueDuplicateSlug],
+      },
     },
     { name: 'blocks', type: 'json', custom: { blocksAsJSON: true } },
     { name: 'puckData', type: 'json' },

@@ -8,6 +8,7 @@ import type {
 import { canReadPublishedVersions } from '@/collections/Pages';
 import { isAdmin, isEditorOrAdmin, sanitizePublicUserRelation } from '@/lib/auth/access';
 import { schedulePostCommitPurge } from '@/lib/cache/purge';
+import { ensureUniqueDuplicateSlug, forceDuplicateDraftBeforeOperation } from '@/hooks/duplicateSlug';
 
 export { canReadPublishedVersions };
 
@@ -125,7 +126,10 @@ export const purgePostsAfterDelete: CollectionAfterDeleteHook = ({ doc, req }) =
 
 export const Posts: CollectionConfig = {
   slug: 'posts',
-  admin: { useAsTitle: 'title' },
+  admin: {
+    useAsTitle: 'title',
+    defaultColumns: ['title', 'slug', '_status', 'isPaid', 'views', 'publishedAt', 'updatedAt'],
+  },
   versions: { drafts: true },
   access: {
     create: isEditorOrAdmin,
@@ -135,6 +139,7 @@ export const Posts: CollectionConfig = {
     readVersions: canReadPublishedVersions,
   },
   hooks: {
+    beforeOperation: [forceDuplicateDraftBeforeOperation],
     afterRead: [sanitizeAndGuardPostAfterRead],
     afterChange: [purgePostsAfterChange],
     afterDelete: [purgePostsAfterDelete],
@@ -148,7 +153,10 @@ export const Posts: CollectionConfig = {
       unique: true,
       index: true,
       validate: (value: unknown) => validatePostSlug(value as string | null | undefined),
-      hooks: { beforeValidate: [({ value }) => (typeof value === 'string' ? value.trim() : value)] },
+      hooks: {
+        beforeValidate: [({ value }) => (typeof value === 'string' ? value.trim() : value)],
+        beforeDuplicate: [ensureUniqueDuplicateSlug],
+      },
     },
     { name: 'excerpt', type: 'textarea' },
     { name: 'content', type: 'richText', access: { read: canReadPostContent } },
