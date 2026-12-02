@@ -53,7 +53,7 @@ export interface NavBuildContext {
 }
 
 /** Flags whose links also need their `/admin/custom/*` route mounted, whatever `enabledFeatures` says. */
-const ROUTE_GATED_FEATURES: ReadonlySet<AdminFeatureFlag> = new Set<AdminFeatureFlag>(['schema-builder', 'custom-ext']);
+const ROUTE_GATED_FEATURES: ReadonlySet<AdminFeatureFlag> = new Set<AdminFeatureFlag>(['schema-builder', 'custom-ext', 'backups']);
 
 const SAFE_SLUG = /^[a-z0-9][a-z0-9_-]*$/i;
 const VISUAL_MODES: readonly CmsMode[] = ['visual', 'studio'];

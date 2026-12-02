@@ -242,7 +242,7 @@ describe('Door 1 route gating (4.1.3)', () => {
 
 describe('schema builder and Door 3 mounted (4.2.5)', () => {
   it('ships with the schema-builder and custom-ext routes mounted', () => {
-    expect([...ORIGINAL_MOUNTED].sort()).toEqual(['custom-ext', 'schema-builder']);
+    expect([...ORIGINAL_MOUNTED].sort()).toEqual(['backups', 'custom-ext', 'schema-builder']);
   });
 
   it('enables both only with _custom_schemas registered and links them for a superadmin', () => {
@@ -256,6 +256,23 @@ describe('schema builder and Door 3 mounted (4.2.5)', () => {
     const editor = hrefs(getAdminNavGroups({ roles: ['editor'], capabilities: caps, customSchemas: [{ slug: 'jobs', label: 'Jobs', status: 'published' }] }));
     expect(editor).not.toContain('/admin/custom/schema-builder');
     expect(editor).toContain('/admin/custom/ext/jobs');
+  });
+});
+
+describe('backups capability (4.4.5)', () => {
+  it('shows Tools -> Backups to a superadmin only while the route is mounted', () => {
+    const caps = getAdminCapabilities(fullSource());
+    expect(caps.enabledFeatures.has('backups')).toBe(true);
+    const superHrefs = hrefs(getAdminNavGroups({ roles: ['superadmin'], capabilities: caps }));
+    expect(superHrefs).toContain('/admin/custom/backups');
+    const tools = getAdminNavGroups({ roles: ['superadmin'], capabilities: caps }).find((g) => g.id === 'tools')!;
+    expect(tools.items.find((i) => i.href === '/admin/custom/backups')?.label).toBe('Backups');
+    for (const roles of [['editor'], ['member']]) {
+      expect(hrefs(getAdminNavGroups({ roles, capabilities: caps }))).not.toContain('/admin/custom/backups');
+    }
+    MOUNTED_ADMIN_ROUTES.delete('backups');
+    expect(getAdminCapabilities(fullSource()).enabledFeatures.has('backups')).toBe(false);
+    expect(hrefs(getAdminNavGroups({ roles: ['superadmin'], capabilities: caps }))).not.toContain('/admin/custom/backups');
   });
 });
 
