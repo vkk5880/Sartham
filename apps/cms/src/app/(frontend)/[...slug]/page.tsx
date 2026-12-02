@@ -1,11 +1,10 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { getPayload, type Payload } from 'payload'
-import { Render } from '@puckeditor/core/rsc'
 import config from '@/payload.config'
 import { BlockRenderer } from '@/components/blocks/BlockRenderer'
 import { hydratePageBlocks } from '@/features/puck/hydratePageData'
-import { puckConfig } from '@/features/puck/puckConfig'
+import { PuckPageRenderer } from '@/components/blocks/PuckPageRenderer'
 import {
   buildBreadcrumbJsonLd,
   buildProductJsonLd,
@@ -200,7 +199,7 @@ export default async function DynamicSlugPage({ params }: DynamicSlugPageProps) 
     <main>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />
       {hasPuckContent(hydratedPuckData) ? (
-        <Render config={puckConfig as never} data={hydratedPuckData as never} />
+        <PuckPageRenderer data={hydratedPuckData} />
       ) : (
         <BlockRenderer blocks={hydratedBlocks} preloadedArticles={preloadedArticles as never} />
       )}
