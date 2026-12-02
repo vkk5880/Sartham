@@ -49,7 +49,7 @@ interface SpawnCall {
   child: FakeChild;
 }
 
-function makeSpawn(script: (child: FakeChild, call: SpawnCall) => void, versions = { pg_dump: '17.2', pg_restore: '17.2' }) {
+function makeSpawn(script: (child: FakeChild, call: SpawnCall) => void | Promise<void>, versions = { pg_dump: '17.2', pg_restore: '17.2' }) {
   const calls: SpawnCall[] = [];
   const spawnFn = (command: string, args: readonly string[], options: any) => {
     const child = new FakeChild();
@@ -61,7 +61,7 @@ function makeSpawn(script: (child: FakeChild, call: SpawnCall) => void, versions
         child.finish(0);
       });
     } else {
-      setImmediate(() => script(child, call));
+      setImmediate(() => void script(child, call));
     }
     return child as any;
   };
@@ -114,9 +114,11 @@ describe('takePostgresSnapshot', () => {
   it('streams to .dump.partial and promotes only after close and finish', async () => {
     const chunks = [Buffer.from('PGDMP'), Buffer.alloc(100_000, 7), Buffer.from('tail')];
     let sawPartial = false;
-    const { spawnFn, calls } = makeSpawn((child) => {
+    const { spawnFn, calls } = makeSpawn(async (child) => {
       for (const c of chunks) child.stdout.write(c);
-      sawPartial = partials().length === 1;
+      // The write stream opens asynchronously; wait for the partial file under load.
+      for (let i = 0; i < 100 && partials().length === 0; i++) await new Promise((r) => setTimeout(r, 10));
+      sawPartial = partials().length === 1 && !fs.readdirSync(getBackupSnapshotsDir()).some((f) => f.endsWith('.dump'));
       child.finish(0);
     });
     const res = await takePostgresSnapshot({ databaseUri: URI, spawnFn, statfsFn, now: new Date('2026-12-02T10:11:12Z') });

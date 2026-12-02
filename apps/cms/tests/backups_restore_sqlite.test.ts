@@ -171,10 +171,10 @@ describe('verifySqliteBackupArchive', () => {
     const before = snapshotTree(dir);
     const stagingBefore = stagingDirs().length;
     const res = await verifySqliteBackupArchive({ archivePath, sourceDbPath: dbPath, stagingParent });
-    live.close();
     expect(res).toMatchObject({ verified: true, driver: 'sqlite', manifestVersion: 1, recoveryScope: 'db_and_local_uploads', integrityCheck: 'ok', verifiedAssetsCount: 4 });
     expect(res.tableRowCounts).toMatchObject({ posts: 12, ext_events: 3 });
     expect(snapshotTree(dir)).toBe(before);
+    live.close();
     expect(stagingDirs().length).toBe(stagingBefore);
   });
 
