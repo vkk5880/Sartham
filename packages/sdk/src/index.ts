@@ -15,3 +15,4 @@ export type {
   TelemetryValidationMode,
   ValidateTelemetryEventOptions,
 } from './telemetry'
+export * from './themes'
