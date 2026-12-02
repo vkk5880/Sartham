@@ -28,11 +28,12 @@ describe('preview layout theme mounting', () => {
     expect(previewLayout).not.toContain('overrideAccess: true');
   });
 
-  it('imports nothing from theme-customizer, @payloadcms/ui or custom.css and has no InlineVisualProvider', () => {
+  // 2C.6.3 mounts InlineVisualProvider here; it must come from the inline-editor feature only.
+  it('imports nothing from theme-customizer, @payloadcms/ui or custom.css and mounts InlineVisualProvider from the feature', () => {
     expect(previewLayout).not.toMatch(/theme-customizer/);
     expect(previewLayout).not.toMatch(/@payloadcms\/ui/);
     expect(previewLayout).not.toMatch(/custom\.css/);
-    expect(previewLayout).not.toContain('InlineVisualProvider');
+    expect(previewLayout).toContain("from '@/features/inline-editor/InlineVisualProvider'");
   });
 
   it('(frontend) layout has no listener reference or request-scoped calls', () => {

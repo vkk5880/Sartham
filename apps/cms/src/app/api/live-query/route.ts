@@ -28,7 +28,7 @@ function parseKey(key: string): Parsed | null {
   const parts = key.split(':');
   if (parts[0] === 'custom') {
     if (parts.length < 2 || parts.length > 3) return null;
-    if (!CUSTOM_NAME_RE.test(parts[1] ?? '')) return null;
+    if (!CUSTOM_NAME_RE.test(parts[1] ?? '') || parts[1] === 'custom') return null;
     if (parts.length === 3) {
       const args = parts[2] ?? '';
       if (!ARGS_RE.test(args) || args.includes('..') || FORBIDDEN_ARG_ESCAPES_RE.test(args)) return null;

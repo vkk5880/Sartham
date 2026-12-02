@@ -65,7 +65,8 @@ describe('preview plane sources', () => {
     const src = read(path.join(previewDir, '__preview', name));
     expect(src).toMatch(/export const dynamic = 'force-dynamic'/);
     expect(src).not.toMatch(/@payloadcms\/ui|custom\.css|@\/lib\/admin|requireAdminRole/);
-    expect(src).not.toMatch(/components\/admin-shell/);
+    // M2B mounts only the dock (AdminFrontendDock / DockTargetMeta); no other admin-shell module.
+    expect(src).not.toMatch(/components\/admin-shell\/(?!AdminFrontendDock')/);
   });
 
   it('layout imports frontend globals.css and keeps dock markers', () => {

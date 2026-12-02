@@ -3,12 +3,12 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { THEME_COLOR_TOKEN_KEYS, type ThemeTokensPayload } from '@sartham/sdk/themes';
 
-// Stand-in for the 2C.1.4 presets contract (not merged yet). Test-only.
+// Stand-in matching the 2C.1.4 presets contract (`presetId` key). Test-only.
 vi.mock('@/lib/themes/presets', () => {
   const make = (c: string) => Object.fromEntries(THEME_COLOR_TOKEN_KEYS.map((k) => [k, c]));
   const presets = {
-    'newsroom-classic': { id: 'newsroom-classic', lightTokens: make('oklch(0.98 0 0)'), darkTokens: make('oklch(0.2 0 0)') },
-    'midnight-ink': { id: 'midnight-ink', lightTokens: make('oklch(0.9 0.02 260)'), darkTokens: make('oklch(0.15 0.03 260)') },
+    'newsroom-classic': { presetId: 'newsroom-classic', lightTokens: make('oklch(0.98 0 0)'), darkTokens: make('oklch(0.2 0 0)') },
+    'midnight-ink': { presetId: 'midnight-ink', lightTokens: make('oklch(0.9 0.02 260)'), darkTokens: make('oklch(0.15 0.03 260)') },
   } as const;
   return {
     THEME_PRESETS: presets,

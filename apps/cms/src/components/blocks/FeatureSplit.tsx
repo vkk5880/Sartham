@@ -56,7 +56,10 @@ export function FeatureSplit({
   const resolvedVariant = resolveBlockVariant(variant);
   const position = resolveMediaPosition(mediaPosition);
   const safeMedia = sanitizeMediaUrl(mediaUrl);
-  const safeHref = sanitizeBlockHref(cta?.href);
+  const sanitizedHref = sanitizeBlockHref(cta?.href);
+  // A neutralized (unsafe) href drops the CTA instead of rendering a dead `#` link.
+  const safeHref =
+    sanitizedHref === '#' && !(typeof cta?.href === 'string' && cta.href.trim().startsWith('#')) ? null : sanitizedHref;
   const items = (bullets ?? []).filter((b) => typeof b?.label === 'string' && b.label.trim() !== '');
   const ctaLabel = cta?.label?.trim();
 

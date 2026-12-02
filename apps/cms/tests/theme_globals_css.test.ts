@@ -66,7 +66,9 @@ describe('(frontend)/globals.css tokens and .typeset', () => {
   });
 
   it('wraps every .typeset selector in :where() and uses size/leading attributes', () => {
-    const rules = [...source.matchAll(/(^|\n)([^{}\n@/][^{}]*)\{/g)].map((m) => m[2]!.trim());
+    // Comments are not selectors: strip them before collecting rule preludes.
+    const uncommented = source.replace(/\/\*[\s\S]*?\*\//g, '');
+    const rules = [...uncommented.matchAll(/(^|\n)([^{}\n@/][^{}]*)\{/g)].map((m) => m[2]!.trim());
     const typeset = rules.filter((s) => s.includes('.typeset'));
     expect(typeset.length).toBeGreaterThan(0);
     for (const sel of typeset) {
