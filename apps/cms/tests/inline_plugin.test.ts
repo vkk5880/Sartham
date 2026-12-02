@@ -62,6 +62,9 @@ beforeAll(async () => {
   handleEndpoints = payloadModule.handleEndpoints;
   const { default: config } = await import('@/payload.config');
   payload = await payloadModule.getPayload({ config });
+  // Production only matters for adapter setup (push off). Afterwards, behave like a non-production run so the
+  // M2B purge hook skips the unset gateway instead of failing the post-commit drain.
+  env.NODE_ENV = saved.NODE_ENV;
   for (const role of ['superadmin', 'editor', 'member']) {
     await payload.create({
       collection: 'users',
