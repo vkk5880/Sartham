@@ -22,11 +22,21 @@ The full V1+V2 dependency graph is pre-resolved. These files are never hand-writ
 - Never run `pnpm add`, `pnpm update`, `go get` or `go mod tidy`. Install with `pnpm install --frozen-lockfile`.
 - No `^`, `~` or `@latest` anywhere. Workspace deps use `workspace:*`.
 
-## Verification (targeted only)
+## Verification (two levels)
 
-- TS: `pnpm --filter <cms|@sartham/sdk|@cms/sandbox|@sartham/cli> test <test-path>` and `pnpm --filter <pkg> typecheck`.
-- Go: `go test ./<pkg>/...` run inside `/apps/gateway` or `/apps/analytics`.
-- Run only the tests that cover changed files. Run full suites, `next build` or E2E only when the task is a checkpoint, build or E2E gate.
+**Quick test (inside a task or worktree).** One test file for the files the task changed, finishing in about 10 to 30 seconds, with no install and no build.
+- TS: `pnpm --filter <cms|@sartham/sdk|@cms/sandbox|@sartham/cli> test <test-path>`, or `pnpm exec tsx --test <file>` for scripts.
+- Go: `go test ./<pkg>/... -run <TestName>` only when it runs within the limit.
+- Skip typecheck, `next build`, E2E and anything heavy. They belong to the gate.
+
+**Batch gate (main session, on `main`).** Runs after every 10 to 20 merged tasks, at the end of a wave, and at the end of the spec:
+1. `pnpm install --frozen-lockfile` if the lockfile or a manifest changed.
+2. `pnpm --filter <pkg> typecheck` for each package the batch touched.
+3. The targeted tests for every task in the batch, plus the tasks' full `Verify:` lines.
+4. `go test ./<pkg>/...` in `/apps/gateway` or `/apps/analytics` if Go code changed.
+5. `pnpm check:licenses` and `pnpm check:workspace`.
+
+Run full suites, `next build` or E2E only when the task is a checkpoint, build or E2E gate.
 
 ## Environment
 
