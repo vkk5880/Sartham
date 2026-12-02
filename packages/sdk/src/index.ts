@@ -16,3 +16,7 @@ export type {
   ValidateTelemetryEventOptions,
 } from './telemetry'
 export * from './themes'
+export * from './features/menus'
+export * from './features/seo'
+export * from './features/forms'
+export * from './features/paywalls'
