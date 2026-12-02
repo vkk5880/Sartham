@@ -150,6 +150,8 @@ function snapshotTree(root: string): string {
   const out: string[] = [];
   const walk = (d: string) => {
     for (const n of fs.readdirSync(d).sort()) {
+      // `-shm` is SQLite's shared-memory index, rewritten by any reader. It holds no data.
+      if (n.endsWith('-shm')) continue;
       const f = path.join(d, n);
       const st = fs.lstatSync(f);
       out.push(`${path.relative(root, f)}:${st.isDirectory() ? 'd' : st.size}:${st.mtimeMs}`);
@@ -162,9 +164,14 @@ function snapshotTree(root: string): string {
 
 describe('verifySqliteBackupArchive', () => {
   it('verifies a real archive with row parity and leaves CMS_DATA_DIR untouched', async () => {
+    // Like Payload in production, a live connection stays open, so the verifier's read-only
+    // connection is never the last one and never checkpoints the live WAL on close.
+    const live = createClient({ url: pathToFileURL(dbPath).href });
+    await live.execute('SELECT 1');
     const before = snapshotTree(dir);
     const stagingBefore = stagingDirs().length;
     const res = await verifySqliteBackupArchive({ archivePath, sourceDbPath: dbPath, stagingParent });
+    live.close();
     expect(res).toMatchObject({ verified: true, driver: 'sqlite', manifestVersion: 1, recoveryScope: 'db_and_local_uploads', integrityCheck: 'ok', verifiedAssetsCount: 4 });
     expect(res.tableRowCounts).toMatchObject({ posts: 12, ext_events: 3 });
     expect(snapshotTree(dir)).toBe(before);

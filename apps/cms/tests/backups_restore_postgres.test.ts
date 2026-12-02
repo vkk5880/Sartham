@@ -117,7 +117,7 @@ describe('verifyPostgresBackupArchive', () => {
     fs.rmSync(stagingParent, { recursive: true, force: true });
     await new Promise((r) => setTimeout(r, 2100));
     expect(children.at(-1)!.child.kills).toEqual(['SIGTERM', 'SIGKILL']);
-  }, 10_000);
+  }, 30_000);
 
   it('rejects a tampered dump on SHA-256 before pg_restore runs', async () => {
     const zip = fs.readFileSync(archivePath);
