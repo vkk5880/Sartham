@@ -19,8 +19,8 @@ The plan files under `/docs/plans/milestone-v1-m1/` stay authoritative for step-
 
 ## Tasks
 
-- [-] 1.1 Monorepo scaffold
-  - [~] 1.1.1 Workspace config (check-only)
+- [x] 1.1 Monorepo scaffold
+  - [x] 1.1.1 Workspace config (check-only)
     - **Files:** none written. Locked check of `/pnpm-workspace.yaml`, `/.npmrc`, `/package.json`, `/.gitignore`.
     - **Depends on:** none. **Branch:** `wt/1.1.1`
     - **Tests first:** a pre-flight check script (inline PowerShell, not committed) asserting: Node major is `>= 22`; `pnpm -v` is `12.25.1`; root `package.json` has `dev`, `build`, `test`, `test:smoke`, `lint`, `typecheck`, `check:licenses`, `check:workspace` and `packageManager` `pnpm@12.25.1`; no `^`, `~` or `@latest` in `dependencies` or `devDependencies`; `.npmrc` has the 7 flags (`shamefully-hoist=false`, `strict-peer-dependencies=false`, `auto-install-peers=true`, `engine-strict=true`, `dedupe-peer-dependents=true`, `link-workspace-packages=true`, `prefer-frozen-lockfile=true`); `git check-ignore` exits `0` for `data/cms.db`, `data/cms.db-wal`, `data/cms.db-shm`, `data/.installed`, `data/uploads/test.webp`, `data/telemetry/events.parquet`, `data/themes/a/x.js`, `data/plugins/b/y.js`; `git check-ignore data/.gitkeep` exits `1`.
@@ -31,18 +31,18 @@ The plan files under `/docs/plans/milestone-v1-m1/` stay authoritative for step-
     - _Requirements: 1.1-1.10, 38.1-38.3_
     - _Plan: /docs/plans/milestone-v1-m1/task-1.1-monorepo-scaffold/task-1.1.1-workspace-config.md_
 
-  - [~] 1.1.2a Base TS config and SDK manifest
+  - [x] 1.1.2a Base TS config and SDK manifest
     - **Files:** write `/packages/sdk/src/index.ts` only. Locked check of `/tsconfig.base.json`, `/packages/sdk/package.json`, `/packages/sdk/tsconfig.json`, `/pnpm-lock.yaml`.
     - **Depends on:** 1.1.1. **Branch:** `wt/1.1.2a`
     - **Tests first:** `pnpm --filter @sartham/sdk run typecheck` fails before `index.ts` exists. A consumer `import('@sartham/sdk')` fails before the entrypoint exists.
     - **Implement:** locked-file checks. Confirm the SDK manifest is named `@sartham/sdk`, is `private`, `type: module`, maps `exports["."]` to `./src/index.ts`, has `test`, `test:smoke` and `typecheck` scripts, and pins `zod 4.6.7`, `typescript 5.7.2`, `vitest 3.0.7`. Confirm the SDK tsconfig extends `../../tsconfig.base.json` and includes `src/**/*` and `tests/**/*`. Author `index.ts` as an empty module (`export {};`). Add re-exports only for modules that exist (see C1).
     - **Invariants:** no domain contracts yet, no runtime dependencies, no range specifiers.
-    - **Verify:** `pnpm install --frozen-lockfile`; `pnpm --filter @sartham/sdk run typecheck`; `pnpm exec tsx -e "import('@sartham/sdk').then((m) => { if (!m || typeof m !== 'object') process.exit(1) })"`.
+    - **Verify:** `pnpm install --frozen-lockfile`; `pnpm --filter @sartham/sdk run typecheck`; `pnpm --filter cms exec tsx -e "import('@sartham/sdk').then((m) => { if (!m || typeof m !== 'object') process.exit(1) })"` (run from `apps/cms`, which depends on the SDK; the root manifest is locked and has no SDK dependency).
     - **Commit:** `chore(sdk): add tsconfig.base.json and scaffold @sartham/sdk package manifest`
     - _Requirements: 2.1-2.3, 38.1-38.3_
     - _Plan: /docs/plans/milestone-v1-m1/task-1.1-monorepo-scaffold/task-1.1.2a-tsconfig-sdk-manifest.md_
 
-  - [ ] 1.1.2b SDK core contracts
+  - [x] 1.1.2b SDK core contracts
     - **Files:** `/packages/sdk/src/contracts.ts`, `/packages/sdk/src/index.ts`, `/packages/sdk/tests/contracts.test.ts`.
     - **Depends on:** 1.1.2a. **Branch:** `wt/1.1.2b`
     - **Precondition:** Approved by the user: creating `/packages/sdk/tests/` and `/apps/cms/tests/` is allowed (C3 resolved). The blueprint file itself is unchanged.
@@ -54,7 +54,7 @@ The plan files under `/docs/plans/milestone-v1-m1/` stay authoritative for step-
     - _Requirements: 2.4-2.10_
     - _Plan: /docs/plans/milestone-v1-m1/task-1.1-monorepo-scaffold/task-1.1.2b-sdk-core-contracts.md_
 
-  - [~] 1.1.3 License and pinning CI guard
+  - [x] 1.1.3 License and pinning CI guard
     - **Files:** `/scripts/check-theme-licenses.ts`, `/scripts/check-theme-licenses.test.ts` (new test file; the plan names fixtures but no file, so it uses `node:test` run through `tsx`). Check-only: `/package.json` (the `check:licenses` script is present).
     - **Depends on:** 1.1.2b. **Branch:** `wt/1.1.3`
     - **Tests first (fixtures via `TEST_SCAN_DIR`):** clean tree exits `0`. Any of `^1.0.0`, `~1.0.0`, `workspace:^`, `workspace:~`, `>=1.0.0`, `1.x`, `*`, `latest`, `http://...`, `git+...`, `file:...` exits `1`. `workspace:*` on a discovered workspace package exits `0`, on an unknown package exits `1`. `MIT OR Apache-2.0` and `MIT AND ISC` pass. Missing, empty, `UNLICENSED`, unknown, `GPL-3.0`, `AGPL-3.0`, `LGPL-3.0`, `SSPL-1.0` fail, in a direct manifest, a simulated `node_modules/<pkg>/package.json` and a simulated `pnpm-lock.yaml` entry. Imports of `@mastra/core/workflows/ee`, `@mastra/rag/ee`, `@payloadcms/plugin-enterprise`, and the packages `framer-motion`, `lottie-web`, `three` fail. `esbuild`, `tsx`, `tailwindcss-cli`, `@tailwindcss/cli`, `webpack`, `vite`, `rollup` in `apps/cms` `dependencies` fail. Property-style: generated SPDX expressions match boolean semantics (`AND` all allowed, `OR` at least one allowed).
@@ -65,7 +65,7 @@ The plan files under `/docs/plans/milestone-v1-m1/` stay authoritative for step-
     - _Requirements: 3.1-3.14_
     - _Plan: /docs/plans/milestone-v1-m1/task-1.1-monorepo-scaffold/task-1.1.3-license-ci-guard.md_
 
-  - [~] 1.1.4 Workspace health verifier
+  - [x] 1.1.4 Workspace health verifier
     - **Files:** `/scripts/test-workspace.ts`. Check-only: `/package.json` (`check:workspace` present).
     - **Depends on:** 1.1.3. **Branch:** `wt/1.1.4`
     - **Tests first:** run `pnpm tsx scripts/test-workspace.ts` before the file exists and confirm it fails. The script's built-in fixtures must all exit non-zero: a `pkg-a` to `pkg-b` to `pkg-a` cycle, a peer-mismatch workspace, and `check-theme-licenses.ts` through `TEST_SCAN_DIR` on caret and `GPL-3.0` / `AGPL-3.0` fixtures.
@@ -495,7 +495,7 @@ The plan files under `/docs/plans/milestone-v1-m1/` stay authoritative for step-
 
 Items found during implementation that belong to a later task or milestone go here, one bullet each: the task ID that found it, the target milestone or spec, and one sentence on what is deferred. Findings that target a spec that does not exist yet are recorded here too. Revisit the list at the checkpoint.
 
-- (none yet)
+- **1.1.1 / pnpm 12 builds:** `pnpm install --frozen-lockfile` fails with `ERR_PNPM_IGNORED_BUILDS` (`esbuild`, `@parcel/watcher`) unless run with `--config.dangerouslyAllowAllBuilds=true`. A permanent fix needs an approved-builds setting in the locked `/package.json` or `/pnpm-workspace.yaml`. Needs the user's permission. Target: before the checkpoint.
 
 ## Conflicts for end-of-milestone review
 
@@ -549,3 +549,4 @@ If a conflict blocks a task, stop and ask the user. Otherwise record it here (ta
   ]
 }
 ```
+- **C8. License guard exceptions (1.1.3).** The real tree has 10 installed packages the plan's rules would reject (MPL-2.0: `lightningcss`, `lightningcss-linux-x64-gnu`, `axe-core`, `@axe-core/playwright`; LGPL-3.0-or-later: `@img/sharp-libvips-linux-x64` and `-linuxmusl-x64`; `BSD`: `parse-cache-control`; no license field: `@puckeditor/plugin-ai`, `@puckeditor/cloud-client`, `@getbrevo/brevo`). The user approved named exceptions in `LICENSE_EXCEPTIONS`, matched on exact name and exact license, so any other package or a changed license still fails. The plan files in `/docs/` were not available to compare against its extended transitive set.
