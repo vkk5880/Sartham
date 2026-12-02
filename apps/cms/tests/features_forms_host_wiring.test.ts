@@ -35,3 +35,19 @@ describe('ContactForm host wiring (2C.3.8)', () => {
     expect(container.querySelector('[data-testid="form-island"]')).not.toBeNull();
   });
 });
+
+describe('ContactForm hydration wiring (2C.5.4)', () => {
+  const helper = readFileSync(join(__dirname, '../src/features/puck/hydratePageData.ts'), 'utf8');
+  const page = readFileSync(join(__dirname, '../src/app/(frontend)/[...slug]/page.tsx'), 'utf8');
+
+  it('hydratePageData reads forms in one batched query and never imports the forms server barrel', () => {
+    expect(helper).toMatch(/collection:\s*'forms'/);
+    expect(helper).toMatch(/id:\s*\{\s*in:\s*uniqueFormIds\s*\}/);
+    const specifiers = [...helper.matchAll(/from\s+['"]([^'"]+)['"]/g)].map((m) => m[1]);
+    expect(specifiers).not.toContain('@/features/forms');
+  });
+
+  it('the public page hydrates through hydratePageBlocks with draft: false', () => {
+    expect(page).toMatch(/hydratePageBlocks\(\{[\s\S]*?draft:\s*false/);
+  });
+});
