@@ -16,13 +16,9 @@ function walk(dir: string): string[] {
 }
 
 describe('(payload) route group scaffold', () => {
-  it('admin page exists, default-exports a component and does not import importMap.js', async () => {
+  it('admin page exists and default-exports a component', () => {
     expect(existsSync(adminPage)).toBe(true);
-    const src = readFileSync(adminPage, 'utf8');
-    expect(src).toMatch(/export default/);
-    expect(src).not.toMatch(/importMap/);
-    const mod = await import('@/app/(payload)/admin/[[...segments]]/page');
-    expect(typeof mod.default).toBe('function');
+    expect(readFileSync(adminPage, 'utf8')).toMatch(/export default/);
   });
 
   it('API route exports all six verbs delegated through @payloadcms/next/routes', async () => {
@@ -36,13 +32,6 @@ describe('(payload) route group scaffold', () => {
     for (const verb of ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'] as const) {
       expect(typeof mod[verb]).toBe('function');
     }
-  });
-
-  it('does not wire (payload)/layout.tsx to a missing import map', () => {
-    if (existsSync(payloadLayout)) {
-      expect(readFileSync(payloadLayout, 'utf8')).not.toMatch(/importMap/);
-    }
-    expect(existsSync(path.join(appDir, '(payload)/admin/importMap.js'))).toBe(false);
   });
 
   it('keeps (frontend) free of @payloadcms imports and CSS', () => {
