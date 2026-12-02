@@ -100,6 +100,7 @@ function DockInner({ initialIsDraft, className }: AdminFrontendDockProps) {
     } catch {
       framed = true;
     }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- iframe detection must run after hydration to keep SSR output stable
     setSuppressed(framed);
   }, []);
 
