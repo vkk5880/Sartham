@@ -166,7 +166,7 @@ Latency benchmarks, the full `go build`, the full `go test -race ./...` and the 
   - Auth bypass and cache keys, L2 stores, `otter/v2` L1 with O(1) SWR, dynamic radix route tree and the herd collapse.
   - _Requirements: 8.1-8.7, 9.1-9.11, 10.1-10.13_
 
-  - [ ] 2.1 5.2.1 Auth bypass matrix, public shell strip, cache key and anti-poisoning guards
+  - [x] 2.1 5.2.1 Auth bypass matrix, public shell strip, cache key and anti-poisoning guards
     - **Files:** `/apps/gateway/internal/cache/auth_bypass.go`, `/apps/gateway/internal/cache/auth_bypass_test.go`.
     - **Depends on (merge order only):** 0.1. **Wave:** 0. **Branch:** `wt/5.2.1`
     - **Tests first:** `Authorization: Bearer`, `payload-token`, `session_id`, `sartham_session`, `cart_id`, a malformed `Cookie` and `unknown_cookie=foo` make `IsAuthenticatedRequest` true. `sartham_theme_mode` and `cookie_consent` alone do not. `__prerender_bypass` and `__next_preview_data` make `IsPreviewRequest` true. `PreparePublicShellOriginRequest(req, "public_cached")` returns a clone with `Cookie`, `Authorization` and `Proxy-Authorization` removed, and returns `(nil, false)` for `complete_ssr` or a preview request. Only `GET` without `Range` is cacheable, and `HEAD`, mutating methods and `Range` are not. `BuildCacheKey` partitions by canonical host, path, sorted query, normalized `Accept-Encoding`, approved `Vary` values and `rsc` (true for `RSC: 1` or `_rsc=`), and a `Vary: *` returns an error. `IsCacheableResponse` accepts a clean `200` and rejects `206`, `304`, `3xx`, `4xx`, `5xx`, `Set-Cookie`, `Vary: *`, `Cache-Control` `private`, `no-store` or `no-cache` in any letter case, and `X-Render-Mode` of `complete_ssr`, `always_bypass` or `private`.
@@ -332,7 +332,7 @@ Latency benchmarks, the full `go build`, the full `go test -race ./...` and the 
     - **Commit:** `feat(gateway): implement W3C traceparent OTel propagation and Prometheus /internal/metrics`
     - _Requirements: 2.6, 15.1, 15.2, 15.3, 15.4, 15.5, 15.6_
     - _Plan: /docs/plans/milestone-v1-m5/task-5.4-hmac-purge-observability-and-ssrf/task-5.4.2-w3c-otel-and-prometheus-metrics.md_
-  - [ ] 4.3 5.4.3 Post-DNS SSRF egress firewall
+  - [x] 4.3 5.4.3 Post-DNS SSRF egress firewall
     - **Files:** `/apps/gateway/internal/egress/firewall.go`, `/apps/gateway/internal/egress/firewall_test.go`.
     - **Depends on (merge order only):** 0.1. **Wave:** 0. **Branch:** `wt/5.4.3`
     - **Tests first:** `NewSafeHTTPClient` requests to `http://169.254.169.254/latest/meta-data`, `http://127.0.0.1:3010`, `http://10.0.0.1`, `http://[::1]:8080`, `http://[::ffff:127.0.0.1]/`, `https://user:pass@93.184.216.34/` and `https://93.184.216.34:8443/` fail with `errors.Is(err, ErrBlockedEgress)` and no IP, port or DNS answer in the message. With `HTTP_PROXY` set in the test environment, the transport ignores it. A fake rebinding resolver (public IP first, `127.0.0.1` at dial) and a `302` to `http://169.254.169.254/` are blocked on the dial and redirect re-check. `AllowedOrigins` permits the configured R2 origin and blocks others, including via redirects. `IsForbiddenIP` allows `93.184.216.34` and `2606:4700:4700::1111` and blocks `100.64.0.1`, `172.16.0.5`, `192.168.1.1`, `198.18.0.1`, `192.0.2.1`, `64:ff9b::127.0.0.1`, `2001:db8::1`, `fc00::1` and `fe80::1`. No live internet call is made.
