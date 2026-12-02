@@ -1,0 +1,187 @@
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { timingSafeEqual } from 'node:crypto';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  fetchSiteHealth,
+  parsePrometheusMetrics,
+  signInternalRequestHmac,
+} from '@/lib/admin/telemetryClient';
+
+const ORIGINAL_ENV = { ...process.env };
+const servers: Server[] = [];
+
+type Handler = (req: IncomingMessage, res: ServerResponse) => void;
+
+async function listen(handler: Handler): Promise<string> {
+  const server = createServer(handler);
+  servers.push(server);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+}
+
+async function closedPortUrl(): Promise<string> {
+  const server = createServer();
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const port = (server.address() as AddressInfo).port;
+  await new Promise<void>((resolve) => server.close(() => resolve()));
+  return `http://127.0.0.1:${port}`;
+}
+
+function safeEqualHex(a: string, b: string): boolean {
+  const x = Buffer.from(a);
+  const y = Buffer.from(b);
+  return x.length === y.length && timingSafeEqual(x, y);
+}
+
+afterEach(async () => {
+  vi.restoreAllMocks();
+  for (const key of Object.keys(process.env)) {
+    if (!(key in ORIGINAL_ENV)) delete process.env[key];
+  }
+  Object.assign(process.env, ORIGINAL_ENV);
+  await Promise.all(
+    servers.splice(0).map(
+      (s) =>
+        new Promise<void>((resolve) => {
+          s.closeAllConnections();
+          s.close(() => resolve());
+        }),
+    ),
+  );
+});
+
+const PROM = [
+  '# HELP gateway_cache_hits_total Cache hits.',
+  '# TYPE gateway_cache_hits_total counter',
+  'gateway_cache_hits_total{tier="l1",note="a} b\\"c"} 950',
+  'gateway_cache_misses_total 50',
+  '# HELP gateway_otter_evictions_total Evictions.',
+  'gateway_otter_evictions_total 3 1700000000',
+  'unrelated_metric{x="1"} 99',
+].join('\n');
+
+describe('parsePrometheusMetrics', () => {
+  it('parses hits, misses and evictions despite comments and quoted labels', () => {
+    expect(parsePrometheusMetrics(PROM)).toEqual({
+      status: 'online',
+      cacheHits: 950,
+      cacheMisses: 50,
+      hitRatioPercent: 95,
+      evictions: 3,
+    });
+  });
+
+  it('sums labelled series and returns 0% when there is no traffic', () => {
+    const summed = parsePrometheusMetrics(
+      'gateway_cache_hits_total{t="a"} 1\ngateway_cache_hits_total{t="b"} 2\ngateway_cache_misses_total 1\n',
+    );
+    expect(summed.cacheHits).toBe(3);
+    expect(summed.hitRatioPercent).toBe(75);
+    expect(parsePrometheusMetrics('').hitRatioPercent).toBe(0);
+  });
+
+  it('handles an adversarial unterminated label string in linear time', () => {
+    const started = Date.now();
+    const result = parsePrometheusMetrics(`gateway_cache_hits_total{a="${'\\'.repeat(200000)}`);
+    expect(Date.now() - started).toBeLessThan(500);
+    expect(result.cacheHits).toBe(0);
+  });
+});
+
+describe('signInternalRequestHmac', () => {
+  it('signs METHOD\\npath\\nbody as hex HMAC-SHA256', () => {
+    const sig = signInternalRequestHmac('get', '/internal/x', '', 'secret');
+    expect(sig).toMatch(/^[0-9a-f]{64}$/);
+    expect(sig).toBe(signInternalRequestHmac('GET', '/internal/x', '', 'secret'));
+    expect(sig).not.toBe(signInternalRequestHmac('GET', '/internal/y', '', 'secret'));
+  });
+});
+
+describe('fetchSiteHealth', () => {
+  it('returns online gateway and analytics with valid X-Gateway-HMAC', async () => {
+    const secret = 'unit-test-secret-unit-test-secret-00';
+    const seen: string[] = [];
+    const gateway = await listen((req, res) => {
+      res.setHeader('content-type', 'text/plain');
+      res.end(req.url === '/internal/metrics' ? PROM : '');
+    });
+    const analytics = await listen((req, res) => {
+      const path = req.url ?? '';
+      const header = String(req.headers['x-gateway-hmac'] ?? '');
+      if (!safeEqualHex(header, signInternalRequestHmac('GET', path, '', secret))) {
+        res.statusCode = 401;
+        res.end('{}');
+        return;
+      }
+      seen.push(path);
+      res.setHeader('content-type', 'application/json');
+      if (path === '/internal/analytics/summary') res.end(JSON.stringify({ p95_ttfb_ms: 42 }));
+      else if (path === '/internal/analytics/layers')
+        res.end(JSON.stringify({ layers: [{ layer: 'L1', count: 10, p95TtfbMs: 1 }] }));
+      else res.end(JSON.stringify([{ route: '/blog', requests: 7, p95_ttfb_ms: 9 }]));
+    });
+    process.env.GATEWAY_INTERNAL_URL = gateway;
+    process.env.ANALYTICS_INTERNAL_URL = analytics;
+    process.env.GATEWAY_HMAC_SECRET = secret;
+
+    const health = await fetchSiteHealth();
+    expect(health.gateway).toMatchObject({ status: 'online', hitRatioPercent: 95, evictions: 3 });
+    expect(health.analytics).toEqual({
+      status: 'online',
+      p95TtfbMs: 42,
+      totalRequests: undefined,
+      layers: [{ layer: 'L1', requests: 10, p95TtfbMs: 1 }],
+      topRoutes: [{ route: '/blog', requests: 7, p95TtfbMs: 9 }],
+    });
+    expect(seen.sort()).toEqual([
+      '/internal/analytics/layers',
+      '/internal/analytics/routes',
+      '/internal/analytics/summary',
+    ]);
+  });
+
+  it('resolves offline on a closed port', async () => {
+    process.env.GATEWAY_INTERNAL_URL = await closedPortUrl();
+    process.env.ANALYTICS_INTERNAL_URL = await closedPortUrl();
+    const health = await fetchSiteHealth();
+    expect(health.gateway.status).toBe('offline');
+    expect(health.analytics.status).toBe('offline');
+  });
+
+  it('resolves offline on HTTP 500', async () => {
+    const failing = await listen((_req, res) => {
+      res.statusCode = 500;
+      res.end('boom');
+    });
+    process.env.GATEWAY_INTERNAL_URL = failing;
+    process.env.ANALYTICS_INTERNAL_URL = failing;
+    const health = await fetchSiteHealth();
+    expect(health.gateway.status).toBe('offline');
+    expect(health.analytics.status).toBe('offline');
+  });
+
+  it('resolves offline within 600 ms when upstreams stall', async () => {
+    const stalled = await listen(() => {
+      /* never respond */
+    });
+    process.env.GATEWAY_INTERNAL_URL = stalled;
+    process.env.ANALYTICS_INTERNAL_URL = stalled;
+    const started = Date.now();
+    const health = await fetchSiteHealth();
+    expect(Date.now() - started).toBeLessThanOrEqual(600);
+    expect(health).toEqual({ gateway: { status: 'offline' }, analytics: { status: 'offline' } });
+  });
+
+  it('resolves offline immediately with zero network calls when env is unset', async () => {
+    delete process.env.GATEWAY_INTERNAL_URL;
+    delete process.env.ANALYTICS_INTERNAL_URL;
+    delete process.env.GATEWAY_HMAC_SECRET;
+    const spy = vi.spyOn(globalThis, 'fetch');
+    const started = Date.now();
+    const health = await fetchSiteHealth();
+    expect(Date.now() - started).toBeLessThan(100);
+    expect(spy).not.toHaveBeenCalled();
+    expect(health).toEqual({ gateway: { status: 'offline' }, analytics: { status: 'offline' } });
+  });
+});
