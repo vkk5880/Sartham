@@ -37,6 +37,11 @@ function ctx(roles: string[], extra: Partial<NavBuildContext> = {}): NavBuildCon
 const hrefs = (groups: ReturnType<typeof getAdminNavGroups>) => groups.flatMap((g) => g.items.map((i) => i.href));
 
 describe('getAdminCapabilities', () => {
+  it('seeds and enables the themes flag without custom collections', () => {
+    expect(BUILTIN_ADMIN_FEATURES.has('themes')).toBe(true);
+    expect(getAdminCapabilities({ collections: [], globals: [] }).enabledFeatures.has('themes')).toBe(true);
+  });
+
   it('pre-seeds the 8 flags', () => {
     expect([...ORIGINAL_FEATURES].sort()).toEqual(
       ['backups', 'custom-ext', 'migrator', 'plugins', 'schema-builder', 'theme-customizer', 'themes', 'undo'],
