@@ -71,7 +71,7 @@ Latency benchmarks, the full `go build`, the full `go test -race ./...` and the 
     - **Commit:** `chore(gateway): initialize pinned go 1.24 module and fail-closed config loader`
     - _Requirements: 2.1, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7_
     - _Plan: /docs/plans/milestone-v1-m5/task-5.0-module-and-supervisor-foundations/task-5.0.1-gateway-go-mod-and-config.md_
-  - [ ] 0.2 5.0.2 Disk and writeability guard and `SystemSettings` reader
+  - [x] 0.2 5.0.2 Disk and writeability guard and `SystemSettings` reader
     - **Files:** `/apps/gateway/internal/supervisor/disk.go`, `/apps/gateway/internal/supervisor/disk_unix.go`, `/apps/gateway/internal/supervisor/disk_windows.go`, `/apps/gateway/internal/supervisor/settings.go`, `/apps/gateway/internal/supervisor/disk_settings_test.go`. Check-only: `go.mod`, `go.sum`.
     - **Depends on (merge order only):** 0.1. Reads the M3 `SystemSettings` contract. **Wave:** 1. **Branch:** `wt/5.0.2`
     - **Tests first:** an injected free-space provider reports 200 MB, so `EnsureDiskHeadroom` fails with a descriptive error, and 2 GB on a writable temp dir passes. A read-only or missing directory fails the writeability probe. A temp SQLite `cms.db` seeded with `system_settings` (`384`, `2`, `3000`) returns those exact values and leaves no `-wal`, `-shm` or new file behind. A missing `cms.db` (no empty file created) and a missing table fall back to `512`, `0`, `5000`. Out-of-range values clamp to `128..8192`, `0..32` and `1000..60000`. A corrupt non-SQLite `cms.db` and an unreadable file (mode `0000`) fail closed with an error and never fall back. PostgreSQL errors redact credentials. The SQLSTATE `42P01` and `sql.ErrNoRows` cases map to the first-boot fallback.
