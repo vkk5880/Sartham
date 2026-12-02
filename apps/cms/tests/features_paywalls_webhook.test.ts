@@ -102,6 +102,18 @@ describe('billing lifecycle', () => {
     expect((await emailJobs()).length).toBe(jobsBefore);
   });
 
+  it('returns a retryable 503 and keeps no dedup row for events that cannot be resolved yet', async () => {
+    const before = await count('billing-events');
+    const orphan = event('subscription.deleted', { subscriptionId: 'sub_not_yet_stored' });
+    const res = await send(orphan);
+    expect(res.status).toBe(503);
+    expect(await count('billing-events')).toBe(before);
+    const noTier = event('checkout.completed', { paid: true, priceId: 'price_missing', subscriptionId: 'sub_notier' });
+    expect((await send(noTier)).status).toBe(503);
+    expect(await count('billing-events')).toBe(before);
+    expect((await subs()).length).toBe(0);
+  });
+
   it('a paid settlement creates the subscription, sets the user status, keeps roles and queues a welcome email', async () => {
     const periodEnd = Date.now() + 30 * 86_400_000;
     const body = event('checkout.completed', { paid: true, status: 'active', currentPeriodEnd: periodEnd });

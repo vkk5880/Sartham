@@ -353,3 +353,7 @@ Items found during implementation that belong to a later task or milestone go he
   ]
 }
 ```
+
+- Review follow-up (2026-12-02): webhook events that cannot be resolved yet (`checkout.completed` without user or tier, `subscription.updated/deleted` and `invoice.payment_failed` without a stored subscription) now roll back the dedup row and return a retryable 503, so the provider retries. Forms submit now rejects a missing or cross-site origin before loading Payload.
+- Review follow-up, not changed: the forms rate limit (`api/forms/submit`) and the setup rate limit (`api/setup`) use one shared bucket when `TRUST_PROXY_HEADERS`/`TRUST_PROXY` is unset, because a Next route handler has no connection address. The locked design trusts `x-forwarded-for` only with the flag, and the gateway overwrites that header. Gateway deployments must set `TRUST_PROXY_HEADERS=true`. Making that the default, or adding a connection-address source, is a deployment/design decision for a human.
+- Review follow-up, not changed: `publicHtmlCsp.ts` passes through responses that call `writeHead(status, headersObject)` unpatched. Needs a check against a real `next start` response on Next 16 standalone; cannot be done in this environment (no production build run). Changing the hook's interception design is out of scope here.

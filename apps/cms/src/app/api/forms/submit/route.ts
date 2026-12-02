@@ -78,6 +78,10 @@ async function readSiteSettings(payload: any): Promise<{ siteUrl?: string; siteN
 }
 
 export async function POST(request: Request): Promise<Response> {
+  // Cheap rejection before any database work. An origin that only the stored site URL allows is decided after the read.
+  const early = verifyFormCsrfOrigin(request);
+  if (!early.ok && early.reason !== 'origin-not-allowed') return json(403, { success: false, message: 'Forbidden.' });
+
   const payload = await getPayload({ config });
   const settings = await readSiteSettings(payload);
 
@@ -86,8 +90,8 @@ export async function POST(request: Request): Promise<Response> {
     return json(415, { success: false, message: 'Content-Type must be application/json.' });
   }
 
-  const early = checkFormRateLimit(clientKey(request, 'pre'));
-  if (!early.ok) return json(429, { success: false, message: 'Too many requests.' }, { 'Retry-After': String(early.retryAfter) });
+  const pre = checkFormRateLimit(clientKey(request, 'pre'));
+  if (!pre.ok) return json(429, { success: false, message: 'Too many requests.' }, { 'Retry-After': String(pre.retryAfter) });
 
   let raw: string;
   try {
