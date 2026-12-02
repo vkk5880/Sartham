@@ -1,7 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import fs from 'node:fs';
-import { createRequire } from 'node:module';
 import path from 'node:path';
 import { Transform } from 'node:stream';
 import { ZipArchive } from 'archiver';
@@ -13,6 +12,7 @@ import {
   type InternalBackupArchiveRecord,
 } from '@sartham/sdk/backups/backupContracts';
 import type { z } from 'zod';
+import { PAYLOAD_AUTH_CONTRACT } from '@/lib/auth/access';
 import { trackActiveWriter } from '@/lib/lifecycle/quiesce';
 import { getUploadsDir } from '@/lib/paths';
 import {
@@ -38,14 +38,6 @@ export const ZIP_COMPRESSION_LEVEL = 6;
 const CATALOG_FILE = 'catalog.json';
 const { O_RDONLY, O_NOFOLLOW } = fs.constants;
 
-const requireFromHere = createRequire(import.meta.url);
-function packageVersion(name: string): string {
-  try {
-    return String((requireFromHere(`${name}/package.json`) as { version?: string }).version ?? 'unknown');
-  } catch {
-    return 'unknown';
-  }
-}
 const CMS_VERSION = process.env.CMS_VERSION?.trim() || '1.0.0';
 
 // ---------------------------------------------------------------------------
@@ -322,7 +314,7 @@ export async function createFullBackupArchive(options: CreateFullBackupArchiveOp
         recoveryScope: 'db_and_local_uploads',
         driver,
         cmsVersion: CMS_VERSION,
-        payloadVersion: packageVersion('payload'),
+        payloadVersion: PAYLOAD_AUTH_CONTRACT.payloadVersion,
         createdAt: now.toISOString(),
         databaseFile,
         databaseSha256: db.sha256,
