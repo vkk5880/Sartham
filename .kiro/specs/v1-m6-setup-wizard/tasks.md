@@ -191,7 +191,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. `tests/
   - The first-boot service with DB singleton state, and the hardened `/api/setup` route.
   - _Requirements: 8.1-8.9, 9.1-9.8_
 
-  - [ ] 2.1 6.2.1 First-boot wizard orchestrator (`wizard.ts`)
+  - [x] 2.1 6.2.1 First-boot wizard orchestrator (`wizard.ts`)
     - **Files:** `/apps/cms/src/lib/setup/wizard.ts`, `/apps/cms/tests/setup_wizard_service.test.ts`.
     - **Depends on (merge order only):** 0.1, 0.2, 0.3, 1.3. Reads M1 (`Users`, `AuditLogs`, `SiteSettings`, `trackActiveWriter`) and M4 SQL dialect helpers. **Wave:** 1. **Branch:** `wt/6.2.1`
     - **Upstream not yet on main:** `seedData.ts` (1.3) and M3 `SiteSettings` if either is unmerged. The test stands in for `seedArchetypeData` with a test double and re-runs against the real seeder at the gate.
@@ -307,6 +307,9 @@ Items found during implementation that belong to a later task or milestone go he
 - **Task 1.3 / M2C test:** `tests/template_routes.test.ts` "no-ops cleanly when the gateway is unconfigured and never throws" fails on the base commit too (an unhandled `mockRejectedValue`). Owner: M2C.
 - **Task 1.3 / Postgres:** `setup_seed_data.test.ts` runs on SQLite only. The PostgreSQL transaction check needs `TEST_POSTGRES_URI` (unset here) and is covered at the checkpoint matrix (D14).
 - **Wave 0 gate (run on `v1-m2c-m6-completion`):** `lint` exit 0 (warnings only). `typecheck` has only the 3 M2D errors listed under Task 0.2; the 5 `@/lib/setup/lockfile` errors are gone. Targeted vitest: 14 of 15 files pass; `tests/cms_mode.test.ts` "live gate" fails because `pnpm --filter cms build` stops on the same 3 M2D type errors (the lockfile build failure is gone). `pnpm check:licenses` exit 0. `pnpm check:workspace` fails only on `Node >= 24` (sandbox has Node 22.23.4). No schema drift: M6 adds no collection or field, so no migration, `payload-types.ts` or `importMap.js` change.
+- **Task 2.1 / M1 `AuditLogs.action` enum:** the M1 collection allows only `create`, `update`, `delete`, `login`, `quiesce` and `rollback`. Adding `first_boot_setup_completed` and `setup_replay_blocked` would change an M1 collection and need a migration, so the event names go in `diffJson.event` (as Requirement 8.8 states) with `action: 'create'` for completion and `action: 'login'` for the blocked replay. Actor ids come from the trusted `systemActorId` context (`system:first-boot-setup`, `anonymous`), so no admin id is stored. Owner (M1) may add dedicated enum values with a migration later.
+- **Task 2.1 / legacy installs:** a DB that has users but no `setup:singleton_state` record reports installed with `archetype: 'editorial-newsroom'` in the status metadata, because `InstalledLockMetadataSchema` requires an archetype and none is recorded. It is never reseeded and `.installed` is not rewritten in that case.
+- **Task 2.1 / singleton state writes:** the claim and the `installed` transition are compare-and-set raw SQL statements on `payload_kv` (bound parameters only), because Payload's `payload.kv` API cannot join a transaction or compare-and-set. `getSetupStatus` also calls `getOrCreateBootstrapToken()` while uninstalled so the token is created and printed on first boot.
 
 ## Notes
 
