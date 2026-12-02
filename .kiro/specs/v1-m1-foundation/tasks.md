@@ -390,8 +390,8 @@ The plan files under `/docs/plans/milestone-v1-m1/` stay authoritative for step-
     - _Requirements: 29.1-29.12_
     - _Plan: /docs/plans/milestone-v1-m1/task-1.5-core-collections-jobs/task-1.5.8-live-mode-auth-standalone-gate.md_
 
-- [-] 1.6 Quiesce lifecycle
-  - [ ] 1.6.1 Writer lifecycle tracker
+- [x] 1.6 Quiesce lifecycle
+  - [x] 1.6.1 Writer lifecycle tracker
     - **Files:** `/apps/cms/src/lib/lifecycle/quiesce.ts`, `/apps/cms/tests/lifecycle-quiesce.test.ts`.
     - **Depends on:** 1.5.5, 1.5.6b. **Branch:** `wt/1.6.1`
     - **Tests first:** `trackActiveWriter` takes `activeWriters` from `0` to `1` during an async commit and back to `0` after resolve or reject. With `setQuiescing(true)` it rejects at once with `QuiescingError` (`503`, `NODE_QUIESCING`, `retryable`) without running the callback. `allowDuringQuiesce: true` admits leased-job work. `assertPrimaryWriterAllowed()` admits the SQLite primary and any Postgres worker and rejects a secondary SQLite worker with `NonPrimaryWriterError` (`503`, `NON_PRIMARY_WRITER`), also through `trackActiveWriter` without running the callback. `drainWriters` resolves `true` when writers finish and `false` on timeout, leaking no timer.
@@ -402,7 +402,7 @@ The plan files under `/docs/plans/milestone-v1-m1/` stay authoritative for step-
     - _Requirements: 30.1-30.10_
     - _Plan: /docs/plans/milestone-v1-m1/task-1.6-internal-quiesce-shutdown/task-1.6.1-writer-lifecycle-tracker.md_
 
-  - [ ] 1.6.1a Writer admission wiring
+  - [x] 1.6.1a Writer admission wiring
     - **Files:** `/apps/cms/src/lib/lifecycle/quiesce.ts`, `/apps/cms/src/lib/jobs/lease.ts`, `/apps/cms/src/app/api/health/route.ts`, `/apps/cms/src/payload.config.ts`, `/apps/cms/tests/lifecycle-quiesce-wiring.test.ts`.
     - **Depends on:** 1.6.1, 1.5.4a, 1.5.7. **Branch:** `wt/1.6.1a`
     - **Tests first:** Payload create, update and delete (REST and Local API) raise `getActiveWritersCount()` through commit settlement, reject with `503` when quiescing or on a secondary SQLite worker, and still count writes with `disableTransaction: true`. `claimNextJob` returns `null` when quiescing; leased job steps, `renewLease`, `checkpointJob` and completion, failure and cancellation run inside `trackActiveWriter(..., { allowDuringQuiesce: true })` and decrement cleanly. `GET /api/health` returns `200` normally and `503` with `draining: true` and `reason: 'draining'` once `setQuiescing(true)` is called. The `SIGTERM` handler calls `setQuiescing(true)` and `drainWriters`, exits `0` when drained and `1` on timeout, and registers once with no listener leak.
@@ -413,7 +413,7 @@ The plan files under `/docs/plans/milestone-v1-m1/` stay authoritative for step-
     - _Requirements: 31.1-31.10_
     - _Plan: /docs/plans/milestone-v1-m1/task-1.6-internal-quiesce-shutdown/task-1.6.1a-writer-admission-wiring.md_
 
-  - [ ] 1.6.2 Internal quiesce endpoint
+  - [x] 1.6.2 Internal quiesce endpoint
     - **Files:** `/apps/cms/src/app/api/internal/quiesce/route.ts`, `/apps/cms/src/lib/lifecycle/quiesce.ts`, `/apps/cms/tests/quiesce-route.test.ts`.
     - **Depends on:** 1.6.1a, 1.4.2a. **Branch:** `wt/1.6.2`
     - **Tests first:** every response (`200`, `400`, `401`, `403`, `413`, `504`) has `Cache-Control: no-store`. Missing, invalid, replayed, wrong-purpose signatures and an unset or weak `INTERNAL_HMAC_SECRET` give `401`. Non-loopback caller metadata gives `403`. Bodies over `16384` bytes give `413` before HMAC or JSON parsing. Malformed JSON or a non-finite `timeoutMs` gives `400`. A valid call sets `isQuiescing()`, clamps `timeoutMs` to `100..30000`, drains and returns `200 { drained: true, activeWriters: 0, workerPort, workerIndex, uptime }`. Concurrent calls coalesce onto one drain promise. A drain timeout returns `504 { drained: false, error, activeWriters, workerPort, workerIndex }`, keeps `isQuiescing()` true, keeps `/api/health` at `503` and write admission closed.
@@ -424,7 +424,7 @@ The plan files under `/docs/plans/milestone-v1-m1/` stay authoritative for step-
     - _Requirements: 32.1-32.11_
     - _Plan: /docs/plans/milestone-v1-m1/task-1.6-internal-quiesce-shutdown/task-1.6.2-hmac-quiesce-endpoint.md_
 
-  - [ ] 1.6.3 Multi-worker quiesce and SIGTERM gate
+  - [x] 1.6.3 Multi-worker quiesce and SIGTERM gate
     - **Files:** `/apps/cms/tests/quiesce.test.ts` (tests only).
     - **Depends on:** 1.6.2, 1.6.1a, 1.5.4a. **Branch:** `wt/1.6.3`
     - **Tests first:** spawn Worker 0 (primary) and Worker 1 on dynamic ports against a migrated temp SQLite DB (and an isolated `TEST_POSTGRES_URI` database or schema when set). Both report `200` and `draining: false`; Worker 0 admits writes and Worker 1 rejects secondary SQLite admission. With an in-flight write and an active job lease on Worker 0, a signed (`quiesce`) `POST /api/internal/quiesce` flips its health to `503` with `draining: true`, new writes return `503`, `claimNextJob` returns `null`, in-flight transactions and job steps commit with zero aborts, and the call returns `200 { drained: true, activeWriters: 0 }`. A real `SIGTERM` on a worker with an in-flight write commits the transaction and exits `0`. An in-flight writer outlasting `timeoutMs` of `200` to `500` ms gives `504` with health staying `503` and admission closed.
@@ -469,8 +469,8 @@ The plan files under `/docs/plans/milestone-v1-m1/` stay authoritative for step-
     - _Requirements: 36.1-36.10_
     - _Plan: /docs/plans/milestone-v1-m1/task-1.7-duckdb-parquet-telemetry/task-1.7.3-analytics-cli-benchmark.md_
 
-- [ ] 1.8 Gate verification
-  - [ ] 1.8.1 Milestone verification runner
+- [x] 1.8 Gate verification
+  - [x] 1.8.1 Milestone verification runner
     - **Files:** `/scripts/verify-milestone-v1.ts`, plus a test file `/scripts/verify-milestone-v1.test.ts` for the pure helpers (the plan names none; `node:test` through `tsx`).
     - **Depends on:** 1.6.3, 1.7.3. **Branch:** `wt/1.8.1`
     - **Tests first:** running `pnpm tsx scripts/verify-milestone-v1.ts` before the file exists fails. Helper tests: `scanStandaloneForLeaks(root)` reports `data/`, `starters/`, `spikes/`, `.env*`, `.db`, `.sqlite`, `.pem`, `.key` outside `node_modules`; `runOutputsCompletenessAudit(targetPath?)` fails for a missing task ID, out-of-order heading, content under 20 characters, a fenced code block, a local URI scheme or host path, and the placeholders `_No tasks verified yet`, `TBD`, `TODO`, `[exact...]` (use temp fixtures; never edit the real file); an explicit suite file that is missing fails Gate 7; any failing gate exits `1` naming the gate.
@@ -481,7 +481,7 @@ The plan files under `/docs/plans/milestone-v1-m1/` stay authoritative for step-
     - _Requirements: 37.1-37.15_
     - _Plan: /docs/plans/milestone-v1-m1/task-1.8-gate-verification/task-1.8.1-milestone-verification-runner.md_
 
-- [ ] 2. Checkpoint 1 - Milestone V1-M1 sign-off
+- [x] 2. Checkpoint 1 - Milestone V1-M1 sign-off
   - **Depends on:** every sub-task above merged into `main`. Run on `main` in the primary working tree (Gate 9 reads the git-ignored `/docs/`).
   - **Prepare the environment:** set the required integration variables in the same PowerShell session, for example `$env:TEST_POSTGRES_URI = '<isolated test database URI, different from DATABASE_URI and DATABASE_URL>'` and `$env:INTERNAL_HMAC_SECRET = '<32+ character test secret>'`. No skip flag exists.
   - **Run the gate:** `pnpm tsx scripts/verify-milestone-v1.ts`. It must exit `0` and print `✔ CHECKPOINT 1 FULLY VALIDATED: All Milestone V1-M1 criteria met.` Keep the terminal output as proof. This run covers the post-CMS `scripts/test-workspace.ts` rerun (Requirement 4.10).
