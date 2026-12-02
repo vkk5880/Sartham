@@ -204,7 +204,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. `tests/
     - **Commit:** `feat(setup): implement wizard orchestrator with bootstrap token, DB singleton state, transaction, and post-commit purge`
     - _Requirements: 8.1-8.9, 14.2_
     - _Plan: /docs/plans/milestone-v1-m6/task-6.2-setup-api-and-lockout/task-6.2.1-wizard-orchestrator-service.md_
-  - [ ] 2.2 6.2.2 Hardened `GET`/`POST /api/setup` with replay audit
+  - [x] 2.2 6.2.2 Hardened `GET`/`POST /api/setup` with replay audit
     - **Files:** `/apps/cms/src/app/api/setup/route.ts`, `/apps/cms/tests/setup_api_route.test.ts`.
     - **Depends on (merge order only):** 2.1 (reads `getSetupStatus`, `executeFirstBootSetup`, `recordSetupReplayBlocked`, `SetupBootstrapTokenError`). Reads M1 (`getPayload`, `readBoundedRequestBody`, `QuiescingError`, `NonPrimaryWriterError`). **Wave:** 1. **Branch:** `wt/6.2.2`
     - **Upstream not yet on main:** `wizard.ts` (2.1) if unmerged. The test stands in for the service module.
