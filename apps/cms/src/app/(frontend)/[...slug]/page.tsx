@@ -36,7 +36,7 @@ interface PublicPage {
 }
 
 /**
- * Validated site origin. Never derived from request headers. Localhost is allowed only outside the
+ * Validated site origin, taken from settings or env only, never from the request. Localhost is allowed only outside the
  * production runtime, and malformed non-empty values always throw.
  */
 function resolveValidatedSiteUrl(settingsUrl: unknown): string {
