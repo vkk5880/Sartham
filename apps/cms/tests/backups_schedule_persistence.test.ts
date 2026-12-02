@@ -30,7 +30,7 @@ import {
 import { registerBackupStorageDriver, resetBackupStorageDrivers } from '@/lib/backups/storageRegistry';
 
 let h: PayloadHarness;
-const keyEnv = { BACKUP_ENCRYPTION_KEY: 'k'.repeat(40) } as NodeJS.ProcessEnv;
+const keyEnv = { BACKUP_ENCRYPTION_KEY: 'k'.repeat(40) } as unknown as NodeJS.ProcessEnv;
 const s3 = { region: 'auto', bucket: 'site-backups', prefix: 'site-a/', endpoint: 'https://r2.example.com' };
 const creds = { accessKeyId: 'AKIAEXAMPLE', secretAccessKey: 'super-secret-value' };
 
@@ -56,7 +56,7 @@ describe('secret crypto', () => {
     expect(a).not.toBe(b);
     expect(Buffer.from(a.split(':')[1]!, 'base64url')).toHaveLength(12);
     expect(decryptDriverCredentials(a, keyEnv)).toEqual(creds);
-    const fallback = { PAYLOAD_SECRET: 'p'.repeat(40) } as NodeJS.ProcessEnv;
+    const fallback = { PAYLOAD_SECRET: 'p'.repeat(40) } as unknown as NodeJS.ProcessEnv;
     expect(decryptS3Credentials(encryptS3Credentials(creds, fallback), fallback)).toEqual(creds);
     expect(deriveBackupEncryptionKey(keyEnv)).toHaveLength(32);
     expect(BACKUP_CREDENTIALS_AAD).toBe('sartham-cms:backup-driver-credentials:v1');
@@ -69,8 +69,8 @@ describe('secret crypto', () => {
     ct[0]! ^= 1;
     const tampered = [parts[0], parts[1], parts[2], ct.toString('base64url')].join(':');
     expect(() => decryptDriverCredentials(tampered, keyEnv)).toThrow(BackupCredentialDecryptError);
-    expect(() => decryptDriverCredentials(env, { BACKUP_ENCRYPTION_KEY: 'x'.repeat(40) } as NodeJS.ProcessEnv)).toThrow(BackupCredentialDecryptError);
-    expect(() => encryptDriverCredentials(creds, {} as NodeJS.ProcessEnv)).toThrow(BackupCryptoConfigError);
+    expect(() => decryptDriverCredentials(env, { BACKUP_ENCRYPTION_KEY: 'x'.repeat(40) } as unknown as NodeJS.ProcessEnv)).toThrow(BackupCredentialDecryptError);
+    expect(() => encryptDriverCredentials(creds, {} as unknown as NodeJS.ProcessEnv)).toThrow(BackupCryptoConfigError);
     try {
       decryptDriverCredentials(tampered, keyEnv);
     } catch (e) {
@@ -81,7 +81,7 @@ describe('secret crypto', () => {
   it('prefers stored credentials, falls back to S3 env for s3, otherwise none', () => {
     const stored = encryptDriverCredentials(creds, keyEnv);
     expect(resolveEffectiveDriverCredentials({ storageDriverId: 's3', encryptedCredentials: stored }, keyEnv).credentialSource).toBe('encrypted');
-    const env = { ...keyEnv, S3_ACCESS_KEY_ID: 'ENVKEY', S3_SECRET_ACCESS_KEY: 'ENVSECRET' } as NodeJS.ProcessEnv;
+    const env = { ...keyEnv, S3_ACCESS_KEY_ID: 'ENVKEY', S3_SECRET_ACCESS_KEY: 'ENVSECRET' } as unknown as NodeJS.ProcessEnv;
     expect(resolveEffectiveS3Credentials(undefined, env)).toEqual({ credentials: { accessKeyId: 'ENVKEY', secretAccessKey: 'ENVSECRET' }, credentialSource: 'env' });
     expect(resolveEffectiveDriverCredentials({ storageDriverId: 'gcs' }, env).credentialSource).toBe('none');
     expect(buildPublicCredentialStatus({ storageDriverId: 's3' }, env)).toEqual({ hasCredentials: true, credentialSource: 'env' });
