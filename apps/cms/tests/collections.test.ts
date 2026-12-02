@@ -73,7 +73,11 @@ describe('core collection invariants', () => {
 
   it('Pages and Posts keep drafts and JSON blocks', () => {
     for (const c of [Pages, Posts]) expect((c.versions as any)?.drafts).toBeTruthy();
-    expect(field(Pages, 'blocks').type).toBe('json');
+    // 2C.3.10: `blocks` uses `blockReferences` but is stored as one JSON column (blocksAsJSON, no pages_blocks_* tables).
+    const blocks = field(Pages, 'blocks');
+    expect(blocks.type).toBe('blocks');
+    expect(blocks.custom?.blocksAsJSON).toBe(true);
+    expect(blocks.blocks).toEqual([]);
   });
 
   it('Jobs has the lease fields, claim index and terminal hook', () => {
