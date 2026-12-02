@@ -4,9 +4,13 @@ import sharp from 'sharp';
 import { buildConfig } from 'payload';
 import type { Config } from 'payload';
 import { AuditLogs } from '@/collections/AuditLogs';
+import { CustomEntries } from '@/collections/CustomEntries';
+import { CustomEntryUniqueKeys } from '@/collections/CustomEntryUniqueKeys';
+import { CustomSchemas } from '@/collections/CustomSchemas';
 import { Jobs } from '@/collections/Jobs';
 import { Media } from '@/collections/Media';
 import { PendingApprovals } from '@/collections/PendingApprovals';
+import { PluginRecords } from '@/collections/PluginRecords';
 import { Pages } from '@/collections/Pages';
 import { Posts } from '@/collections/Posts';
 import { TemplateRoutes } from '@/collections/TemplateRoutes';
@@ -100,6 +104,9 @@ export const CORE_COLLECTIONS = [Users, Media, Pages, Posts, AuditLogs, PendingA
 /** V1-M3 first-party collections. Plugin collections (forms, form-submissions) come from their plugins. */
 export const M3_COLLECTIONS = [NavigationMenus, SubscriptionTiers, Subscriptions, BillingEvents];
 
+/** V1-M4 Door 1 collections. Registration does not mount any admin route (see `MOUNTED_ADMIN_ROUTES`). */
+export const M4_COLLECTIONS = [CustomSchemas, CustomEntries, CustomEntryUniqueKeys, PluginRecords];
+
 export default buildConfig({
   ...getBasePayloadConfig(),
   admin: {
@@ -118,7 +125,7 @@ export default buildConfig({
       },
     },
   },
-  collections: applyPayloadLifecycleHooks([...CORE_COLLECTIONS, ...M3_COLLECTIONS]),
+  collections: applyPayloadLifecycleHooks([...CORE_COLLECTIONS, ...M3_COLLECTIONS, ...M4_COLLECTIONS]),
   globals: [ThemeTokens, SiteSettings, SystemSettings, Header, Footer, SeoSettings, BillingSettings, EmailSettings],
   plugins: [createCmsPuckPlugin(), createInlineVisualEditorPlugin(), createCmsFormsPlugin(), createCmsSeoPlugin()],
 });
