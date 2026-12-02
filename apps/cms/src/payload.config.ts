@@ -12,6 +12,12 @@ import { Pages } from '@/collections/Pages';
 import { Posts } from '@/collections/Posts';
 import { Users } from '@/collections/Users';
 import { getDatabaseAdapter, runDatabasePreflight } from '@/db';
+import {
+  applyPayloadLifecycleHooks,
+  registerGracefulShutdownHandlers,
+  wrapPayloadDbWithQuiesceAdmission,
+  wrapPayloadLocalWriteMethods,
+} from '@/lib/lifecycle/quiesce';
 
 const MIN_SECRET_LENGTH = 32;
 // Deterministic bootstrap value for local development and tests only. Never used in production.
@@ -43,11 +49,24 @@ export async function onInitDatabasePreflight(): Promise<void> {
   runDatabasePreflight();
 }
 
+/** Runtime init: storage preflight, writer admission wrapping, and the one `SIGTERM` drain handler. */
+export async function onInitLifecycle(args?: { payload?: unknown }): Promise<void> {
+  await onInitDatabasePreflight();
+  if (process.env.NEXT_PHASE === 'phase-production-build') return;
+  const payload = args?.payload as { db?: object } | undefined;
+  if (payload) {
+    if (payload.db) wrapPayloadDbWithQuiesceAdmission(payload.db);
+    wrapPayloadLocalWriteMethods(payload);
+  }
+  // Vitest must never get a process-level signal handler that exits the runner.
+  if (!process.env.VITEST) registerGracefulShutdownHandlers();
+}
+
 export function getBasePayloadConfig(): Pick<Config, 'db' | 'editor' | 'onInit' | 'secret' | 'sharp' | 'typescript'> {
   return {
     db: getDatabaseAdapter(),
     editor: lexicalEditor(),
-    onInit: onInitDatabasePreflight,
+    onInit: (payload) => onInitLifecycle({ payload }),
     secret: resolvePayloadSecret(),
     sharp,
     typescript: { outputFile: path.resolve(dirname, 'payload-types.ts') },
@@ -60,5 +79,5 @@ export const CORE_COLLECTIONS = [Users, Media, Pages, Posts, AuditLogs, PendingA
 export default buildConfig({
   ...getBasePayloadConfig(),
   admin: { user: Users.slug },
-  collections: CORE_COLLECTIONS,
+  collections: applyPayloadLifecycleHooks(CORE_COLLECTIONS),
 });

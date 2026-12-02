@@ -1,3 +1,5 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
+import type { CollectionConfig, Payload } from 'payload';
 import { getWorkerInfo } from '@/lib/worker';
 
 export const DEFAULT_DRAIN_TIMEOUT_MS = 8000;
@@ -79,21 +81,49 @@ function notifyIfDrained(s: WriterState): void {
   }
 }
 
-export async function trackActiveWriter<T>(fn: () => Promise<T> | T, options: TrackWriterOptions = {}): Promise<T> {
-  if (options.allowDuringQuiesce !== true && isQuiescing()) throw new QuiescingError();
-  assertPrimaryWriterAllowed();
+const allowance = new AsyncLocalStorage<{ allowDuringQuiesce: true }>();
 
+/** True inside `trackActiveWriter(..., { allowDuringQuiesce: true })` and everything it awaits. */
+export function isQuiesceAllowedInContext(): boolean {
+  return allowance.getStore()?.allowDuringQuiesce === true;
+}
+
+/**
+ * Takes a writer slot synchronously and returns an idempotent release function.
+ * Used where the slot must outlive one callback (a Payload transaction, a request).
+ */
+export function beginWriter(options: TrackWriterOptions = {}): () => void {
+  if (options.allowDuringQuiesce !== true && !isQuiesceAllowedInContext() && isQuiescing()) throw new QuiescingError();
+  assertPrimaryWriterAllowed();
+  return acquireSlot();
+}
+
+function acquireSlot(): () => void {
   const s = state();
   const generation = s.generation;
   s.active += 1;
-  try {
-    return await fn();
-  } finally {
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
     // A reset starts a new generation; writers from the old one no longer own a slot.
     if (s.generation === generation) {
       s.active -= 1;
       notifyIfDrained(s);
     }
+  };
+}
+
+export async function trackActiveWriter<T>(fn: () => Promise<T> | T, options: TrackWriterOptions = {}): Promise<T> {
+  const allowed = options.allowDuringQuiesce === true || isQuiesceAllowedInContext();
+  if (!allowed && isQuiescing()) throw new QuiescingError();
+  assertPrimaryWriterAllowed();
+
+  const release = acquireSlot();
+  try {
+    return allowed ? await allowance.run({ allowDuringQuiesce: true }, fn) : await fn();
+  } finally {
+    release();
   }
 }
 
@@ -118,6 +148,11 @@ export function drainWriters(timeoutMs: number = DEFAULT_DRAIN_TIMEOUT_MS): Prom
   });
 }
 
+interface ShutdownState {
+  handler?: () => void;
+  inFlight?: Promise<boolean>;
+}
+
 /** Test isolation: clears the flag and counter and invalidates slots held by in-flight writers. */
 export function resetLifecycleState(): void {
   const s = state();
@@ -125,4 +160,303 @@ export function resetLifecycleState(): void {
   s.active = 0;
   setQuiescing(false);
   notifyIfDrained(s);
+  const shutdown = (globalThis as Record<symbol, ShutdownState | undefined>)[Symbol.for('sartham.cms.gracefulShutdown')];
+  if (shutdown) shutdown.inFlight = undefined;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Write admission wiring (task 1.6.1a)
+// ---------------------------------------------------------------------------------------------
+
+/** Requests that already passed admission. Nested operations that share the request are not re-checked. */
+const admittedRequests = new WeakSet<object>();
+const requestSlots = new WeakMap<object, { count: number; release: () => void }>();
+
+type AnyRequest = { transactionID?: unknown } | null | undefined;
+
+/** Throws `QuiescingError` or `NonPrimaryWriterError`. Requests admitted earlier and leased-job work keep going while draining. */
+export function assertWriteAdmissionAllowed(req?: AnyRequest): void {
+  if (req && typeof req === 'object' && admittedRequests.has(req)) return;
+  if (!isQuiesceAllowedInContext() && isQuiescing()) throw new QuiescingError();
+  assertPrimaryWriterAllowed();
+}
+
+/** Payload turns unknown errors into `500`. Admission failures must surface as retryable `503`. */
+async function toPayloadError(error: unknown): Promise<unknown> {
+  if (error instanceof QuiescingError || error instanceof NonPrimaryWriterError) {
+    const { APIError } = await import('payload');
+    return new APIError(error.message, error.status, { code: error.code, retryable: error.retryable }, true);
+  }
+  return error;
+}
+
+async function admit(req?: AnyRequest): Promise<void> {
+  try {
+    assertWriteAdmissionAllowed(req);
+  } catch (error) {
+    throw await toPayloadError(error);
+  }
+}
+
+const MUTATING_OPERATIONS = new Set(['create', 'update', 'delete']);
+
+type HookArgs = { operation?: string; req?: AnyRequest; data?: unknown; doc?: unknown; result?: unknown } & Record<string, unknown>;
+
+function enterRequest(req: AnyRequest): void {
+  if (!req || typeof req !== 'object') return;
+  const existing = requestSlots.get(req);
+  if (existing) {
+    existing.count += 1;
+    return;
+  }
+  admittedRequests.add(req);
+  requestSlots.set(req, { count: 1, release: acquireSlot() });
+}
+
+function leaveRequest(req: AnyRequest): void {
+  if (!req || typeof req !== 'object') return;
+  const slot = requestSlots.get(req);
+  if (!slot) return;
+  slot.count -= 1;
+  if (slot.count > 0) return;
+  requestSlots.delete(req);
+  slot.release();
+}
+
+export async function quiesceBeforeOperationHook(args: HookArgs): Promise<void> {
+  if (!args.operation || !MUTATING_OPERATIONS.has(args.operation)) return;
+  await admit(args.req);
+  enterRequest(args.req);
+}
+
+export async function quiesceBeforeChangeHook(args: HookArgs): Promise<unknown> {
+  await admit(args.req);
+  return args.data;
+}
+
+export async function quiesceAfterChangeHook(args: HookArgs): Promise<unknown> {
+  return args.doc;
+}
+
+export async function quiesceBeforeDeleteHook(args: HookArgs): Promise<void> {
+  await admit(args.req);
+}
+
+export async function quiesceAfterDeleteHook(args: HookArgs): Promise<unknown> {
+  return args.doc;
+}
+
+export async function quiesceAfterOperationHook(args: HookArgs): Promise<unknown> {
+  if (args.operation && MUTATING_OPERATIONS.has(args.operation)) leaveRequest(args.req);
+  return args.result;
+}
+
+export async function quiesceAfterErrorHook(args: HookArgs): Promise<void> {
+  leaveRequest(args.req);
+}
+
+const QUIESCE_HOOKS = {
+  beforeOperation: quiesceBeforeOperationHook,
+  beforeChange: quiesceBeforeChangeHook,
+  afterChange: quiesceAfterChangeHook,
+  beforeDelete: quiesceBeforeDeleteHook,
+  afterDelete: quiesceAfterDeleteHook,
+  afterOperation: quiesceAfterOperationHook,
+  afterError: quiesceAfterErrorHook,
+} as const;
+
+/**
+ * Adds the admission hooks to every collection. Admission and `beforeChange` run first so a rejected write
+ * never reaches other hooks; the release hooks run last. Idempotent.
+ */
+export function applyPayloadLifecycleHooks<T extends CollectionConfig>(collections: readonly T[]): T[] {
+  return collections.map((collection) => {
+    const hooks = { ...(collection.hooks ?? {}) } as Record<string, unknown[] | undefined>;
+    for (const [name, hook] of Object.entries(QUIESCE_HOOKS)) {
+      const list = hooks[name] ?? [];
+      if (list.includes(hook)) continue;
+      const trailing = name === 'afterOperation' || name === 'afterError' || name === 'afterChange' || name === 'afterDelete';
+      hooks[name] = trailing ? [...list, hook] : [hook, ...list];
+    }
+    return { ...collection, hooks: hooks as CollectionConfig['hooks'] };
+  });
+}
+
+type AsyncFn = (...args: any[]) => Promise<any>;
+type MutableDb = Record<string, unknown>;
+
+const wrappedDbs = new WeakSet<object>();
+const wrappedPayloads = new WeakSet<object>();
+
+/** Adapter methods that write without a transaction. They are counted, not rejected: admission happens in the hooks. */
+const DB_WRITE_METHODS = [
+  'create',
+  'createGlobal',
+  'createVersion',
+  'createGlobalVersion',
+  'updateOne',
+  'updateMany',
+  'updateGlobal',
+  'updateGlobalVersion',
+  'updateVersion',
+  'upsert',
+  'deleteOne',
+  'deleteMany',
+  'deleteVersions',
+] as const;
+
+async function transactionKey(id: unknown): Promise<string> {
+  return String(id instanceof Promise ? await id : id);
+}
+
+/**
+ * Keeps `activeWriters` raised from `beginTransaction` until `commitTransaction` or `rollbackTransaction`
+ * settles, so a drain cannot finish while a commit is still flushing. Writes outside a transaction
+ * (`disableTransaction: true`) are counted for the duration of the adapter call. Idempotent.
+ */
+export function wrapPayloadDbWithQuiesceAdmission<T extends object>(db: T): T {
+  const target = db as unknown as MutableDb;
+  if (wrappedDbs.has(db)) return db;
+  wrappedDbs.add(db);
+
+  const slots = new Map<string, () => void>();
+  const begin = target.beginTransaction as AsyncFn | undefined;
+  const commit = target.commitTransaction as AsyncFn | undefined;
+  const rollback = target.rollbackTransaction as AsyncFn | undefined;
+
+  if (typeof begin === 'function') {
+    target.beginTransaction = async (...args: unknown[]) => {
+      let release: () => void;
+      try {
+        release = beginWriter();
+      } catch (error) {
+        throw await toPayloadError(error);
+      }
+      try {
+        const id = await begin.apply(db, args);
+        if (id === null || id === undefined || id === false) release();
+        else slots.set(await transactionKey(id), release);
+        return id;
+      } catch (error) {
+        release();
+        throw error;
+      }
+    };
+  }
+
+  const settle = (original: AsyncFn | undefined) =>
+    typeof original === 'function'
+      ? async (id?: unknown, ...rest: unknown[]) => {
+          const key = await transactionKey(id);
+          try {
+            return await original.call(db, id, ...rest);
+          } finally {
+            const release = slots.get(key);
+            slots.delete(key);
+            release?.();
+          }
+        }
+      : undefined;
+  const settledCommit = settle(commit);
+  const settledRollback = settle(rollback);
+  if (settledCommit) target.commitTransaction = settledCommit;
+  if (settledRollback) target.rollbackTransaction = settledRollback;
+
+  for (const method of DB_WRITE_METHODS) {
+    const original = target[method] as AsyncFn | undefined;
+    if (typeof original !== 'function') continue;
+    target[method] = async (...args: unknown[]) => {
+      const req = (args[0] as { req?: { transactionID?: unknown } } | undefined)?.req;
+      // Inside a transaction or an admitted request the surrounding slot already covers this call.
+      if (req && (req.transactionID || admittedRequests.has(req))) return original.apply(db, args);
+      const release = acquireSlot();
+      try {
+        return await original.apply(db, args);
+      } finally {
+        release();
+      }
+    };
+  }
+  return db;
+}
+
+const LOCAL_WRITE_METHODS = ['create', 'update', 'delete', 'duplicate', 'updateGlobal', 'restoreVersion', 'restoreGlobalVersion'] as const;
+
+/** Tracks each Local API write from admission to the end of its commit. Idempotent. */
+export function wrapPayloadLocalWriteMethods<T extends Pick<Payload, 'db'> | object>(payload: T): T {
+  if (wrappedPayloads.has(payload)) return payload;
+  wrappedPayloads.add(payload);
+  const target = payload as unknown as MutableDb;
+  for (const method of LOCAL_WRITE_METHODS) {
+    const original = target[method] as AsyncFn | undefined;
+    if (typeof original !== 'function') continue;
+    target[method] = async (...args: unknown[]) => {
+      const req = (args[0] as { req?: object } | undefined)?.req;
+      if (req && admittedRequests.has(req)) return original.apply(payload, args);
+      try {
+        // Once admitted, the call finishes even if the node starts draining before its hooks run.
+        return await trackActiveWriter(() => allowance.run({ allowDuringQuiesce: true }, () => original.apply(payload, args)));
+      } catch (error) {
+        throw await toPayloadError(error);
+      }
+    };
+  }
+  return payload;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Graceful shutdown
+// ---------------------------------------------------------------------------------------------
+
+export const DEFAULT_GRACEFUL_SHUTDOWN_TIMEOUT_MS = 8000;
+
+export function resolveGracefulShutdownTimeoutMs(): number {
+  const raw = process.env.DRAIN_TIMEOUT_MS?.trim();
+  if (!raw || !/^\d+$/.test(raw)) return DEFAULT_GRACEFUL_SHUTDOWN_TIMEOUT_MS;
+  const value = Number(raw);
+  return value >= 1 ? value : DEFAULT_GRACEFUL_SHUTDOWN_TIMEOUT_MS;
+}
+
+export interface GracefulShutdownOptions {
+  timeoutMs?: number;
+  /** Defaults to `process.exit`. Injected by signal tests so Vitest is never terminated. */
+  exit?: (code: number) => void;
+}
+
+const SHUTDOWN_KEY = Symbol.for('sartham.cms.gracefulShutdown');
+function shutdownState(): ShutdownState {
+  const g = globalThis as Record<symbol, unknown>;
+  return (g[SHUTDOWN_KEY] ??= {}) as ShutdownState;
+}
+
+/** Stops admitting writes, waits for in-flight writers, then exits `0` when drained or `1` on timeout. Repeat signals coalesce. */
+export function handleGracefulShutdownSignal(_signal: string = 'SIGTERM', options: GracefulShutdownOptions = {}): Promise<boolean> {
+  const shutdown = shutdownState();
+  if (shutdown.inFlight) return shutdown.inFlight;
+  setQuiescing(true);
+  const exit = options.exit ?? ((code: number) => process.exit(code));
+  const run = drainWriters(options.timeoutMs ?? resolveGracefulShutdownTimeoutMs()).then((drained) => {
+    exit(drained ? 0 : 1);
+    return drained;
+  });
+  shutdown.inFlight = run;
+  return run;
+}
+
+/** Registers one `SIGTERM` listener per process, however often it is called. */
+export function registerGracefulShutdownHandlers(options: GracefulShutdownOptions = {}): void {
+  const shutdown = shutdownState();
+  if (shutdown.handler) return;
+  const handler = () => {
+    void handleGracefulShutdownSignal('SIGTERM', options);
+  };
+  shutdown.handler = handler;
+  process.on('SIGTERM', handler);
+}
+
+export function unregisterGracefulShutdownHandlers(): void {
+  const shutdown = shutdownState();
+  if (shutdown.handler) process.removeListener('SIGTERM', shutdown.handler);
+  shutdown.handler = undefined;
+  shutdown.inFlight = undefined;
 }

@@ -3,14 +3,13 @@ import { getPayload } from 'payload';
 import config from '@/payload.config';
 import { checkDatabaseConnectivity, type DatabaseProbeTarget } from '@/db';
 import { assertSchemaCurrent } from '@/db/migrations';
+import { isQuiescing } from '@/lib/lifecycle/quiesce';
 import { getWorkerInfo, type WorkerInfo } from '@/lib/worker';
 
 export const dynamic = 'force-dynamic';
 
 const DEFAULT_PROBE_TIMEOUT_MS = 2000;
 const MAX_PROBE_TIMEOUT_MS = 30_000;
-/** Draining seam. The writer tracker (task 1.6.1) sets this flag. It stays `false` until then. */
-const QUIESCING_KEY = Symbol.for('sartham.cms.quiescing');
 
 type Reason =
   | 'ok'
@@ -21,10 +20,6 @@ type Reason =
   | 'worker_misconfigured';
 
 class ProbeTimeout extends Error {}
-
-function isQuiescing(): boolean {
-  return (globalThis as Record<symbol, unknown>)[QUIESCING_KEY] === true;
-}
 
 function resolveTimeoutMs(): number {
   const raw = process.env.HEALTH_PROBE_TIMEOUT_MS?.trim();
