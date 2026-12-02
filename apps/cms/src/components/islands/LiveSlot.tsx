@@ -79,7 +79,8 @@ export function validateLiveSlotWireKey(key: unknown): ValidatedLiveSlotWireKey 
   if (parts[0] === 'custom') {
     if (parts.length < 2 || parts.length > 3) return null;
     const name = parts[1] ?? '';
-    if (!WIRE_CUSTOM_NAME_RE.test(name)) return null;
+    // `custom` is reserved: `custom:custom:*` is never a valid slot name.
+    if (!WIRE_CUSTOM_NAME_RE.test(name) || name === 'custom') return null;
     if (parts.length === 3) {
       const args = parts[2] ?? '';
       if (!WIRE_ARGS_RE.test(args)) return null;
@@ -111,6 +112,8 @@ export function buildLiveSlotKey(input: BuildLiveSlotKeyInput): string | null {
     const built = encoded.length > 0 ? `custom:${name}:${encoded}` : `custom:${name}`;
     return validateLiveSlotWireKey(built) ? built : null;
   }
+  // `custom` is a reserved prefix, never a collection slug.
+  if (input.collection === 'custom') return null;
   const built = `${input.collection}:${input.field}:${input.id}`;
   return validateLiveSlotWireKey(built) ? built : null;
 }

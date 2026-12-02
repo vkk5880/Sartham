@@ -13,7 +13,7 @@ function safeScheme(value: unknown): ThemeColorScheme {
 
 /**
  * Builds the synchronous pre-paint script. An explicit `localStorage` choice wins over `defaultScheme`.
- * It never reads or writes cookies, so the public page stays cache-pure.
+ * It touches no request-bound state (only localStorage), so the public page stays cache-pure.
  */
 export function buildThemeModeInitScript(defaultScheme: ThemeColorScheme = 'auto'): string {
   const scheme = safeScheme(defaultScheme);
