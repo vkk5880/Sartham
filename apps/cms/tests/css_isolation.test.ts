@@ -47,8 +47,8 @@ async function compile(file: string): Promise<string> {
   const req = createRequire(import.meta.url);
   const twPath = realpathSync(req.resolve('@tailwindcss/postcss'));
   const twReq = createRequire(twPath);
-  const postcss = twReq('postcss') as typeof import('postcss').default;
-  const tailwind = req('@tailwindcss/postcss') as (opts?: object) => import('postcss').AcceptedPlugin;
+  const postcss = twReq('postcss') as (plugins: unknown[]) => { process: (css: string, opts: object) => Promise<{ css: string; warnings: () => unknown[] }> };
+  const tailwind = req('@tailwindcss/postcss') as (opts?: object) => unknown;
   const css = read(file);
   const candidates = ['bg-card', 'text-foreground', 'dark:bg-popover', 'rounded-lg', 'border', 'font-sans', 'font-mono'];
   const result = await postcss([tailwind({ optimize: false })]).process(
