@@ -103,7 +103,7 @@ export default async function PreviewHomePage() {
     visibility,
   );
   const mapped = hydrated.map((doc) => mapPayloadPostToArticle(doc, visibility));
-  const [leadArticle, ...articles] = mapped;
+  const articles = mapped.slice(1);
 
   const groups = new Map<string, HomeCategoryGroup>();
   for (const article of articles) {
@@ -123,8 +123,7 @@ export default async function PreviewHomePage() {
         <DockTargetMeta collection="posts" id={leadDoc.id} slug={leadDoc.slug ?? ''} isDraft={isDraft} />
       ) : null}
       <Home
-        leadArticle={leadArticle}
-        articles={articles}
+        articles={mapped}
         categoryGroups={[...groups.values()]}
         navigation={navigation}
         settings={settings}

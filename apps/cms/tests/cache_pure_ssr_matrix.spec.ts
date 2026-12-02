@@ -140,7 +140,7 @@ async function seed(): Promise<void> {
   const lockfile = (await import('../src/lib/setup/lockfile')) as {
     writeInstalledLockfileAtomic: (metadata: Record<string, unknown>) => Promise<unknown>
   }
-  await lockfile.writeInstalledLockfileAtomic({ installedAt: new Date().toISOString(), version: 1 })
+  await lockfile.writeInstalledLockfileAtomic({ installedAt: new Date().toISOString(), version: 1, archetype: 'editorial-newsroom', siteName: 'Sartham' })
 }
 
 async function waitReady(): Promise<void> {
