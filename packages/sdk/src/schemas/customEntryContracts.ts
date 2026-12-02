@@ -31,7 +31,7 @@ export const RESERVED_COLLECTION_SLUGS: readonly string[] = [
   'posts',
   'audit-logs',
   'pending-approvals',
-  'jobs',
+  'payload-jobs',
   'template-routes',
   'navigation-menus',
   'subscription-tiers',
