@@ -136,6 +136,7 @@ export interface User {
   name?: string | null;
   avatarUrl?: string | null;
   roles: ('superadmin' | 'editor' | 'member')[];
+  adminSkin?: ('default' | 'midnight' | 'paper' | 'contrast') | null;
   updatedAt: string;
   createdAt: string;
   email: string;
@@ -494,6 +495,7 @@ export interface UsersSelect<T extends boolean = true> {
   name?: T;
   avatarUrl?: T;
   roles?: T;
+  adminSkin?: T;
   updatedAt?: T;
   createdAt?: T;
   email?: T;
