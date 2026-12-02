@@ -198,9 +198,17 @@ const requestSlots = new WeakMap<object, { count: number; release: () => void }>
 
 type AnyRequest = { transactionID?: unknown } | null | undefined;
 
+/** Transactions admitted by `beginTransaction` and not yet committed or rolled back. */
+const admittedTransactions = new Set<string>();
+
 /** Throws `QuiescingError` or `NonPrimaryWriterError`. Requests admitted earlier and leased-job work keep going while draining. */
 export function assertWriteAdmissionAllowed(req?: AnyRequest): void {
-  if (req && typeof req === 'object' && admittedRequests.has(req)) return;
+  if (req && typeof req === 'object') {
+    if (admittedRequests.has(req)) return;
+    // Payload starts the transaction before the operation hooks run, so a drain may begin in between.
+    const id = req.transactionID;
+    if ((typeof id === 'string' || typeof id === 'number') && admittedTransactions.has(String(id))) return;
+  }
   if (!isQuiesceAllowedInContext() && isQuiescing()) throw new QuiescingError();
   assertPrimaryWriterAllowed();
 }
@@ -359,7 +367,11 @@ export function wrapPayloadDbWithQuiesceAdmission<T extends object>(db: T): T {
       try {
         const id = await begin.apply(db, args);
         if (id === null || id === undefined || id === false) release();
-        else slots.set(await transactionKey(id), release);
+        else {
+          const key = await transactionKey(id);
+          slots.set(key, release);
+          admittedTransactions.add(key);
+        }
         return id;
       } catch (error) {
         release();
@@ -377,6 +389,7 @@ export function wrapPayloadDbWithQuiesceAdmission<T extends object>(db: T): T {
           } finally {
             const release = slots.get(key);
             slots.delete(key);
+            admittedTransactions.delete(key);
             release?.();
           }
         }
