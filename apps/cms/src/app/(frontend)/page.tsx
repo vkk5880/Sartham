@@ -85,6 +85,8 @@ async function readSiteSettings(payload: PayloadInstance): Promise<Rec> {
 
 /** Fails closed: any error yields `unavailable`, never `fresh`. */
 async function detectFirstBootSetupState(payload: PayloadInstance): Promise<SetupState> {
+  // No DB probe at build time, so no onboarding banner is baked into static output.
+  if (process.env.NEXT_PHASE === 'phase-production-build') return 'installed'
   try {
     if (await isSystemInstalled()) return 'installed'
     // Local API default access: an anonymous read could hide existing users and report zero.
@@ -199,7 +201,7 @@ export default async function HomePage(_props?: HomePageProps) {
           data-testid="first-boot-onboarding-prompt"
           data-render-mode="always_bypass"
           role="region"
-          aria-label="First-time setup"
+          aria-label="First-boot setup"
           className="border-b border-border bg-accent px-4 py-3 text-center text-accent-foreground"
         >
           This site has not been set up yet.{' '}

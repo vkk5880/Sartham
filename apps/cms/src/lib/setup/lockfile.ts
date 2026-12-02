@@ -191,10 +191,56 @@ export async function writeFileAtomicStrict(
   await fsyncDirectory(dir);
 }
 
-/** `null` when absent. A corrupt, symlinked, non-regular or schema-invalid marker throws. */
-export async function readInstalledMetadata(): Promise<InstalledLockMetadata | null> {
-  await assertSafeDataDirIfPresent();
-  const raw = await readRegularFileUtf8Strict(getInstalledLockPath());
+function assertSafeDataDirIfPresentSync(dir: string): void {
+  let stat: fs.Stats;
+  try {
+    stat = fs.lstatSync(dir);
+  } catch (error) {
+    if (errCode(error) === 'ENOENT') return;
+    throw new SetupLockfileError('Setup data directory is not accessible.', { cause: error });
+  }
+  if (stat.isSymbolicLink()) {
+    try {
+      stat = fs.statSync(dir);
+    } catch (error) {
+      throw new SetupLockfileError('Setup data directory link is broken.', { cause: error });
+    }
+  }
+  if (!stat.isDirectory()) throw new SetupLockfileError('Setup data directory is not a directory.');
+}
+
+function readInstalledRawSync(filePath: string): string | null {
+  let stat: fs.Stats;
+  try {
+    stat = fs.lstatSync(filePath);
+  } catch (error) {
+    if (errCode(error) === 'ENOENT') return null;
+    throw new SetupLockfileError(`Cannot inspect ${path.basename(filePath)}.`, { cause: error });
+  }
+  if (!stat.isFile()) throw new SetupLockfileError(`${path.basename(filePath)} is not a regular file.`);
+  let fd: number | undefined;
+  try {
+    fd = fs.openSync(filePath, fs.constants.O_RDONLY | O_NOFOLLOW);
+    if (!fs.fstatSync(fd).isFile()) {
+      throw new SetupLockfileError(`${path.basename(filePath)} is not a regular file.`);
+    }
+    return fs.readFileSync(fd, { encoding: 'utf8' });
+  } catch (error) {
+    if (error instanceof SetupLockfileError) throw error;
+    if (errCode(error) === 'ENOENT') return null;
+    throw new SetupLockfileError(`Cannot read ${path.basename(filePath)}.`, { cause: error });
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
+  }
+}
+
+/**
+ * Synchronous marker read for `proxy.ts`, which must stay synchronous.
+ * `null` when absent. A corrupt, symlinked, non-regular or schema-invalid marker throws.
+ */
+export function readInstalledMetadataSync(): InstalledLockMetadata | null {
+  assertSafeDataDirIfPresentSync(getCmsDataDir());
+  const raw = readInstalledRawSync(getInstalledLockPath());
   if (raw === null) return null;
   let parsed: unknown;
   try {
@@ -205,6 +251,15 @@ export async function readInstalledMetadata(): Promise<InstalledLockMetadata | n
   const result = InstalledLockMetadataSchema.safeParse(parsed);
   if (!result.success) throw new SetupLockfileError('.installed failed schema validation.');
   return result.data;
+}
+
+export function isSystemInstalledSync(): boolean {
+  return readInstalledMetadataSync() !== null;
+}
+
+/** `null` when absent. A corrupt, symlinked, non-regular or schema-invalid marker throws. */
+export async function readInstalledMetadata(): Promise<InstalledLockMetadata | null> {
+  return readInstalledMetadataSync();
 }
 
 export async function isSystemInstalled(): Promise<boolean> {
