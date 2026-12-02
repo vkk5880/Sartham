@@ -123,3 +123,180 @@
   --font-sans: var(--admin-font-sans);
   --font-mono: var(--admin-font-mono);
 }
+
+/* @admin-skins:start */
+/* Per-user admin skins (4 skins x light/dark). data-admin-skin lives on <html> via RootLayout htmlProps. */
+:root[data-admin-skin="default"] {
+  --admin-background: oklch(1 0 0);
+  --admin-foreground: oklch(0.145 0 0);
+  --admin-card: oklch(1 0 0);
+  --admin-primary: oklch(0.205 0 0);
+  --admin-primary-foreground: oklch(0.985 0 0);
+  --admin-border: oklch(0.922 0 0);
+  --admin-input: oklch(0.922 0 0);
+  --admin-ring: oklch(0.708 0 0);
+}
+
+:root[data-admin-skin="midnight"] {
+  --admin-background: oklch(0.97 0.01 255);
+  --admin-foreground: oklch(0.22 0.04 260);
+  --admin-card: oklch(0.99 0.005 255);
+  --admin-card-foreground: oklch(0.22 0.04 260);
+  --admin-popover: oklch(0.99 0.005 255);
+  --admin-popover-foreground: oklch(0.22 0.04 260);
+  --admin-primary: oklch(0.3 0.06 260);
+  --admin-primary-foreground: oklch(0.98 0.005 255);
+  --admin-secondary: oklch(0.93 0.015 255);
+  --admin-secondary-foreground: oklch(0.3 0.06 260);
+  --admin-muted: oklch(0.93 0.015 255);
+  --admin-muted-foreground: oklch(0.5 0.04 260);
+  --admin-accent: oklch(0.93 0.015 255);
+  --admin-accent-foreground: oklch(0.3 0.06 260);
+  --admin-border: oklch(0.87 0.02 255);
+  --admin-input: oklch(0.87 0.02 255);
+  --admin-ring: oklch(0.55 0.08 260);
+}
+
+:root[data-admin-skin="paper"] {
+  --admin-background: oklch(0.975 0.015 85);
+  --admin-foreground: oklch(0.24 0.02 70);
+  --admin-card: oklch(0.99 0.01 85);
+  --admin-card-foreground: oklch(0.24 0.02 70);
+  --admin-popover: oklch(0.99 0.01 85);
+  --admin-popover-foreground: oklch(0.24 0.02 70);
+  --admin-primary: oklch(0.38 0.05 60);
+  --admin-primary-foreground: oklch(0.98 0.01 85);
+  --admin-secondary: oklch(0.94 0.02 85);
+  --admin-secondary-foreground: oklch(0.38 0.05 60);
+  --admin-muted: oklch(0.94 0.02 85);
+  --admin-muted-foreground: oklch(0.5 0.03 70);
+  --admin-accent: oklch(0.94 0.02 85);
+  --admin-accent-foreground: oklch(0.38 0.05 60);
+  --admin-border: oklch(0.88 0.025 85);
+  --admin-input: oklch(0.88 0.025 85);
+  --admin-ring: oklch(0.6 0.06 70);
+}
+
+:root[data-admin-skin="contrast"] {
+  --admin-background: oklch(1 0 0);
+  --admin-foreground: oklch(0 0 0);
+  --admin-card: oklch(1 0 0);
+  --admin-card-foreground: oklch(0 0 0);
+  --admin-popover: oklch(1 0 0);
+  --admin-popover-foreground: oklch(0 0 0);
+  --admin-primary: oklch(0 0 0);
+  --admin-primary-foreground: oklch(1 0 0);
+  --admin-secondary: oklch(0.93 0 0);
+  --admin-secondary-foreground: oklch(0 0 0);
+  --admin-muted: oklch(0.93 0 0);
+  --admin-muted-foreground: oklch(0.3 0 0);
+  --admin-accent: oklch(0.93 0 0);
+  --admin-accent-foreground: oklch(0 0 0);
+  --admin-border: oklch(0.3 0 0);
+  --admin-input: oklch(0.3 0 0);
+  --admin-ring: oklch(0 0 0);
+}
+
+/* Dark pairs at (0,2,0) are declared after the light :root[data-admin-skin] rules, so a light skin never overrides dark mode. */
+[data-admin-skin="default"][data-theme="dark"] {
+  --admin-background: oklch(0.145 0 0);
+  --admin-foreground: oklch(0.985 0 0);
+  --admin-card: oklch(0.205 0 0);
+  --admin-card-foreground: oklch(0.985 0 0);
+  --admin-popover: oklch(0.205 0 0);
+  --admin-popover-foreground: oklch(0.985 0 0);
+  --admin-primary: oklch(0.922 0 0);
+  --admin-primary-foreground: oklch(0.205 0 0);
+  --admin-secondary: oklch(0.269 0 0);
+  --admin-secondary-foreground: oklch(0.985 0 0);
+  --admin-muted: oklch(0.269 0 0);
+  --admin-muted-foreground: oklch(0.708 0 0);
+  --admin-accent: oklch(0.269 0 0);
+  --admin-accent-foreground: oklch(0.985 0 0);
+  --admin-border: oklch(1 0 0 / 10%);
+  --admin-input: oklch(1 0 0 / 15%);
+  --admin-ring: oklch(0.556 0 0);
+}
+
+[data-admin-skin="midnight"][data-theme="dark"] {
+  --admin-background: oklch(0.18 0.035 260);
+  --admin-foreground: oklch(0.96 0.01 255);
+  --admin-card: oklch(0.23 0.04 260);
+  --admin-card-foreground: oklch(0.96 0.01 255);
+  --admin-popover: oklch(0.23 0.04 260);
+  --admin-popover-foreground: oklch(0.96 0.01 255);
+  --admin-primary: oklch(0.85 0.06 255);
+  --admin-primary-foreground: oklch(0.2 0.04 260);
+  --admin-secondary: oklch(0.29 0.04 260);
+  --admin-secondary-foreground: oklch(0.96 0.01 255);
+  --admin-muted: oklch(0.29 0.04 260);
+  --admin-muted-foreground: oklch(0.72 0.03 255);
+  --admin-accent: oklch(0.29 0.04 260);
+  --admin-accent-foreground: oklch(0.96 0.01 255);
+  --admin-border: oklch(0.96 0.01 255 / 14%);
+  --admin-input: oklch(0.96 0.01 255 / 18%);
+  --admin-ring: oklch(0.65 0.08 255);
+}
+
+[data-admin-skin="paper"][data-theme="dark"] {
+  --admin-background: oklch(0.2 0.015 70);
+  --admin-foreground: oklch(0.95 0.015 85);
+  --admin-card: oklch(0.25 0.02 70);
+  --admin-card-foreground: oklch(0.95 0.015 85);
+  --admin-popover: oklch(0.25 0.02 70);
+  --admin-popover-foreground: oklch(0.95 0.015 85);
+  --admin-primary: oklch(0.86 0.05 80);
+  --admin-primary-foreground: oklch(0.22 0.02 70);
+  --admin-secondary: oklch(0.3 0.02 70);
+  --admin-secondary-foreground: oklch(0.95 0.015 85);
+  --admin-muted: oklch(0.3 0.02 70);
+  --admin-muted-foreground: oklch(0.72 0.03 80);
+  --admin-accent: oklch(0.3 0.02 70);
+  --admin-accent-foreground: oklch(0.95 0.015 85);
+  --admin-border: oklch(0.95 0.015 85 / 14%);
+  --admin-input: oklch(0.95 0.015 85 / 18%);
+  --admin-ring: oklch(0.65 0.05 75);
+}
+
+[data-admin-skin="contrast"][data-theme="dark"] {
+  --admin-background: oklch(0 0 0);
+  --admin-foreground: oklch(1 0 0);
+  --admin-card: oklch(0.1 0 0);
+  --admin-card-foreground: oklch(1 0 0);
+  --admin-popover: oklch(0.1 0 0);
+  --admin-popover-foreground: oklch(1 0 0);
+  --admin-primary: oklch(1 0 0);
+  --admin-primary-foreground: oklch(0 0 0);
+  --admin-secondary: oklch(0.2 0 0);
+  --admin-secondary-foreground: oklch(1 0 0);
+  --admin-muted: oklch(0.2 0 0);
+  --admin-muted-foreground: oklch(0.85 0 0);
+  --admin-accent: oklch(0.2 0 0);
+  --admin-accent-foreground: oklch(1 0 0);
+  --admin-border: oklch(0.85 0 0);
+  --admin-input: oklch(0.85 0 0);
+  --admin-ring: oklch(1 0 0);
+}
+
+/* Re-bind Payload native variables for each skin/mode so they resolve against the skin's --admin-* tokens. */
+:root[data-admin-skin],
+[data-admin-skin][data-theme="dark"] {
+  --theme-bg: var(--admin-background);
+  --theme-input-bg: var(--admin-input);
+  --theme-border-color: var(--admin-border);
+  --theme-text: var(--admin-foreground);
+  --theme-elevation-0: var(--admin-background);
+  --theme-elevation-50: color-mix(in oklch, var(--admin-background), var(--admin-foreground) 5%);
+  --theme-elevation-100: color-mix(in oklch, var(--admin-background), var(--admin-foreground) 10%);
+  --theme-elevation-150: color-mix(in oklch, var(--admin-background), var(--admin-foreground) 15%);
+  --theme-elevation-200: color-mix(in oklch, var(--admin-background), var(--admin-foreground) 20%);
+  --theme-elevation-300: color-mix(in oklch, var(--admin-background), var(--admin-foreground) 30%);
+  --theme-elevation-400: color-mix(in oklch, var(--admin-background), var(--admin-foreground) 40%);
+  --theme-elevation-500: color-mix(in oklch, var(--admin-background), var(--admin-foreground) 50%);
+  --theme-elevation-600: color-mix(in oklch, var(--admin-background), var(--admin-foreground) 60%);
+  --theme-elevation-700: color-mix(in oklch, var(--admin-background), var(--admin-foreground) 70%);
+  --theme-elevation-800: color-mix(in oklch, var(--admin-background), var(--admin-foreground) 80%);
+  --theme-elevation-900: color-mix(in oklch, var(--admin-background), var(--admin-foreground) 90%);
+  --theme-elevation-1000: var(--admin-foreground);
+}
+/* @admin-skins:end */
