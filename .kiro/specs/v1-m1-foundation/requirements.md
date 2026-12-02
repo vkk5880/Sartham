@@ -17,7 +17,7 @@ Reconciliations with workspace rules (these override the plan text):
 
 ## Glossary
 
-- **Workspace**: The pnpm 9.15.4 monorepo rooted at `/`, with Zone 1 `apps/*` and `packages/*`, Zone 2 `starters/*`, and Zone 3 `data/`.
+- **Workspace**: The pnpm 12.25.1 monorepo rooted at `/`, with Zone 1 `apps/*` and `packages/*`, Zone 2 `starters/*`, and Zone 3 `data/`.
 - **Locked_Manifest**: Any file in the locked-files set (`/package.json`, `/pnpm-lock.yaml`, `/pnpm-workspace.yaml`, `/.npmrc`, `/.gitignore`, `/tsconfig.base.json`, and the per-package manifests listed in the workspace `locked-files` rule).
 - **SDK**: The `@sartham/sdk` package in `/packages/sdk`.
 - **License_Guard**: The script `/scripts/check-theme-licenses.ts`.
@@ -62,7 +62,7 @@ _Plan: tasks 1.1.1 and the manifest portion of 1.1.2a._
 #### Acceptance Criteria
 
 1. WHEN the workspace scaffold task runs, THE Workspace_Verifier SHALL confirm that `/pnpm-workspace.yaml`, `/.npmrc`, `/package.json`, `/.gitignore` and `/tsconfig.base.json` exist and match their sources in `/docs/prebuiltfiles/` without writing to them.
-2. THE Workspace SHALL pin `pnpm` to exactly `9.15.4` through `packageManager: "pnpm@9.15.4"` and require Node `>=22.0.0`.
+2. THE Workspace SHALL pin `pnpm` to exactly `12.25.1` through `packageManager: "pnpm@12.25.1"` and require Node `>=22.0.0`.
 3. THE Workspace SHALL define the root scripts `dev`, `build`, `test`, `test:smoke`, `lint`, `typecheck`, `check:licenses` and `check:workspace`.
 4. THE `/.npmrc` SHALL set `shamefully-hoist=false`, `strict-peer-dependencies=false`, `auto-install-peers=true`, `engine-strict=true`, `dedupe-peer-dependents=true`, `link-workspace-packages=true` and `prefer-frozen-lockfile=true`.
 5. THE `/pnpm-workspace.yaml` SHALL include `apps/*`, `packages/*` and `spikes/*` and SHALL exclude `starters/**` and `data/**`.

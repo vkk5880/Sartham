@@ -6,7 +6,7 @@ inclusion: always
 
 ## Stack (exact pins, never widen)
 
-- Node `>=22.0.0`, pnpm `9.15.4`, TypeScript `5.7.2`, Vitest, `tsx`.
+- Node `>=22.0.0`, pnpm `12.25.1`, TypeScript `5.7.2`, Vitest, `tsx`.
 - Next.js `16.4.6` (`output: 'standalone'`), Payload `3.94.0`, React 19, Tailwind CSS v4, Zod `4.6.7`.
 - Go `1.24+` for `/apps/gateway` (module `github.com/sartham/gateway`) and `/apps/analytics` (module `github.com/sartham/analytics`).
 - SQLite WAL and PostgreSQL 17.
@@ -30,5 +30,5 @@ The full V1+V2 dependency graph is pre-resolved. These files are never hand-writ
 
 ## Environment
 
-- The dev machine runs Windows and PowerShell. Plan verify commands are written in bash, so translate them to PowerShell (e.g. `test "$(pnpm -v)" = "9.15.4"` becomes `if ((pnpm -v) -ne '9.15.4') { exit 1 }`).
+- The dev machine runs Windows and PowerShell. Plan verify commands are written in bash, so translate them to PowerShell (e.g. `test "$(pnpm -v)" = "12.25.1"` becomes `if ((pnpm -v) -ne '12.25.1') { exit 1 }`).
 - Use repo-relative paths that start with `/` in docs and reports. No `file:///` URIs or home paths.
