@@ -12,7 +12,7 @@ import {
   serializeJsonLd,
   type ProductJsonLdInput,
 } from '@/lib/seo/jsonLd'
-import { constructPageMetadata } from '@/lib/seo/metadata'
+import { resolveDynamicMetadata } from '@/features/seo/onRequest'
 
 export interface DynamicSlugPageProps {
   params: Promise<{ slug: string[] }>
@@ -23,7 +23,7 @@ const isRec = (v: unknown): v is Rec => typeof v === 'object' && v !== null && !
 
 /** Public page projection. Never selects anything the render path does not need. */
 const PAGE_SELECT = { id: true, title: true, slug: true, puckData: true, blocks: true, updatedAt: true } as const
-const META_SELECT = { id: true, title: true, slug: true, updatedAt: true } as const
+const META_SELECT = { id: true, title: true, slug: true, updatedAt: true, meta: true } as const
 
 interface PublicPage {
   id: string
@@ -31,11 +31,48 @@ interface PublicPage {
   slug: string
   puckData?: unknown
   blocks?: unknown
+  meta?: unknown
   updatedAt?: string
 }
 
-function siteUrl(): string {
-  return (process.env.NEXT_PUBLIC_SITE_URL || process.env.CMS_PUBLIC_URL || 'http://localhost:3000').replace(/\/+$/, '')
+/**
+ * Validated site origin. Never derived from request headers. Localhost is allowed only outside the
+ * production runtime, and malformed non-empty values always throw.
+ */
+function resolveValidatedSiteUrl(settingsUrl: unknown): string {
+  const candidates = [settingsUrl, process.env.NEXT_PUBLIC_SERVER_URL].filter(
+    (v): v is string => typeof v === 'string' && v.trim() !== '',
+  )
+  for (const raw of candidates) {
+    let url: URL
+    try {
+      url = new URL(raw.trim())
+    } catch {
+      throw new Error(`[SEO CONFIG ERROR] Invalid site URL: ${JSON.stringify(raw)}`)
+    }
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+      throw new Error(`[SEO CONFIG ERROR] Site URL must use http or https: ${JSON.stringify(raw)}`)
+    }
+    return `${url.origin}${url.pathname}`.replace(/\/+$/, '')
+  }
+  const productionRuntime = process.env.NODE_ENV === 'production' && process.env.NEXT_PHASE !== 'phase-production-build'
+  if (productionRuntime) {
+    throw new Error('[SEO CONFIG ERROR] SiteSettings.siteUrl or NEXT_PUBLIC_SERVER_URL must be set in production.')
+  }
+  return 'http://localhost:3000'
+}
+
+async function readGlobalSafe(payload: Payload, slug: string): Promise<Rec | undefined> {
+  try {
+    const g = await (payload as unknown as { findGlobal: (a: Rec) => Promise<Rec> }).findGlobal({
+      slug,
+      overrideAccess: false,
+      depth: 1,
+    })
+    return g && typeof g === 'object' ? g : undefined
+  } catch {
+    return undefined
+  }
 }
 
 /** Clean segments, or null for empty, traversal, encoded or separator-bearing segments. */
@@ -79,6 +116,7 @@ async function findPublishedPage(
     slug: typeof doc.slug === 'string' ? doc.slug : slug,
     puckData: doc.puckData,
     blocks: doc.blocks,
+    meta: doc.meta,
     updatedAt: typeof doc.updatedAt === 'string' ? doc.updatedAt : undefined,
   }
 }
@@ -140,11 +178,16 @@ async function resolvePage(
 }
 
 export async function generateMetadata({ params }: DynamicSlugPageProps): Promise<Metadata> {
-  const { page, segments } = await resolvePage(params, META_SELECT)
-  return constructPageMetadata({
-    page: { id: page.id, title: page.title, slug: segments.join('/'), updatedAt: page.updatedAt },
-    siteUrl: siteUrl(),
-    siteName: 'Sartham',
+  const { payload, page, segments } = await resolvePage(params, META_SELECT)
+  const [site, seo] = await Promise.all([readGlobalSafe(payload, 'site-settings'), readGlobalSafe(payload, 'seo-settings')])
+  const siteName = typeof site?.siteName === 'string' && site.siteName ? site.siteName : 'Sartham'
+  return resolveDynamicMetadata({
+    pathname: `/${segments.join('/')}`,
+    siteUrl: resolveValidatedSiteUrl(site?.siteUrl),
+    siteName,
+    doc: { title: page.title, slug: segments.join('/'), meta: page.meta, updatedAt: page.updatedAt },
+    seoDefaults: seo,
+    siteDefaults: site,
   })
 }
 
@@ -178,7 +221,8 @@ export default async function DynamicSlugPage({ params }: DynamicSlugPageProps) 
     draft: false,
   })
 
-  const base = siteUrl()
+  const site = await readGlobalSafe(payload, 'site-settings')
+  const base = resolveValidatedSiteUrl(site?.siteUrl)
   const path = `/${segments.join('/')}`
   const canonicalUrl = `${base}${path}`
   const product = productFrom(page.puckData, canonicalUrl, page.title)

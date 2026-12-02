@@ -96,7 +96,7 @@ async function readGlobalSafe(payload: Payload, slug: string): Promise<Rec | und
     const g = await (payload as unknown as { findGlobal: (a: Rec) => Promise<Rec> }).findGlobal({
       slug,
       overrideAccess: false,
-      depth: 0,
+      depth: 1,
     });
     return g && typeof g === 'object' ? g : undefined;
   } catch {
