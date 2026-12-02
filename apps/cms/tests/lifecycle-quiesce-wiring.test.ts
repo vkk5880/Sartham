@@ -220,6 +220,22 @@ describe('Payload mutations', () => {
     expect(getActiveWritersCount()).toBe(0);
   });
 
+  it('does not abort a REST-style operation whose transaction began before quiescing', async () => {
+    const id = await payload.db.beginTransaction();
+    const req = { transactionID: id };
+    setQuiescing(true);
+    // Payload runs beforeOperation after initTransaction, so this hook fires after the drain began.
+    await expect(quiesceBeforeOperationHook({ operation: 'create', req })).resolves.toBeUndefined();
+    await expect(quiesceBeforeChangeHook({ req, data: { a: 1 } })).resolves.toEqual({ a: 1 });
+    await quiesceAfterOperationHook({ operation: 'create', req, result: 1 });
+    await payload.db.commitTransaction(id);
+    expect(getActiveWritersCount()).toBe(0);
+    // A request with no admitted transaction is still refused.
+    await expect(quiesceBeforeOperationHook({ operation: 'create', req: { transactionID: 'unknown' } })).rejects.toMatchObject({
+      status: 503,
+    });
+  });
+
   it('lets an already-started write commit when quiescing begins mid-flight', async () => {
     const gate = deferred();
     const reached = deferred();
