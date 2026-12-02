@@ -15,6 +15,8 @@ import { createInlineVisualEditorPlugin } from '@/features/inline-editor/plugin'
 import { createCmsPuckPlugin } from '@/features/puck/plugin';
 import { createLexicalEditor } from '@/fields/lexicalEditor';
 import { getDatabaseAdapter, runDatabasePreflight } from '@/db';
+import { SiteSettings } from '@/globals/SiteSettings';
+import { SystemSettings } from '@/globals/SystemSettings';
 import { ThemeTokens } from '@/globals/ThemeTokens';
 import { registerBuiltInThemeManifest } from '@/lib/themes/scanner';
 import { editorialNewsroomManifest } from '@/themes/editorial-newsroom/theme.manifest';
@@ -102,6 +104,6 @@ export default buildConfig({
     },
   },
   collections: applyPayloadLifecycleHooks(CORE_COLLECTIONS),
-  globals: [ThemeTokens],
+  globals: [ThemeTokens, SiteSettings, SystemSettings],
   plugins: [createCmsPuckPlugin(), createInlineVisualEditorPlugin()],
 });
