@@ -12,7 +12,7 @@ import (
 const CachedResponseSchemaVersion = 1
 
 // DefaultMaxEntryBytes bounds one serialized entry.
-const DefaultMaxEntryBytes = 2 << 20
+const DefaultMaxEntryBytes = 10 << 20
 
 // L2 envelope errors.
 var (

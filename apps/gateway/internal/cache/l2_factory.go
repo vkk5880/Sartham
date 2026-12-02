@@ -9,7 +9,7 @@ import (
 type L2Config struct {
 	// ValkeyURL selects Mode A. Empty selects the Mode B disk store.
 	ValkeyURL string
-	// DataDir is $CMS_DATA_DIR. The disk store lives under <DataDir>/cache/l2.
+	// DataDir is $CMS_DATA_DIR. The disk store lives under <DataDir>/cache-l2.
 	DataDir    string
 	DiskMaxMB  int
 	MaxEntryMB int
@@ -30,5 +30,5 @@ func NewL2Store(cfg L2Config) (L2CacheStore, error) {
 	if disk <= 0 {
 		disk = 1 << 30
 	}
-	return NewDiskL2Store(filepath.Join(cfg.DataDir, "cache", "l2"), DiskL2Options{MaxDiskBytes: disk, MaxEntryBytes: maxEntry})
+	return NewDiskL2Store(filepath.Join(cfg.DataDir, "cache-l2"), DiskL2Options{MaxDiskBytes: disk, MaxEntryBytes: maxEntry})
 }
