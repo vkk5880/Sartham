@@ -159,15 +159,73 @@ export function canAcquireLease(
   return !isLeaseActive(leaseUntil, now);
 }
 
-/**
- * Runs one step of an already-leased job. It stays admitted while the node drains, so the step can finish
- * and `drainWriters` waits for it. Payload writes made inside the step are admitted the same way.
- */
-export function executeLeasedJobStep<T>(step: () => Promise<T> | T): Promise<T> {
-  return trackActiveWriter(step, { allowDuringQuiesce: true });
+export interface ExecuteLeasedJobStepInput<TResult> {
+  db: JobLeaseDb;
+  driver: LeaseDriver;
+  /** A job this worker holds, as returned by `claimNextJob`. */
+  job: LeasedJobRecord;
+  workerId: string;
+  /** When set, the lease is renewed every half duration while the step runs. */
+  leaseDurationMs?: number;
+  step: (job: LeasedJobRecord) => Promise<TResult> | TResult;
 }
 
-const tracked = <T>(run: () => Promise<T>): Promise<T> => executeLeasedJobStep(run);
+export interface ExecuteLeasedJobStepResult<TResult> {
+  /** The latest fenced record: the input job, or the last renewal. */
+  job: LeasedJobRecord;
+  result?: TResult;
+  error?: Error;
+}
+
+/**
+ * Runs one step of an already-leased job. The step stays admitted while the node drains, so it can finish
+ * and `drainWriters` waits for it; Payload writes made inside it are admitted the same way. A step error is
+ * returned, not thrown, so the caller decides between `failJob` and a retry. Lease conflicts are thrown.
+ */
+export async function executeLeasedJobStep<TResult>(
+  input: ExecuteLeasedJobStepInput<TResult>,
+): Promise<ExecuteLeasedJobStepResult<TResult>> {
+  const workerId = assertNonEmpty('workerId', input.workerId);
+  const { job } = input;
+  if (job.workerId !== workerId || typeof job.leaseToken !== 'string' || job.leaseToken.length === 0 || job.status !== 'processing') {
+    throw new JobLeaseConflictError();
+  }
+  const leaseDurationMs = input.leaseDurationMs === undefined ? undefined : assertLeaseDuration(input.leaseDurationMs);
+
+  return trackActiveWriter(
+    async () => {
+      let latest: LeasedJobRecord = job;
+      let renewal: Promise<void> = Promise.resolve();
+      let conflict: unknown;
+      const timer =
+        leaseDurationMs === undefined
+          ? undefined
+          : setInterval(() => {
+              renewal = renewal.then(async () => {
+                try {
+                  latest = await renewLease({ db: input.db, driver: input.driver, jobId: job.id, workerId, leaseToken: job.leaseToken!, leaseDurationMs });
+                } catch (error) {
+                  conflict ??= error;
+                }
+              });
+            }, Math.max(1, Math.floor(leaseDurationMs / 2)));
+      let outcome: { result?: TResult; error?: Error };
+      try {
+        outcome = { result: await input.step(job) };
+      } catch (error) {
+        outcome = { error: error instanceof Error ? error : new Error(String(error)) };
+      }
+      if (timer !== undefined) clearInterval(timer);
+      await renewal;
+      if (conflict) throw conflict;
+      return { job: latest, ...outcome };
+    },
+    { allowDuringQuiesce: true },
+  );
+}
+
+/** Lease bookkeeping for already-leased work stays admitted during a drain and is counted until it settles. */
+const tracked = <T>(run: () => Promise<T>): Promise<T> => trackActiveWriter(run, { allowDuringQuiesce: true });
 
 // ---------------------------------------------------------------------------------------------
 // Database access
