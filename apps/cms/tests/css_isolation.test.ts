@@ -87,7 +87,14 @@ describe('admin stylesheet (2A.2.2)', () => {
     expect(css).not.toContain('(frontend)');
     expect(css).not.toContain('globals.css');
     expect(css).not.toContain('ThemeTokens');
-    expect(css).not.toContain('data-admin-skin');
+    // data-admin-skin is allowed only inside the 2B.1.4 @admin-skins marker block.
+    const skinStart = css.indexOf('/* @admin-skins:start */');
+    const skinEnd = css.indexOf('/* @admin-skins:end */');
+    expect(skinStart).toBeGreaterThanOrEqual(0);
+    expect(skinEnd).toBeGreaterThan(skinStart);
+    const outsideSkins = css.slice(0, skinStart) + css.slice(skinEnd + '/* @admin-skins:end */'.length);
+    expect(outsideSkins).not.toContain('data-admin-skin');
+    expect(css.indexOf('/* @admin-skins:start */', skinStart + 1)).toBe(-1);
     expect(css).not.toContain('--nav-width');
   });
 
