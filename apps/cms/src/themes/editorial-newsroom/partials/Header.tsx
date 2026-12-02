@@ -17,6 +17,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { getEditableFieldProps } from '@/features/inline-editor/editableField'
 import { cn } from '@/lib/utils'
 
 import { MobileDrawer } from './MobileDrawer'
@@ -30,7 +31,7 @@ export interface HeaderProps {
   navigation: NavigationData
   layout?: HeaderNavLayout
   onOpenSearch?: () => void
-  /** Reserved for the inline-editor binding task. Attaches nothing yet. */
+  /** When true, attaches inline-editor attributes. Defaults to false (public routes). */
   inlineEdit?: boolean
   className?: string
 }
@@ -141,6 +142,7 @@ export function Header({
   navigation,
   layout,
   onOpenSearch,
+  inlineEdit = false,
   className,
 }: HeaderProps): React.ReactElement {
   const [searchOpen, setSearchOpen] = React.useState(false)
@@ -155,6 +157,7 @@ export function Header({
   const brand = (
     <Link
       href="/"
+      {...getEditableFieldProps({ collection: 'header', id: 'header', field: 'siteTitle', enabled: Boolean(inlineEdit) })}
       className={cn(
         'rounded-md font-semibold tracking-tight text-foreground',
         resolvedLayout === 'centered' ? 'text-2xl md:text-3xl' : 'text-xl',
@@ -195,6 +198,7 @@ export function Header({
       <header
         data-slot="newsroom-header"
         data-nav-layout={resolvedLayout}
+        data-inline-edit={inlineEdit ? 'true' : undefined}
         className={cn('border-b border-border bg-background text-foreground', className)}
       >
         {resolvedLayout === 'stacked' ? (
