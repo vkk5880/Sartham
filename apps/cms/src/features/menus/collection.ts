@@ -85,9 +85,33 @@ function issuesToErrors(issues: ReadonlyArray<{ path: PropertyKey[]; message: st
   return issues.map((i) => ({ path: `${prefix}${i.path.map(String).join('.')}`, message: i.message }));
 }
 
+type IdTypeSource = { payload?: { db?: { defaultIDType?: string } } } | undefined;
+
+/** SQLite ids are numeric but M1 read hooks hand ids out as strings. Numeric-looking strings are mapped back on write. */
+function coerceId(value: unknown, req: IdTypeSource): unknown {
+  if (req?.payload?.db?.defaultIDType === 'number' && typeof value === 'string' && /^\d{1,15}$/.test(value)) {
+    return Number(value);
+  }
+  return value;
+}
+
+function coerceRelationshipIds(items: unknown, req: IdTypeSource): unknown {
+  if (!Array.isArray(items)) return items;
+  return items.map((item) => {
+    if (!isRec(item)) return item;
+    const next: Rec = { ...item };
+    if (isRec(item.doc)) next.doc = { ...item.doc, value: coerceId(item.doc.value, req) };
+    for (const key of ['children', 'subItems'] as const) {
+      if (Array.isArray(item[key])) next[key] = coerceRelationshipIds(item[key], req);
+    }
+    return next;
+  });
+}
+
 /** Validates the whole menu against the SDK schema on save. Partial updates are merged with the stored doc first. */
-export const validateNavigationMenuBeforeValidate: CollectionBeforeValidateHook = ({ data, originalDoc }) => {
+export const validateNavigationMenuBeforeValidate: CollectionBeforeValidateHook = ({ data, originalDoc, req }) => {
   if (!isRec(data)) return data;
+  if (Array.isArray(data.items)) data.items = coerceRelationshipIds(data.items, req);
   const merged: Rec = { ...(isRec(originalDoc) ? originalDoc : {}), ...data };
   if (merged.title === undefined || merged.slug === undefined) return data; // required-field validation reports these
   const parsed = NavigationMenuSchema.safeParse(toSdkShape({ title: merged.title, slug: merged.slug, items: merged.items ?? [] }));
@@ -136,9 +160,12 @@ const purgeGlobalAfterChange =
     return doc;
   };
 
+const MENU_REF_KEYS = ['menu', 'primaryMenu', 'secondaryMenu'] as const;
+
 function schemaGuard(slug: string, schema: { safeParse: (v: unknown) => { success: boolean; error?: { issues: Array<{ path: PropertyKey[]; message: string }> } } }): GlobalBeforeValidateHook {
-  return ({ data, originalDoc }) => {
+  return ({ data, originalDoc, req }) => {
     if (!isRec(data)) return data;
+    for (const key of MENU_REF_KEYS) if (key in data) data[key] = coerceId(data[key], req);
     const merged = { ...(isRec(originalDoc) ? originalDoc : {}), ...data };
     const parsed = schema.safeParse(merged);
     if (!parsed.success) {
