@@ -1,6 +1,7 @@
 import type { Access, CollectionAfterChangeHook, CollectionAfterDeleteHook, CollectionConfig } from 'payload';
 import { isAdmin, isEditorOrAdmin } from '@/lib/auth/access';
 import { schedulePostCommitPurge } from '@/lib/cache/purge';
+import { universalBlocks } from '@/blocks';
 import { ensureUniqueDuplicateSlug, forceDuplicateDraftBeforeOperation } from '@/hooks/duplicateSlug';
 
 const RESERVED_FIRST_SEGMENTS = new Set([
@@ -120,7 +121,15 @@ export const Pages: CollectionConfig = {
         beforeDuplicate: [ensureUniqueDuplicateSlug],
       },
     },
-    { name: 'blocks', type: 'json', custom: { blocksAsJSON: true } },
+    {
+      name: 'blocks',
+      type: 'blocks',
+      // Never fill both `blocks` and `blockReferences`: Payload throws.
+      blocks: [],
+      blockReferences: universalBlocks,
+      admin: { initCollapsed: true },
+      custom: { blocksAsJSON: true },
+    },
     { name: 'puckData', type: 'json' },
     { name: 'aiBatchId', type: 'text', index: true, admin: { readOnly: true, position: 'sidebar' } },
     {
