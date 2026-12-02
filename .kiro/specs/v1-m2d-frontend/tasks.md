@@ -57,11 +57,11 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
 
 ## Tasks
 
-- [ ] 1. 2D.1 Newsroom chrome and WCAG 2.2 AA navigation
+- [x] 1. 2D.1 Newsroom chrome and WCAG 2.2 AA navigation
   - Theme toggle, search trigger, skip link, mobile drawer, footer and the three-layout header.
   - _Requirements: 2.1-2.8_
 
-  - [ ] 1.1 2D.1.1 `ThemeToggle`, `SearchTrigger` and `SkipToContent`
+  - [x] 1.1 2D.1.1 `ThemeToggle`, `SearchTrigger` and `SkipToContent`
     - **Files:** `/apps/cms/src/themes/editorial-newsroom/partials/ThemeToggle.tsx`, `/apps/cms/src/themes/editorial-newsroom/partials/SearchTrigger.tsx`, `/apps/cms/src/themes/editorial-newsroom/partials/SkipToContent.tsx`, `/apps/cms/tests/newsroom_controls.test.tsx`.
     - **Depends on (merge order only):** none (reads M2A `Button` and the M2C `'cms-theme-mode'` key). **Wave:** 0. **Branch:** `wt/2D.1.1`
     - **Tests first:** jsdom. Clicking the toggle flips `.dark` on `<html>`, writes `'dark'` or `'light'` to `localStorage['cms-theme-mode']`, updates `aria-pressed` and `aria-label`, and never calls the `document.cookie` setter. A `.dark` class present before mount gives `aria-pressed="true"`. `SearchTrigger` with a spy calls it once on click, and without one renders a link to `/blog?q=`. `SkipToContent` is focusable, links to `#main-content`, carries `sr-only focus:not-sr-only`, and falls back to `main-content` for an unsafe `targetId`. A source scan of all three files finds no palette class, no `payload`, `@payloadcms/*`, `admin-shell`, `lib/admin`, `lib/themes`, `cookies` or `headers`.
@@ -73,7 +73,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - **Commit:** `feat(theme): add cookie-free ThemeToggle, SearchTrigger, and SkipToContent partials`
     - _Requirements: 2.1, 2.2, 2.3, 2.8_
     - _Plan: /docs/plans/milestone-v1-m2d-frontend/task-2d.1-newsroom-chrome/task-2d.1.1-theme-toggle-search-and-skip-link.md_
-  - [ ] 1.2 2D.1.2 `MobileDrawer` and semantic `Footer`
+  - [x] 1.2 2D.1.2 `MobileDrawer` and semantic `Footer`
     - **Files:** `/apps/cms/src/themes/editorial-newsroom/partials/MobileDrawer.tsx`, `/apps/cms/src/themes/editorial-newsroom/partials/Footer.tsx` (first link of its chain), `/apps/cms/tests/newsroom_drawer_footer.test.tsx`.
     - **Depends on (merge order only):** 1.1 (reads M2A `Sheet*`, `Button`, `Separator`, the sdk navigation DTOs and M2C `sanitizeBlockHref`). **Wave:** 0. **Branch:** `wt/2D.1.2`
     - **Tests first:** jsdom. Opening the drawer shows `<nav aria-label="Mobile navigation">` with levels 1 to 3, drops depth 4 and `javascript:` links and CTAs, and closes on `Escape`. `Footer` renders a semantic `<footer data-slot="newsroom-footer">`, column headings, safe links (`/...`, `mailto:`), the CTA, a default or custom copyright, and drops `javascript:` probes. A source scan shows no palette class and no Payload or admin import.
@@ -85,7 +85,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - **Commit:** `feat(theme): add newsroom MobileDrawer and semantic Footer partials`
     - _Requirements: 2.4, 2.5, 2.8_
     - _Plan: /docs/plans/milestone-v1-m2d-frontend/task-2d.1-newsroom-chrome/task-2d.1.2-mobile-drawer-and-footer.md_
-  - [ ] 1.3 2D.1.3 `Header` with three layouts and `SearchModalIsland`
+  - [x] 1.3 2D.1.3 `Header` with three layouts and `SearchModalIsland`
     - **Files:** `/apps/cms/src/themes/editorial-newsroom/partials/Header.tsx` (first link of its chain), `/apps/cms/tests/newsroom_header.test.tsx`.
     - **Depends on (merge order only):** 1.1, 1.2 (reads M2A `DropdownMenu*`, `buttonVariants`, M2C `SearchModalIsland` and `sanitizeBlockHref`). **Wave:** 0. **Branch:** `wt/2D.1.3`
     - **Tests first:** jsdom. All three layouts render the expected `data-nav-layout` and `--layout-max-width` geometry, `SkipToContent` first in focus order, `ThemeToggle`, `SearchTrigger` and `MobileDrawer`. Three-level menus open and navigate by keyboard and pointer, drop depth 4 and `javascript:` probes, and cap level 3 at 50 items. Clicking the search trigger opens the `SearchModalIsland` dialog, and an explicit `onOpenSearch` overrides it. An unknown layout becomes `inline`. A source scan finds no palette class and no Payload, admin, `lib/admin` or `lib/themes` import.
@@ -98,11 +98,11 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - _Requirements: 2.6, 2.7, 2.8_
     - _Plan: /docs/plans/milestone-v1-m2d-frontend/task-2d.1-newsroom-chrome/task-2d.1.3-header-3-layouts-and-chrome-e2e.md_
 
-- [ ] 2. 2D.2 Manifest, mapper and editorial partials
+- [x] 2. 2D.2 Manifest, mapper and editorial partials
   - The theme manifest, the server-only mapper, cards, hero, calls to action, related posts and the archive template.
   - _Requirements: 3.1-3.8, 4.1-4.6, 5.1-5.7_
 
-  - [ ] 2.1 2D.2.1 `editorialNewsroomManifest` and `editorialMapper`
+  - [x] 2.1 2D.2.1 `editorialNewsroomManifest` and `editorialMapper`
     - **Files:** `/apps/cms/src/themes/editorial-newsroom/theme.manifest.ts`, `/apps/cms/src/lib/themes/editorialMapper.ts` (first link of its chain), `/apps/cms/src/payload.config.ts` (shared, additive edit), `/apps/cms/tests/newsroom_manifest_mapper.test.ts`.
     - **Depends on (merge order only):** none (reads M1, M2A `ThemeManifestSchema` and `resolveThemeRuntimeSettings`, M2C `THEME_PRESETS` and `registerBuiltInThemeManifest`, M3 `resolveMenuTree` and `SiteSettings`). Last in the `payload.config.ts` chain after the M2B and M2C edits. **Wave:** 0. **Branch:** `wt/2D.2.1`
     - **Tests first:** `ThemeManifestSchema.parse(editorialNewsroomManifest)` succeeds with 7 templates, 9 `puckBlocks`, 12 settings and the 5 `--newsroom-*` custom settings. A free post fixture (Lexical body, image, author with private fields, JSON and array tags) maps to a valid article with reading time, an excerpt taken from the body and author slug `jane-doe-9` with no private field. Paid post fixtures, with and without a body, never take the excerpt from the body (empty string, or the manual excerpt). Visibility flags hide author name, avatar and date. `resolveNavigationData` returns the structural fallback when `header` and `footer` are absent, and resolves live menus when present with `overrideAccess: false` and non-published internal targets stripped. `resolveEditorialRuntimeSettings` merges token overrides over the preset. `onInit` registration shows the manifest in the registry. `hydrateEditorialPostAuthors` and `resolveEditorialAuthorProfile` read only public columns and skip the read when `showAuthorName` is false. A source scan finds no `payload`, `@payloadcms/*`, `db/*` or `admin-shell` import in `theme.manifest.ts`.
@@ -114,7 +114,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - **Commit:** `feat(theme): add editorial-newsroom manifest with customSettings and editorialMapper`
     - _Requirements: 3.1-3.8_
     - _Plan: /docs/plans/milestone-v1-m2d-frontend/task-2d.2-manifest-mapper-and-partials/task-2d.2.1-newsroom-manifest-and-editorial-mapper.md_
-  - [ ] 2.2 2D.2.2 `ArticleCard` and `AuthorCard`
+  - [x] 2.2 2D.2.2 `ArticleCard` and `AuthorCard`
     - **Files:** `/apps/cms/src/themes/editorial-newsroom/partials/ArticleCard.tsx` (first link of its chain), `/apps/cms/src/themes/editorial-newsroom/partials/AuthorCard.tsx`, `/apps/cms/tests/newsroom_cards.test.tsx`.
     - **Depends on (merge order only):** 2.1 (reads the sdk `ThemeArticleData` and `ThemeAuthorProfile`, M2A `Card*`, `Badge`, `Avatar*`, M2C `sanitizeMediaUrl`). **Wave:** 0. **Branch:** `wt/2D.2.2`
     - **Tests first:** jsdom. `ArticleCard` in `featured`, `grid` and `list`, with and without image and with `isPaid`, shows the links `/blog/<slug>`, `/blog/tag/<slug>`, `/blog/author/<slug>`, a `Member` badge for paid, non-empty `alt`, and rejects `.`, `..` and control-character slugs. `AuthorCard` shows initials fallback, bio, role badge, safe `https:` socials and drops a `javascript:alert(1)` probe. A source scan finds no `contentlayer`, `mdx`, `payload` import.
@@ -126,7 +126,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - **Commit:** `feat(theme): add ArticleCard and AuthorCard newsroom partials`
     - _Requirements: 4.1, 4.2, 4.3, 4.6_
     - _Plan: /docs/plans/milestone-v1-m2d-frontend/task-2d.2-manifest-mapper-and-partials/task-2d.2.2-article-card-and-author-card.md_
-  - [ ] 2.3 2D.2.3 `PostHero` and `ReadingProgress`
+  - [x] 2.3 2D.2.3 `PostHero` and `ReadingProgress`
     - **Files:** `/apps/cms/src/themes/editorial-newsroom/partials/PostHero.tsx` (first link of its chain), `/apps/cms/src/themes/editorial-newsroom/partials/ReadingProgress.tsx`, `/apps/cms/tests/newsroom_hero_progress.test.tsx`.
     - **Depends on (merge order only):** 2.1 (reads sdk types, M2A `Badge`, M2C `sanitizeMediaUrl`). **Wave:** 0. **Branch:** `wt/2D.2.3`
     - **Tests first:** jsdom. `PostHero` in `classic`, `banner` and `simple` shows `<h1>`, category link, `Member` badge for paid, reading time, `alt` fallback to the title, hero media for `classic` and `banner` and none for `simple`. `ReadingProgress` with `enabled={false}` renders nothing. Enabled, it renders `role="progressbar"` whose `aria-valuenow` follows `scroll` and `resize`, stays within 0 to 100, never becomes `NaN` on a non-scrollable page, and removes listeners on unmount.
@@ -138,7 +138,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - **Commit:** `feat(theme): add PostHero and ReadingProgress newsroom partials`
     - _Requirements: 4.4, 4.5, 4.6_
     - _Plan: /docs/plans/milestone-v1-m2d-frontend/task-2d.2-manifest-mapper-and-partials/task-2d.2.3-post-hero-and-reading-progress.md_
-  - [ ] 2.4 2D.2.4 `NewsletterCallout` and `PaywallCTA`
+  - [x] 2.4 2D.2.4 `NewsletterCallout` and `PaywallCTA`
     - **Files:** `/apps/cms/src/themes/editorial-newsroom/partials/NewsletterCallout.tsx`, `/apps/cms/src/themes/editorial-newsroom/partials/PaywallCTA.tsx`, `/apps/cms/tests/newsroom_cta_partials.test.tsx`.
     - **Depends on (merge order only):** none (reads M2A `Card*`, `Badge`, `Input`, `Button`, M2C `sanitizeBlockHref`). **Wave:** 0. **Branch:** `wt/2D.2.4`
     - **Tests first:** jsdom. `NewsletterCallout` with no `actionHref` shows a disabled input, an `Unavailable` button and the unavailable status, with no success message. With `/api/forms/submit`, an invalid email announces an error in `aria-live="polite"` and a valid email posts JSON `{ email }` (spy on `fetch`). With `javascript:alert(1)` it fails closed to unavailable. `PaywallCTA` shows the `Subscriber Exclusive` badge and disabled controls with no `/subscribe` or `/login` anchor when hrefs are missing, renders `null` for `isPaid={false}`, and renders anchors only for safe URLs and rejects `mailto:` and `#fragment`.
@@ -150,7 +150,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - **Commit:** `feat(theme): add NewsletterCallout and PaywallCTA newsroom partials`
     - _Requirements: 5.1, 5.2, 5.3_
     - _Plan: /docs/plans/milestone-v1-m2d-frontend/task-2d.2-manifest-mapper-and-partials/task-2d.2.4-newsletter-callout-and-paywall-cta.md_
-  - [ ] 2.5 2D.2.5 `RelatedPosts` and `Archive` template
+  - [x] 2.5 2D.2.5 `RelatedPosts` and `Archive` template
     - **Files:** `/apps/cms/src/themes/editorial-newsroom/partials/RelatedPosts.tsx`, `/apps/cms/src/themes/editorial-newsroom/templates/Archive.tsx`, `/apps/cms/tests/newsroom_archive.test.tsx`.
     - **Depends on (merge order only):** 1.3, 2.2 (reads `Header`, `Footer`, `ArticleCard`, `AuthorCard` from `OUTPUTS.md`, M2A `buttonVariants` and sdk types). **Wave:** 0. **Branch:** `wt/2D.2.5`
     - **Tests first:** jsdom. `RelatedPosts` with no posts renders `null` and with 3 posts renders 3 `ArticleCard`. `Archive` renders `Header`, `main#main-content`, `AuthorCard`, cards, a pagination link `/blog/tag/ai?page=2`, and `Footer`. An unsafe `basePath` (backslash, `?`, `#`, `..`, `%2e`, `//`) yields no pagination links. `Archive` with no articles shows a `role="status"` empty message. A source scan finds no Payload, `contentlayer2`, `pliny`, `gray-matter`, `mdx`, `lib/themes` or admin import.
@@ -163,11 +163,11 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - _Requirements: 5.4, 5.5, 5.6, 5.7_
     - _Plan: /docs/plans/milestone-v1-m2d-frontend/task-2d.2-manifest-mapper-and-partials/task-2d.2.5-related-posts-and-archive-template.md_
 
-- [ ] 3. 2D.3 Templates, public editorial routes and Dual-Bridge preview
+- [x] 3. 2D.3 Templates, public editorial routes and Dual-Bridge preview
   - Six templates, the five cache-pure public routes with the `Posts` lockout, SEO and paywall wiring, and the six preview routes.
   - _Requirements: 6.1-6.6, 7.1-7.6, 8.1-8.6, 9.1-9.6, 10.1-10.7, 11.1-11.7_
 
-  - [ ] 3.1 2D.3.1 `PostLayout` and `PostBanner`
+  - [x] 3.1 2D.3.1 `PostLayout` and `PostBanner`
     - **Files:** `/apps/cms/src/themes/editorial-newsroom/templates/PostLayout.tsx`, `/apps/cms/src/themes/editorial-newsroom/templates/PostBanner.tsx`, `/apps/cms/tests/newsroom_post_layouts_a.test.tsx`.
     - **Depends on (merge order only):** 2.3, 2.4, 2.5 (reads `Header`, `Footer`, `PostHero`, `ReadingProgress`, `AuthorCard`, `NewsletterCallout`, `PaywallCTA`, `RelatedPosts` and sdk types). **Wave:** 0. **Branch:** `wt/2D.3.1`
     - **Tests first:** jsdom. Both templates with a free article and body `children` render `Header`, `main#main-content`, `PostHero`, the `.typeset` wrapper with `data-typeset-size` and `data-typeset-leading`, the body, `AuthorCard`, `NewsletterCallout`, `RelatedPosts` and `Footer`. With `isPaid: true`, `PaywallCTA` renders inside `[data-slot="paywall-barrier"]` and `children` is hidden. A custom `paywallSlot` replaces `PaywallCTA`. A source scan finds no `payload`, `@payloadcms/*`, `contentlayer2`, `pliny` or admin import and no `LexicalRenderer` or `PaywallBarrierIsland` import.
@@ -179,7 +179,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - **Commit:** `feat(theme): implement PostLayout and PostBanner editorial templates`
     - _Requirements: 6.1, 6.2, 6.3, 6.4_
     - _Plan: /docs/plans/milestone-v1-m2d-frontend/task-2d.3-templates-and-editorial-routes/task-2d.3.1-post-layout-and-post-banner-templates.md_
-  - [ ] 3.2 2D.3.2 `PostSimple` and `BlogIndex`
+  - [x] 3.2 2D.3.2 `PostSimple` and `BlogIndex`
     - **Files:** `/apps/cms/src/themes/editorial-newsroom/templates/PostSimple.tsx`, `/apps/cms/src/themes/editorial-newsroom/templates/BlogIndex.tsx`, `/apps/cms/tests/newsroom_post_layouts_b.test.tsx`.
     - **Depends on (merge order only):** 3.1 (reads `PostTemplateProps` and the partials from `OUTPUTS.md`, M2A `Button`, `buttonVariants`, `Input`). **Wave:** 0. **Branch:** `wt/2D.3.2`
     - **Tests first:** jsdom. `PostSimple` free versus paid with `paywallSlot` shows the centered `.typeset` column with its data attributes and the paywall gate. `BlogIndex` under `magazine`, `grid` and `list` updates `data-feed-layout`, `magazine` renders a `featured` lead card, a query shows the status and clear banner, pagination links carry `?page=` and encoded `q=`, an unknown `feedLayout` becomes `magazine`, and an out-of-range `page` is clamped. Empty list shows `role="status"`.
@@ -191,7 +191,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - **Commit:** `feat(theme): implement PostSimple and multi-mode BlogIndex templates`
     - _Requirements: 6.2, 6.3, 6.5, 6.6_
     - _Plan: /docs/plans/milestone-v1-m2d-frontend/task-2d.3-templates-and-editorial-routes/task-2d.3.2-post-simple-and-blog-index-templates.md_
-  - [ ] 3.3 2D.3.3 `Home` template, cache-pure `(frontend)/page.tsx` and chrome E2E
+  - [x] 3.3 2D.3.3 `Home` template, cache-pure `(frontend)/page.tsx` and chrome E2E
     - **Files:** `/apps/cms/src/themes/editorial-newsroom/templates/Home.tsx`, `/apps/cms/src/app/(frontend)/page.tsx` (replaces the M1 placeholder), `/apps/cms/tests/newsroom_home.test.tsx`, `/apps/cms/tests/theme_chrome.spec.ts`.
     - **Depends on (merge order only):** 2.1, 2.4, 3.2, 3.4 (R030: 3.4 merges first). Reads M3 `resolveDynamicMetadata` and `SiteSettings`, M6 `isSystemInstalled`. **Wave:** 0. **Branch:** `wt/2D.3.3`
     - **Tests first:** jsdom `Home` with a lead, feed, category groups and custom settings (`breakingNewsBanner: true`, label `Developing`, badge `special`) across `magazine`, `grid` and `list` shows the banner, lead, `data-feed-layout`, `NewsletterCallout` and category rail. With no articles it shows `[data-slot="home-empty-state"]` with `role="status"`. Source scan on `(frontend)/page.tsx`: `draft: false`, `overrideAccess: false`, `_status: { equals: 'published' }`, no `cookies`, `headers`, `draftMode`, `admin-shell`, no `content` in the `select`, `inlineEdit={false}`. A stand-in for `@/lib/setup/lockfile` (Open Question 1) covers the first-boot branch: `fresh` shows the prompt and calls `unstable_noStore()`, a database error yields `unavailable` and not `fresh`. The Playwright spec (written here, run at the checkpoint) uses ports `3196..3200` with Playwright and `@axe-core/playwright` at 375, 768 and 1280 px: three header layouts, 3-level keyboard menus, search modal, drawer focus trap and `Escape` at 375 px, zero cookies from the toggle, zero WCAG 2.2 AA violations.
@@ -203,7 +203,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - **Commit:** `feat(theme): build editorial-newsroom Home template, cache-pure root page, and chrome E2E`
     - _Requirements: 7.1-7.6_
     - _Plan: /docs/plans/milestone-v1-m2d-frontend/task-2d.3-templates-and-editorial-routes/task-2d.3.3-home-template-and-frontend-root-page.md_
-  - [ ] 3.4 2D.3.4 `Posts` draft lockout and `/blog`, `/blog/[slug]` routes
+  - [x] 3.4 2D.3.4 `Posts` draft lockout and `/blog`, `/blog/[slug]` routes
     - **Files:** `/apps/cms/src/collections/Posts.ts` (shared, additive edit), `/apps/cms/src/app/(frontend)/blog/page.tsx`, `/apps/cms/src/app/(frontend)/blog/[slug]/page.tsx` (first link of its chain), `/apps/cms/tests/blog_routes_primary.test.ts`.
     - **Depends on (merge order only):** 3.1, 3.2 (reads M1 `Posts`, `isEditorOrAdmin`, `sanitizePublicUserRelation`, M3 `canReadPaidPostContent` and `stripGatedPostAfterRead`, `resolveDynamicMetadata`). Merges before 3.3. **Wave:** 0. **Branch:** `wt/2D.3.4`
     - **Tests first:** source scan of both routes: no `cookies`, `headers`, `draftMode`, and on every `Posts` query `overrideAccess: false`, `draft: false`, `_status: { equals: 'published' }`, with `content` omitted by `select` on the index and related queries. Integration on a temp SQLite Payload DB: seed a free published post, two paid published posts with distinct body sentinels, and a draft-only post. Anonymous and `member` Local API reads with `draft: true, overrideAccess: false` return no drafts (an `editor` sees them), `content` is stripped on paid posts for both, order is `-publishedAt`. `/blog` and `/blog/[slug]` render across `post-banner`, `post-classic`, `post-simple`. A draft-only slug triggers `notFound()`. Zero bytes of any paid sentinel appear in HTML, RSC props or related cards.
@@ -215,7 +215,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - **Commit:** `feat(frontend): add cache-pure /blog and /blog/[slug] routes with Posts draft lockout`
     - _Requirements: 8.1-8.6_
     - _Plan: /docs/plans/milestone-v1-m2d-frontend/task-2d.3-templates-and-editorial-routes/task-2d.3.4-blog-index-and-post-slug-routes.md_
-  - [ ] 3.5 2D.3.5 `/blog/[slug]` prose, JSON-LD, metadata and paywall slot
+  - [x] 3.5 2D.3.5 `/blog/[slug]` prose, JSON-LD, metadata and paywall slot
     - **Files:** `/apps/cms/src/app/(frontend)/blog/[slug]/page.tsx` (shared, additive edit), `/apps/cms/tests/blog_post_seo.test.ts`.
     - **Depends on (merge order only):** 3.4 (reads M2C `LexicalRenderer`, M3 JSON-LD builders, `resolveDynamicMetadata`, `PaywallBarrierIsland`). **Wave:** 1. **Branch:** `wt/2D.3.5`
     - **Tests first:** temp SQLite DB with a free post (heading, paragraph, code block) and a `</script>` probe in the title. With `NEXT_PUBLIC_SERVER_URL='https://news.example.com/'`, `generateMetadata` gives canonical and `openGraph.url` of `https://news.example.com/blog/<slug>` with no `noindex`. The page renders the `.typeset` Lexical body and a JSON-LD script whose graph has `NewsArticle` and `BreadcrumbList` with the same URL and `\u003c` escaping, and makes no `cookies`, `headers` or `draftMode` call. With `NODE_ENV='production'` and the variable unset or malformed, both `generateMetadata` and the page throw `[SEO CONFIG ERROR]`. A paid post with a body sentinel (with and without manual excerpt) leaves zero sentinel in metadata, JSON-LD and DOM.
@@ -227,7 +227,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - **Commit:** `feat(seo): wire LexicalRenderer, Schema.org JSON-LD, and canonical metadata in /blog/[slug]`
     - _Requirements: 9.1-9.6_
     - _Plan: /docs/plans/milestone-v1-m2d-frontend/task-2d.3-templates-and-editorial-routes/task-2d.3.5-blog-post-lexical-jsonld-and-metadata.md_
-  - [ ] 3.6 2D.3.6 `/blog/tag/[slug]`, `/blog/author/[slug]` and editorial E2E
+  - [x] 3.6 2D.3.6 `/blog/tag/[slug]`, `/blog/author/[slug]` and editorial E2E
     - **Files:** `/apps/cms/src/lib/themes/editorialMapper.ts` (shared, additive check or edit), `/apps/cms/src/app/(frontend)/blog/tag/[slug]/page.tsx`, `/apps/cms/src/app/(frontend)/blog/author/[slug]/page.tsx`, `/apps/cms/tests/theme_editorial_templates.spec.ts`.
     - **Depends on (merge order only):** 2.5, 3.3, 3.5 (reads `Archive`, mapper exports, M1 `Posts` and `Users`). **Wave:** 1. **Branch:** `wt/2D.3.6`
     - **Tests first:** the Playwright spec (written here, run at the checkpoint) uses ports `3201..3205` and `@axe-core/playwright`. It primes and samples `/`, `/blog`, `/blog/<slug>`, `/blog/tag/<tag>`, `/blog/author/<slugified-name>-<id>` for 200, warm SSR under 30 ms, zero hydration warnings, zero `Set-Cookie`, zero `private` or `no-store`. Two authors with the same display name both resolve. A renamed author returns 308 with the new `Location` and no `Set-Cookie`. An unknown author id returns 404. No private user email or field appears in HTML or RSC. Axe finds zero serious or critical issues at 375, 768 and 1280 px on `/` and `/blog/<slug>`. It also checks `Home` in three feed layouts, the three post layouts, the paid barrier hiding a sentinel, and that no `contentlayer2`, `pliny`, `mdx` or `.hbs` file exists under `/apps/cms/src/`.
@@ -239,7 +239,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - **Commit:** `feat(frontend): add tag/author archive routes and editorial/Lighthouse E2E`
     - _Requirements: 10.1-10.7_
     - _Plan: /docs/plans/milestone-v1-m2d-frontend/task-2d.3-templates-and-editorial-routes/task-2d.3.6-blog-tag-author-routes-and-editorial-e2e.md_
-  - [ ] 3.7a 2D.3.7a Preview `Home` and `BlogIndex` (`/__preview`, `/__preview/blog`)
+  - [x] 3.7a 2D.3.7a Preview `Home` and `BlogIndex` (`/__preview`, `/__preview/blog`)
     - **Files:** `/apps/cms/src/app/(frontend-preview)/__preview/page.tsx` (replaces the M2B baseline body), `/apps/cms/src/app/(frontend-preview)/%5F_preview/page.tsx`, `/apps/cms/src/app/(frontend-preview)/__preview/blog/page.tsx`, `/apps/cms/src/app/(frontend-preview)/%5F_preview/blog/page.tsx`, `/apps/cms/tests/preview_editorial_home.test.ts`.
     - **Depends on (merge order only):** 3.3, 3.4 (reads M2B `DockTargetMeta` and the baseline preview home, M1 `extractUserRoles` and `getPayload`). **Wave:** 0. **Branch:** `wt/2D.3.7a`
     - **Tests first:** temp SQLite DB with a draft-only post, a published post and a paid post with a body sentinel. Unauthenticated, expired-token and `member` callers get `notFound()` from both pages and both `generateMetadata`, with zero draft queries and zero draft fields. Spies show `user` and `overrideAccess: false` on every Local API call and no `content` in index `select`. `editor` and `superadmin` with draft mode on see drafts, `DockTargetMeta` and `inlineEdit` true. With draft mode off, drafts are excluded and `inlineEdit` is false. `%5F_preview` exports match. A programmatic ESLint check shows zero Rule 3 violations.
@@ -251,7 +251,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - **Commit:** `feat(preview): wire fail-closed editorial Home and BlogIndex into __preview routes`
     - _Requirements: 11.1-11.4, 11.7_
     - _Plan: /docs/plans/milestone-v1-m2d-frontend/task-2d.3-templates-and-editorial-routes/task-2d.3.7a-preview-editorial-home-and-blog-index.md_
-  - [ ] 3.7b 2D.3.7b Preview post detail (`/__preview/blog/[slug]`)
+  - [x] 3.7b 2D.3.7b Preview post detail (`/__preview/blog/[slug]`)
     - **Files:** `/apps/cms/src/app/(frontend-preview)/__preview/blog/[slug]/page.tsx`, `/apps/cms/src/app/(frontend-preview)/%5F_preview/blog/[slug]/page.tsx`, `/apps/cms/tests/preview_editorial_post.test.ts`.
     - **Depends on (merge order only):** 3.5 (reads the three post templates, M2B `DockTargetMeta`, M2C `LexicalRenderer`, M3 `PaywallBarrierIsland`). **Wave:** 1. **Branch:** `wt/2D.3.7b`
     - **Tests first:** temp DB with a draft-only free post, a published free post, and two paid posts with distinct body sentinels (target and related). Unauthenticated, expired and `member` callers get `notFound()` from the page and `generateMetadata` with zero draft queries and zero sentinels. Spies show `user` and `overrideAccess: false` on all calls and no `content` on related posts. `editor` and `superadmin` with draft mode on see the draft title, `DockTargetMeta collection="posts"`, the Lexical body and `inlineEdit` true across the three layouts, and a draft with draft mode off gives `notFound()`. A paid post shows the non-submitting preview barrier with zero target or related sentinel. `%5F_preview` parity and Rule 3 hold.
@@ -263,7 +263,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - **Commit:** `feat(preview): wire fail-closed editorial post detail into __preview/blog/[slug]`
     - _Requirements: 11.1-11.3, 11.5, 11.7_
     - _Plan: /docs/plans/milestone-v1-m2d-frontend/task-2d.3-templates-and-editorial-routes/task-2d.3.7b-preview-editorial-post-detail.md_
-  - [ ] 3.7c 2D.3.7c Preview tag and author archives
+  - [x] 3.7c 2D.3.7c Preview tag and author archives
     - **Files:** `/apps/cms/src/app/(frontend-preview)/__preview/blog/tag/[slug]/page.tsx`, `/apps/cms/src/app/(frontend-preview)/%5F_preview/blog/tag/[slug]/page.tsx`, `/apps/cms/src/app/(frontend-preview)/__preview/blog/author/[slug]/page.tsx`, `/apps/cms/src/app/(frontend-preview)/%5F_preview/blog/author/[slug]/page.tsx`, `/apps/cms/tests/preview_editorial_archive.test.ts`.
     - **Depends on (merge order only):** 3.6 (reads `Archive`, mapper exports, M2B `DockTargetMeta`). **Wave:** 1. **Branch:** `wt/2D.3.7c`
     - **Tests first:** temp DB with an author (email, roles, `adminSkin`), a draft-only post, a published free post and a paid post with a body sentinel. Unauthenticated, expired and `member` callers get `notFound()` from both routes and both `generateMetadata`, with zero draft queries. Spies show `user` and `overrideAccess: false` everywhere, `Posts` `select` without `content`, and `Users` `select` without `email`, `hash`, `salt`, `roles`, `adminSkin`. Editors with draft mode on include drafts and pass `inlineEdit` true, and drafts are excluded with draft mode off. A renamed author triggers `permanentRedirect` to the canonical `<slugified-name>-<id>`. `%5F_preview` parity, zero email or body sentinel leaks, Rule 3 holds.
@@ -276,11 +276,11 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - _Requirements: 11.1-11.3, 11.6, 11.7_
     - _Plan: /docs/plans/milestone-v1-m2d-frontend/task-2d.3-templates-and-editorial-routes/task-2d.3.7c-preview-editorial-archives.md_
 
-- [ ] 4. 2D.4 Inline bindings, theme barrel and cache-pure SSR gate
+- [x] 4. 2D.4 Inline bindings, theme barrel and cache-pure SSR gate
   - Hand the M2C `getEditableFieldProps` helper to four components, export the barrel, and prove public purity.
   - _Requirements: 12.1-12.6, 13.1-13.9_
 
-  - [ ] 4.1 2D.4.1 Bind `getEditableFieldProps` in `PostHero`
+  - [x] 4.1 2D.4.1 Bind `getEditableFieldProps` in `PostHero`
     - **Files:** `/apps/cms/src/themes/editorial-newsroom/partials/PostHero.tsx` (shared, additive edit), `/apps/cms/tests/newsroom_inline_post_hero.test.tsx`.
     - **Depends on (merge order only):** 2.3, 3.7a, 3.7b, 3.7c (reads M2C `getEditableFieldProps`). **Wave:** 1. **Branch:** `wt/2D.4.1`
     - **Tests first:** jsdom. With `inlineEdit` omitted or false, no `[data-pve-*]` attribute and no `data-inline-edit` anywhere in the DOM. With `inlineEdit` true across the variants, `data-pve-scope="collection:posts;id:<id>"` and `data-pve-field` attach to `title`, `excerpt` and `featuredImage` (`classic` and `banner` only). A source scan finds no `@payload-inline-visual-editor/react`, `next/headers`, `payload` or `admin-shell` import.
@@ -292,7 +292,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - **Commit:** `feat(editor): bind getEditableFieldProps on newsroom PostHero partial`
     - _Requirements: 12.1, 12.4, 12.5_
     - _Plan: /docs/plans/milestone-v1-m2d-frontend/task-2d.4-inline-bindings-and-purity-gate/task-2d.4.1-inline-bind-post-hero.md_
-  - [ ] 4.2 2D.4.2 Bind `getEditableFieldProps` in `ArticleCard` and `Header`
+  - [x] 4.2 2D.4.2 Bind `getEditableFieldProps` in `ArticleCard` and `Header`
     - **Files:** `/apps/cms/src/themes/editorial-newsroom/partials/ArticleCard.tsx` (shared, additive edit), `/apps/cms/src/themes/editorial-newsroom/partials/Header.tsx` (shared, additive edit), `/apps/cms/tests/inline_chrome_bindings.test.tsx`.
     - **Depends on (merge order only):** 1.3, 2.2, 4.1 (reads M2C `getEditableFieldProps`). **Wave:** 1. **Branch:** `wt/2D.4.2`
     - **Tests first:** jsdom. With `inlineEdit` omitted or false, both components in every card variant and header layout emit no `[data-pve-*]` attribute. With `inlineEdit` true, `data-pve-scope` and `data-pve-field` appear on `ArticleCard` `title` and `excerpt` and on `Header` `siteTitle` in `inline`, `stacked` and `centered`. A source scan finds no editor package, `next/headers`, `payload` or `admin-shell` import in either file.
@@ -304,7 +304,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - **Commit:** `feat(editor): add inline-edit bindings to newsroom ArticleCard and Header`
     - _Requirements: 12.2, 12.4, 12.5_
     - _Plan: /docs/plans/milestone-v1-m2d-frontend/task-2d.4-inline-bindings-and-purity-gate/task-2d.4.2-inline-bind-article-card-and-header.md_
-  - [ ] 4.3 2D.4.3 Bind `Footer` and the inline-editor E2E
+  - [x] 4.3 2D.4.3 Bind `Footer` and the inline-editor E2E
     - **Files:** `/apps/cms/src/themes/editorial-newsroom/partials/Footer.tsx` (shared, additive edit), `/apps/cms/tests/inline_visual_editor.spec.ts`.
     - **Depends on (merge order only):** 1.2, 4.2 (reads M2C `getEditableFieldProps`). **Wave:** 1. **Branch:** `wt/2D.4.3`
     - **Tests first:** the Playwright spec (written here, run at the checkpoint) uses ports `3206..3210` against the standalone build with `CMS_MODE=visual`. An authenticated `editor` enables `/api/draft`, opens `/blog/<slug>`, sees `[data-pve-*]` regions on `PostHero`, `Header`, `Footer`, edits the `PostHero` title inline and sees the change persist. Anonymous requests to `/` and `/blog/<slug>` show, in raw HTML, DOM, network chunks and headers, zero `data-pve-*`, zero `@payload-inline-visual-editor` chunks, zero `Set-Cookie` and zero `private` or `no-store`. The jsdom footer tests in `newsroom_drawer_footer.test.tsx` keep passing and the binding is checked by the spec.
@@ -316,7 +316,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - **Commit:** `feat(editor): bind Footer inline edits and verify 0 data-pve attributes on public routes`
     - _Requirements: 12.3, 12.4, 12.5, 12.6_
     - _Plan: /docs/plans/milestone-v1-m2d-frontend/task-2d.4-inline-bindings-and-purity-gate/task-2d.4.3-inline-bind-footer-and-inline-e2e.md_
-  - [ ] 4.4 2D.4.4 `editorial-newsroom` barrel and cache-pure SSR audit
+  - [x] 4.4 2D.4.4 `editorial-newsroom` barrel and cache-pure SSR audit
     - **Files:** `/apps/cms/src/themes/editorial-newsroom/index.ts`, `/apps/cms/tests/cache_pure_ssr.test.ts`, `/apps/cms/tests/cache_pure_ssr_matrix.spec.ts`.
     - **Depends on (merge order only):** 4.3. **Wave:** 1. **Branch:** `wt/2D.4.4`
     - **Tests first:** `cache_pure_ssr.test.ts` checks the barrel exports (manifest, 6 templates, the partials, `THEME_MODE_STORAGE_KEY`, no mapper symbol), strips comments and scans `(frontend)` (at least 8 files) for the forbidden calls and imports, checks the five public routes for `draft: false`, `overrideAccess: false`, `_status: { equals: 'published' }`, `resolveNavigationData(payload, { draft: false })` and `inlineEdit={false}`, walks the transitive local import graph of at least 21 theme files for the forbidden list, `document.cookie` and `.hbs`, and checks `(frontend)/[...slug]/page.tsx` and `features/puck/hydratePageData.ts` have no theme import. The Playwright matrix (written here, run at the checkpoint) uses ports `3226..3235` and covers Matrix A (headers on the five routes), Matrix B (anonymous, `member`, `editor` by `html`, `RSC: 1`, `RSC: 1` with `?_rsc=`, plain `?_rsc=` on `/`, `/blog`, a published, a draft and a paid post, a tag and an author) and Matrix C (canonical SHA-256 shell hash identical for anonymous-after-authenticated pairs, normalizing only CRLF and the 22-character Flight boundary keys). Seeded sentinels live only under `/apps/cms/tests/`.
@@ -329,7 +329,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. Playwri
     - _Requirements: 13.1-13.9_
     - _Plan: /docs/plans/milestone-v1-m2d-frontend/task-2d.4-inline-bindings-and-purity-gate/task-2d.4.4-newsroom-barrel-and-cache-pure-ssr-audit.md_
 
-- [ ] 5. Checkpoint 2D: editorial newsroom theme sign-off
+- [~] 5. Checkpoint 2D: editorial newsroom theme sign-off
   - **Depends on:** every task above merged and all wave gates passed. **Branch:** none (runs on `main`).
   - **Run, in order, stopping at the first non-zero exit:** `pnpm --filter cms lint`; `pnpm --filter cms typecheck`; `pnpm --filter cms test` with the 19-file list in section 2 of the checkpoint plan (`newsroom_controls`, `newsroom_drawer_footer`, `newsroom_header`, `newsroom_manifest_mapper`, `newsroom_cards`, `newsroom_hero_progress`, `newsroom_cta_partials`, `newsroom_archive`, `newsroom_post_layouts_a`, `newsroom_post_layouts_b`, `newsroom_home`, `blog_routes_primary`, `blog_post_seo`, `preview_editorial_home`, `preview_editorial_post`, `preview_editorial_archive`, `newsroom_inline_post_hero`, `inline_chrome_bindings`, `cache_pure_ssr`); `pnpm --filter cms build`; `pnpm --filter cms exec playwright test tests/theme_chrome.spec.ts tests/theme_editorial_templates.spec.ts tests/inline_visual_editor.spec.ts tests/cache_pure_ssr_matrix.spec.ts`. A listed file that does not exist yet is reported as skipped. Also run `pnpm check:licenses` and `pnpm check:workspace`.
   - **Confirm:** the six exit standards in Requirement 14.2, and that Playwright used only ports `3196..3235` in the listed ranges.
