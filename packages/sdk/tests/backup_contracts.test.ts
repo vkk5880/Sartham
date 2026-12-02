@@ -189,7 +189,7 @@ describe('properties', () => {
       for (const key of ['archivePath', 'storageDriverId', 'lastError']) expect(dto).not.toHaveProperty(key)
       const extra = extras[Math.floor(r() * extras.length)] as string
       expect(BackupArchivePublicDtoSchema.safeParse({ ...dto, [extra]: `v1:${hex(r, 12)}` }).success).toBe(false)
-      expect(BackupScheduleConfigPublicDtoSchema.safeParse({ frequency: 'daily', retention: { keepDaily: 7, keepWeekly: 4 }, hasCredentials: true, [extra]: 'x' }).success).toBe(false)
+      expect(BackupScheduleConfigPublicDtoSchema.safeParse({ frequency: 'daily', retention: { keepDaily: 7, keepWeekly: 4 }, hasCredentials: true, [extra === 'storageDriverId' ? 'archivePath' : extra]: 'x' }).success).toBe(false)
     }
   })
 })
