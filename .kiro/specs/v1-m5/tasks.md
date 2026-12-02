@@ -59,7 +59,7 @@ Latency benchmarks, the full `go build`, the full `go test -race ./...` and the 
   - Fail-closed config loader, disk guard, `SystemSettings` reader, RAM-aware sizing and the loopback worker pool.
   - _Requirements: 2.1, 2.3, 2.9, 3.1-3.14, 4.1-4.12_
 
-  - [ ] 0.1 5.0.1 Go module check and fail-closed config loader
+  - [x] 0.1 5.0.1 Go module check and fail-closed config loader
     - **Files:** `/apps/gateway/internal/config/config.go`, `/apps/gateway/internal/config/config_test.go`. Check-only: `/apps/gateway/go.mod`, `/apps/gateway/go.sum`.
     - **Depends on (merge order only):** none. **Wave:** 0. **Branch:** `wt/5.0.1`
     - **Tests first:** non-production defaults (`DB_DRIVER=sqlite`, `GATEWAY_CACHE_MAX_MB=128`, `GATEWAY_DYNAMIC_MICRO_TTL_SEC=2`, `GATEWAY_INTERNAL_ADDR=127.0.0.1:8081`). `GATEWAY_INTERNAL_ADDR` of `0.0.0.0:8081`, `10.0.0.5:8081` and `::` is rejected, and `127.0.0.1:8081` and `[::1]:8081` pass. With `CMS_ENV=production`, an empty, too short (under 32 for `INTERNAL_HMAC_SECRET`, under 16 for the other two) or duplicated secret fails closed. `DB_DRIVER=mysql`, `CMS_MODE=invalid`, `GATEWAY_CACHE_MAX_MB=-5` and malformed `CMS_UPSTREAM_URLS` (bad scheme, empty host, relative path, credentials) return explicit errors that contain no secret or DSN credential. Valid comma-separated `CMS_UPSTREAM_URLS` parse with whitespace trimmed. Empty `VALKEY_URL`, `R2_PUBLIC_URL` and `TLS_DOMAIN` never fail startup. `CMS_WORKERS` accepts `auto` or an integer of 1 or more.
