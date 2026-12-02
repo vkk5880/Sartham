@@ -16,6 +16,10 @@ import { extractUserRoles } from '@/lib/auth/access';
 import { AdminFrontendDock, FrontendDockProvider } from '@/components/admin-shell/AdminFrontendDock';
 import { ThemeModeScript } from '@/components/ThemeModeScript';
 import { ThemePreviewListener } from '@/components/runtime/ThemePreviewListener';
+import { HostReactBridge } from '@/components/runtime/HostReactBridge';
+import { EsmBlockLoader, PuckHostConfigProvider } from '@/lib/runtime/esmBlockLoader';
+import { resolveCmsPuckThemeBundle } from '@/features/puck/plugin';
+import { serializeThemeImportMap } from '@/lib/runtime/importMap';
 import { InlineVisualProvider } from '@/features/inline-editor/InlineVisualProvider';
 import { getGoogleFontsHref } from '@/lib/themes/fontLoader';
 import { resolveThemeAssetPath } from '@/lib/themes/paths';
@@ -119,18 +123,37 @@ export default async function PreviewLayout({ children }: { children: ReactNode 
   const fontsHref = getGoogleFontsHref([tokens.typography.headingFont, tokens.typography.bodyFont]);
   const runtimeSettings = resolveThemeRuntimeSettings(undefined, tokens);
   const inlineEditingEnabled = await resolveInlineEditingEnabled();
+  const bundle = await resolveCmsPuckThemeBundle(tokens.activeThemeSlug);
 
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
         <ThemeModeScript defaultScheme={runtimeSettings.colorScheme} />
+        {/* The import map must precede every module script. */}
+        <script type="importmap" dangerouslySetInnerHTML={{ __html: serializeThemeImportMap() }} />
         {fontsHref ? <link id="cms-preview-fonts" rel="stylesheet" href={fontsHref} /> : null}
         <style id="cms-theme-tokens" dangerouslySetInnerHTML={{ __html: css }} />
       </head>
       <body data-preview-shell="true" className="bg-background text-foreground">
+        <HostReactBridge />
         <ThemePreviewListener channelId={THEME_PREVIEW_CHANNEL_ID} initialManifestCustomSettings={manifestSettings} />
         <FrontendDockProvider>
-          <InlineVisualProvider enabled={inlineEditingEnabled}>{children}</InlineVisualProvider>
+          <InlineVisualProvider enabled={inlineEditingEnabled}>
+            {bundle ? (
+              <EsmBlockLoader
+                activeThemeSlug={bundle.slug}
+                themeVersion={bundle.version}
+                uiEntrypoint={bundle.moduleUrl}
+                approved={bundle.approved}
+                expectedSha256={bundle.expectedSha256}
+                allowedPuckBlocks={bundle.allowedPuckBlocks}
+              >
+                {children}
+              </EsmBlockLoader>
+            ) : (
+              <PuckHostConfigProvider>{children}</PuckHostConfigProvider>
+            )}
+          </InlineVisualProvider>
           {/* slot:dock */}
           <Suspense fallback={null}>
             <PreviewDockServerGate />

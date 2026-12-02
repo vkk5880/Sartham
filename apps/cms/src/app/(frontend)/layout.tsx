@@ -12,6 +12,8 @@ import config from '@/payload.config';
 import { ThemeModeScript } from '@/components/ThemeModeScript';
 import { getGoogleFontsHref } from '@/lib/themes/fontLoader';
 import { HostReactBridge } from '@/components/runtime/HostReactBridge';
+import { EsmBlockLoader, PuckHostConfigProvider } from '@/lib/runtime/esmBlockLoader';
+import { resolveCmsPuckThemeBundle } from '@/features/puck/plugin';
 import { serializeThemeImportMap } from '@/lib/runtime/importMap';
 import { getThemeRegistry, resolveActiveThemeStylesheetHref } from '@/lib/themes/registry';
 import { compileThemeTokensCss } from '@/lib/themes/tokenCompiler';
@@ -75,6 +77,7 @@ export default async function FrontendLayout({ children }: { children: ReactNode
   } catch {
     // Registry scan failed: fall back to the compiled built-in styles.
   }
+  const bundle = await resolveCmsPuckThemeBundle(tokens.activeThemeSlug);
   const runtime = resolveThemeRuntimeSettings(undefined, tokens);
 
   return (
@@ -89,7 +92,20 @@ export default async function FrontendLayout({ children }: { children: ReactNode
       </head>
       <body className="bg-background text-foreground">
         <HostReactBridge />
-        {children}
+        {bundle ? (
+          <EsmBlockLoader
+            activeThemeSlug={bundle.slug}
+            themeVersion={bundle.version}
+            uiEntrypoint={bundle.moduleUrl}
+            approved={bundle.approved}
+            expectedSha256={bundle.expectedSha256}
+            allowedPuckBlocks={bundle.allowedPuckBlocks}
+          >
+            {children}
+          </EsmBlockLoader>
+        ) : (
+          <PuckHostConfigProvider>{children}</PuckHostConfigProvider>
+        )}
       </body>
     </html>
   );
