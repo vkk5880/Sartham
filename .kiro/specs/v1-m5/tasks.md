@@ -124,7 +124,7 @@ Latency benchmarks, the full `go build`, the full `go test -race ./...` and the 
     - **Commit:** `feat(gateway): implement UpstreamPool balancer with /api/health probes and primary writer routing`
     - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.6_
     - _Plan: /docs/plans/milestone-v1-m5/task-5.1-proxy-balancer-tls-and-static/task-5.1.1-upstream-pool-balancer-and-health.md_
-  - [ ] 1.2 5.1.2 Reverse proxy core and Re:CACHE header normalization
+  - [x] 1.2 5.1.2 Reverse proxy core and Re:CACHE header normalization
     - **Files:** `/apps/gateway/internal/proxy/proxy.go`, `/apps/gateway/internal/proxy/proxy_test.go`.
     - **Depends on (merge order only):** 1.1. **Wave:** 1. **Branch:** `wt/5.1.2`
     - **Tests first:** transparent `GET` and `POST` round-trip with a valid `Host`. A `GET` with spoofed `X-Forwarded-For`, `X-Forwarded-Host`, `X-Forwarded-Proto`, `Forwarded` and `Content-Type: text/html` reaches the upstream with `Content-Type` empty, `X-Forwarded-Host` equal to the configured authority, `X-Forwarded-Proto` `http` over plain HTTP, and `X-Forwarded-For` from the peer address. An invalid or unknown `Host` is rejected with `400` or `421` without reaching an upstream. `/internal/purge`, `/api/internal/secret`, `/api/./internal`, `/foo/../internal`, `/%69nternal`, plus control-byte and malformed-escape paths, are blocked before upstream selection. SSE, `Range` and oversize responses stream without full buffering, and a bounded cacheable response is captured with the active count back to `0` on success, error and client disconnect. All workers unhealthy gives `503` with no port number in the body. `RSC`, `Cookie`, `Authorization` and `traceparent` pass through.
