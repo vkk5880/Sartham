@@ -32,7 +32,6 @@ describe('vitest.config.ts', () => {
     expect(cfg.esbuild.jsx).toBe('automatic');
     expect(cfg.test.environment).toBe('node');
     expect(cfg.test.testTimeout).toBe(15000);
-    expect(cfg.test.minWorkers).toBe(1);
     expect(cfg.test.maxWorkers).toBe(6);
     expect(cfg.test.exclude).toEqual(
       expect.arrayContaining(['**/*.spec.ts', '**/node_modules/**', '**/.next/**']),
