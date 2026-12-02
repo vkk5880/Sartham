@@ -24,6 +24,10 @@
   --input: oklch(0.922 0 0);
   --ring: oklch(0.708 0 0);
   --radius: 0.625rem;
+  --layout-max-width: 72rem;
+  --font-heading: ui-sans-serif, system-ui, sans-serif;
+  --font-sans: ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 .dark {
@@ -72,4 +76,80 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 12px);
+  --radius-4xl: calc(var(--radius) + 16px);
+  --font-heading: var(--font-heading);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+  --layout-max-width: var(--layout-max-width);
+}
+
+/* Rich-text layer: every selector is wrapped in :where() so zero specificity
+   lets utility classes on children override these defaults. */
+:where(.typeset > *) {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+:where(.typeset > * + *) {
+  margin-top: 1.25em;
+}
+:where(.typeset h1, .typeset h2, .typeset h3) {
+  font-family: var(--font-heading);
+  line-height: 1.2;
+}
+:where(.typeset h1) {
+  font-size: 2.25em;
+}
+:where(.typeset h2) {
+  font-size: 1.5em;
+}
+:where(.typeset h3) {
+  font-size: 1.25em;
+}
+:where(.typeset h1 + *, .typeset h2 + *, .typeset h3 + *) {
+  margin-top: 0.75em;
+}
+:where(.typeset blockquote) {
+  padding-inline-start: 1em;
+  border-inline-start: 0.25em solid var(--border);
+  color: var(--muted-foreground);
+}
+:where(.typeset ul) {
+  list-style: disc;
+  padding-inline-start: 1.5em;
+}
+:where(.typeset ol) {
+  list-style: decimal;
+  padding-inline-start: 1.5em;
+}
+:where(.typeset pre) {
+  font-family: var(--font-mono);
+  font-size: 0.875em;
+  padding: 1em;
+  overflow-x: auto;
+  border-radius: var(--radius-lg);
+  background: var(--muted);
+}
+:where(.typeset table) {
+  width: 100%;
+  border-collapse: collapse;
+}
+:where(.typeset[data-typeset-size="sm"]) {
+  font-size: 0.875rem;
+}
+:where(.typeset[data-typeset-size="base"]) {
+  font-size: 1rem;
+}
+:where(.typeset[data-typeset-size="lg"]) {
+  font-size: 1.125rem;
+}
+:where(.typeset[data-typeset-leading="snug"]) {
+  line-height: 1.375;
+}
+:where(.typeset[data-typeset-leading="normal"]) {
+  line-height: 1.5;
+}
+:where(.typeset[data-typeset-leading="relaxed"]) {
+  line-height: 1.625;
 }
