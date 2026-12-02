@@ -84,6 +84,7 @@ export function CommandPalette({ className }: CommandPaletteProps) {
     if (!open) return undefined
     const trimmed = query.trim()
     if (trimmed.length < MIN_QUERY) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reset results when the query is below the minimum length
       setItems([])
       setActive(0)
       return undefined
