@@ -200,3 +200,11 @@ describe('getAdminNavGroups', () => {
     expect(groups[1].items.map((i) => i.href)).toEqual(['/admin/collections/posts']);
   });
 });
+
+describe('theme-customizer capability (2C.1.10)', () => {
+  it('is enabled by default and disabled when its flag is removed', () => {
+    expect(getAdminCapabilities(fullSource()).enabledFeatures.has('theme-customizer')).toBe(true);
+    BUILTIN_ADMIN_FEATURES.delete('theme-customizer');
+    expect(getAdminCapabilities(fullSource()).enabledFeatures.has('theme-customizer')).toBe(false);
+  });
+});
