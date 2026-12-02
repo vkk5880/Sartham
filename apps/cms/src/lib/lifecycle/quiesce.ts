@@ -472,10 +472,16 @@ export function handleGracefulShutdownSignal(_signal: string = 'SIGTERM', option
   if (shutdown.inFlight) return shutdown.inFlight;
   setQuiescing(true);
   const exit = options.exit ?? ((code: number) => process.exit(code));
-  const run = drainWriters(options.timeoutMs ?? resolveGracefulShutdownTimeoutMs()).then((drained) => {
-    exit(drained ? 0 : 1);
-    return drained;
-  });
+  const run = drainWriters(options.timeoutMs ?? resolveGracefulShutdownTimeoutMs()).then(
+    (drained) =>
+      // Exit on the next turn so a response queued right after the last commit is written first.
+      new Promise<boolean>((resolve) => {
+        setImmediate(() => {
+          exit(drained ? 0 : 1);
+          resolve(drained);
+        });
+      }),
+  );
   shutdown.inFlight = run;
   return run;
 }
