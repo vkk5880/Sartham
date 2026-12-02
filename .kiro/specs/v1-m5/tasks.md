@@ -83,7 +83,7 @@ Latency benchmarks, the full `go build`, the full `go test -race ./...` and the 
     - **Commit:** `feat(gateway): add OS-scoped disk/writeability guard and fail-closed SystemSettings reader`
     - _Requirements: 2.9, 3.8, 3.9, 3.10, 3.11, 3.12, 3.13, 3.14_
     - _Plan: /docs/plans/milestone-v1-m5/task-5.0-module-and-supervisor-foundations/task-5.0.2-supervisor-disk-guard-and-system-settings.md_
-  - [ ] 0.3 5.0.3a Cgroup-aware RAM and RSS budget with oversubscription-safe sizing
+  - [x] 0.3 5.0.3a Cgroup-aware RAM and RSS budget with oversubscription-safe sizing
     - **Files:** `/apps/gateway/internal/supervisor/sizing.go`, `/apps/gateway/internal/supervisor/sizing_test.go`.
     - **Depends on (merge order only):** 0.1, 0.2. **Wave:** 2. **Branch:** `wt/5.0.3a`
     - **Tests first:** cgroup v2 `536870912` beats an 8192 MB host, `max` and a sentinel above host RAM fall back to host RAM, and unreadable cgroup files fall back cleanly. On 512 MB total with a 128 MB cache, `CalculateWorkerCount` returns `1` even when the override is `8`. On 4096 MB and 4 CPUs with 128 MB cache, 64 MB DB, 128 MB OS and 512 MB measured RSS: auto is `4`, override `2` gives `2`, override `16` gives `4`. A higher measured RSS lowers the RAM cap in proportion.
