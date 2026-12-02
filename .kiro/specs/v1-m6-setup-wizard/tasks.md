@@ -161,7 +161,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. `tests/
     - **Commit:** `feat(setup): add Layer 1+2 hybrid storefront-shop archetype seed builder`
     - _Requirements: 6.2, 6.5, 6.6_
     - _Plan: /docs/plans/milestone-v1-m6/task-6.1-universal-archetype-seeds/task-6.1.2b-storefront-shop-archetype.md_
-  - [ ] 1.2c 6.1.2c `headless-api` builder and archetype registry
+  - [x] 1.2c 6.1.2c `headless-api` builder and archetype registry
     - **Files:** `/apps/cms/src/lib/setup/archetypes/headlessApiSeed.ts`, `/apps/cms/src/lib/setup/archetypes.ts`, `/apps/cms/tests/setup_archetype_headless_and_registry.test.ts`.
     - **Depends on (merge order only):** 0.1, 1.1a, 1.1b, 1.2a, 1.2b. Reads M2A and M4. **Wave:** 0. **Branch:** `wt/6.1.2c`
     - **Upstream not yet on main:** M4 compiler and schema contracts (stand-ins in the test).
@@ -302,6 +302,7 @@ Items found during implementation that belong to a later task or milestone go he
 - **Task 0.2 / typecheck:** three `tsc` errors remain and belong to M2D (`__preview/page.tsx` `leadArticle`, editorial `Header.tsx` `MobileDrawerProps.links`, `theme_editorial_templates.spec.ts:319`).
 - **Task 0.3 / proxy is synchronous:** existing M1 and M2 tests call `proxy()` synchronously, so 0.2 also exports `readInstalledMetadataSync` and `isSystemInstalledSync`. The sync proxy cannot read a request body, so while uninstalled every `POST /api/graphql` (and a `GET` whose `query` has `mutation`) returns `403`, which is stricter than "mutations only". It reopens as soon as `.installed` exists.
 - **Task 0.3 / M2 tests:** `tests/preview_security.test.ts` "proxy() passes anonymous public requests..." now runs against a temp `CMS_DATA_DIR` with `.installed`, because an uninstalled `/` is `no-store` by Requirement 4.8. Two other cases in that file fail on the base commit too (`POST /api/draft` empty redirect returns 200, and `(frontend) layout renders zero dock markup` suspends). They belong to M2 and are not changed here.
+- **Tasks 1.1a to 1.2c / plan vs `main` contracts:** (1) The plan tests mention `singularLabel` on the `listings`, `products` and `api_items` schemas, but `CustomSchemaDefinitionSchema` (M4, `.strictObject`) has no such key, so it is omitted. (2) `HeadlessSetupSummarySchema` uses the seven keys listed in task 1.2c (`schemaSlug`, `extEndpoint`, `adminExtPath`, `schemaBuilderPath`, `authLoginEndpoint`, `authHeader`, `recommendedCmsMode`). (3) The builder fallback presets follow the task text (`directory-listings` and `headless-api` use `minimal-saas`, `storefront-shop` uses `warm-paper`), while `ARCHETYPE_METADATA` defaults follow Requirement 2.1 (`warm-paper`, `editorial-serif`, `midnight-ink`). The wizard always passes the resolved `presetId`, so the metadata default wins at runtime. Owner decision needed if they should match. (4) ESLint Rule 2F already lets `src/lib/**` import `@/lib/themes/*` and `@sartham/sdk/themes`, so `eslint.config.mjs` needed no edit. (5) The Door 2 filter metadata and cart drawer metadata live in `puckData.root.props` (`door2`, `cartDrawer`, `protectedBypassRoutes`) because `Pages` has no dedicated field.
 
 ## Notes
 

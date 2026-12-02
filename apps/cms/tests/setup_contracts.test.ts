@@ -195,7 +195,15 @@ describe('setup contracts: response schemas', () => {
   });
 
   it('allows headlessSummary only for headless-api', () => {
-    const summary = { apiBasePath: '/api', schemaSlug: 'api_items', endpoints: ['/api/ext/api_items'] };
+    const summary = {
+      schemaSlug: 'api_items',
+      extEndpoint: '/api/ext/api_items',
+      adminExtPath: '/admin/custom/ext/api_items',
+      schemaBuilderPath: '/admin/custom/schema-builder',
+      authLoginEndpoint: '/api/users/login',
+      authHeader: 'Authorization: JWT <token>',
+      recommendedCmsMode: 'headless',
+    };
     expect(HeadlessSetupSummarySchema.safeParse(summary).success).toBe(true);
     expect(SetupExecutionResultSchema.safeParse({ ...result, headlessSummary: summary }).success).toBe(true);
     expect(

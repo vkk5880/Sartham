@@ -259,9 +259,13 @@ export type SetupStatusResponse = z.infer<typeof SetupStatusResponseSchema>;
 
 export const HeadlessSetupSummarySchema = z
   .object({
-    apiBasePath: z.string().min(1).max(200),
     schemaSlug: z.string().min(1).max(100),
-    endpoints: z.array(z.string().min(1).max(200)).max(20),
+    extEndpoint: z.string().min(1).max(200),
+    adminExtPath: z.string().min(1).max(200),
+    schemaBuilderPath: z.string().min(1).max(200),
+    authLoginEndpoint: z.string().min(1).max(200),
+    authHeader: z.string().min(1).max(200),
+    recommendedCmsMode: z.literal('headless'),
   })
   .strict();
 
