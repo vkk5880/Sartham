@@ -1,6 +1,5 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { lexicalEditor } from '@payloadcms/richtext-lexical';
 import sharp from 'sharp';
 import { buildConfig } from 'payload';
 import type { Config } from 'payload';
@@ -11,6 +10,7 @@ import { PendingApprovals } from '@/collections/PendingApprovals';
 import { Pages } from '@/collections/Pages';
 import { Posts } from '@/collections/Posts';
 import { Users } from '@/collections/Users';
+import { createLexicalEditor } from '@/fields/lexicalEditor';
 import { getDatabaseAdapter, runDatabasePreflight } from '@/db';
 import { ThemeTokens } from '@/globals/ThemeTokens';
 import {
@@ -66,7 +66,7 @@ export async function onInitLifecycle(args?: { payload?: unknown }): Promise<voi
 export function getBasePayloadConfig(): Pick<Config, 'db' | 'editor' | 'onInit' | 'secret' | 'sharp' | 'typescript'> {
   return {
     db: getDatabaseAdapter(),
-    editor: lexicalEditor(),
+    editor: createLexicalEditor(),
     onInit: (payload) => onInitLifecycle({ payload }),
     secret: resolvePayloadSecret(),
     sharp,
