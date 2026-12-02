@@ -467,3 +467,9 @@ For any set of workers concurrently claiming from the same eligible job set, eac
 For any URI or DSN containing a user and password, `redactPostgresUri` output contains neither the password nor `user:password@`.
 
 **Validates: Requirements 11.4**
+
+## Contract Deltas (recorded during implementation)
+
+- **SDK contracts (1.1.2b).** The contract text fixes the field names but not every type. Chosen types: `ThemeManifest.zones` is `readonly string[]` and `entry` is `string`; `IslandProps.initialValue` is `string` and `style` is `Readonly<Record<string, string | number>>`. Names, optionality and the `AuthorProfile` / `publishedAt` constraints match the contract.
+- **License guard (1.1.3).** Adds a sixth violation code, `BUILD_TOOL_IN_RUNTIME`, for build tools in `apps/cms` `dependencies`. Exports `evaluateSpdx`, `scan` and `LICENSE_EXCEPTIONS`. Lockfile entries are checked only when they carry a `license:` key.
+- **Workspace verifier (1.1.4).** Exports `findCycle` and `peerProblems`. The peer check is a manifest check with a minimal range comparer, plus a `pnpm -r ls --depth -1 --json` run.
