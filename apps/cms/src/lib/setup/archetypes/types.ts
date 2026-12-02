@@ -169,13 +169,13 @@ export interface SeedNavigationMenu {
 
 export interface SeedHeaderGlobal {
   siteTitle: string;
-  /** Menu slug. */
-  menu: string;
+  /** Menu slug. Omitted when the archetype has no menus. */
+  menu?: string;
   cta?: { label: string; href: string };
 }
 
 export interface SeedFooterGlobal {
-  primaryMenu: string;
+  primaryMenu?: string;
   secondaryMenu?: string;
   copyright?: string;
   socialLinks?: Array<{ label: string; url: string }>;
