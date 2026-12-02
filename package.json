@@ -7,7 +7,7 @@
     "node": ">=22.0.0",
     "pnpm": ">=9.15.0"
   },
-  "packageManager": "pnpm@9.15.4",
+  "packageManager": "pnpm@12.25.1",
   "scripts": {
     "dev": "pnpm --filter cms dev",
     "build": "pnpm recursive run build",
