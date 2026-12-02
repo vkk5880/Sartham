@@ -9,6 +9,7 @@ export type CustomAdminViewProps = Record<string, unknown>;
 /** Import map keys for plugin-registered admin views that only superadmin and editor may open. */
 export const GUARDED_IMPORT_MAP_VIEW_KEYS: readonly string[] = [
   '@delmaredigital/payload-puck/rsc#PuckEditorView',
+  'payload-inline-visual-editor/rsc#VisualEditorView',
 ];
 
 /**
