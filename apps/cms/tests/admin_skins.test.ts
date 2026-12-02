@@ -71,7 +71,8 @@ describe('Users.adminSkin field (2B.1.3)', () => {
 
   it('wires isSelfOrAdminUpdateAccess and both hooks, roles hook first', () => {
     expect(Users.access?.update).toBe(isSelfOrAdminUpdateAccess);
-    expect(Users.hooks?.beforeChange).toEqual([preventRoleEscalationHook, preventUnauthorizedAdminSkinHook]);
+    // V1-M3 3.4.1 appends the billing-field lock after these two.
+    expect(Users.hooks?.beforeChange?.slice(0, 2)).toEqual([preventRoleEscalationHook, preventUnauthorizedAdminSkinHook]);
     expect((isSelfOrAdminUpdateAccess as any)({ req: { user: user(['editor'], 4) } })).toEqual({ id: { equals: 4 } });
     expect((isSelfOrAdminUpdateAccess as any)({ req: {} })).toBe(false);
   });

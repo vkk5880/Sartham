@@ -65,7 +65,7 @@ function toPaywallSafePostRecord(doc: Rec): Rec {
 }
 
 /**
- * Validated site origin (R032). Never derived from request headers; localhost is allowed only
+ * Validated site origin (R032). Never derived from the request; localhost is allowed only
  * outside the production runtime. Malformed non-empty values always throw.
  */
 function resolveValidatedSiteUrl(settingsUrl: unknown): string {

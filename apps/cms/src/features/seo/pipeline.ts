@@ -131,7 +131,9 @@ async function readGlobalOrEmpty(req: { payload: { findGlobal: (a: Rec) => Promi
   } catch (error) {
     const status = isRec(error) ? error.status : undefined;
     const name = isRec(error) ? error.name : undefined;
-    if (status === 404 || name === 'NotFound') return {};
+    const message = isRec(error) ? String(error.message ?? '') : '';
+    // An unseeded or unregistered global falls back to empty defaults. Real database errors still throw.
+    if (status === 404 || name === 'NotFound' || /global with slug .* can't be found/i.test(message)) return {};
     throw error;
   }
 }

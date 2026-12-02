@@ -84,7 +84,7 @@ describe('PaywallBarrierIsland', () => {
 
   it('isPreview makes zero requests, even on click', async () => {
     mount({ isPreview: true });
-    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Subscribe' }, { hidden: true })));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Subscribe', hidden: true })));
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
