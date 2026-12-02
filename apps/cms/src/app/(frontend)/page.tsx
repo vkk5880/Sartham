@@ -116,7 +116,7 @@ export async function generateMetadata(): Promise<Metadata> {
         where: { and: [{ slug: { equals: 'home' } }, { _status: { equals: 'published' } }] },
         depth: 0,
         limit: 1,
-        select: { id: true, title: true, slug: true, updatedAt: true },
+        select: { id: true, title: true, slug: true, updatedAt: true, meta: true },
         draft: false,
         overrideAccess: false,
       })
@@ -132,6 +132,7 @@ export async function generateMetadata(): Promise<Metadata> {
     siteUrl,
     siteName,
     doc,
+    siteDefaults: settings,
   } as Parameters<typeof resolveDynamicMetadata>[0])
 }
 
