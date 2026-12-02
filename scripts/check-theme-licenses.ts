@@ -16,6 +16,7 @@ export type ViolationCode =
   | 'FORBIDDEN_IMPORT'
   | 'HEAVY_ANIMATION'
   | 'BUILD_TOOL_IN_RUNTIME'
+  | 'FLOATING_TAG'
 
 export interface Violation {
   code: ViolationCode
@@ -62,14 +63,25 @@ export const LICENSE_EXCEPTIONS: Readonly<Record<string, string | null>> = {
   '@getbrevo/brevo': null,
 }
 
-const FORBIDDEN_IMPORTS: Array<{ name: string; code: ViolationCode }> = [
-  { name: '@mastra/core/workflows/ee', code: 'FORBIDDEN_IMPORT' },
-  { name: '@mastra/rag/ee', code: 'FORBIDDEN_IMPORT' },
-  { name: '@payloadcms/plugin-enterprise', code: 'FORBIDDEN_IMPORT' },
-  { name: 'framer-motion', code: 'HEAVY_ANIMATION' },
-  { name: 'lottie-web', code: 'HEAVY_ANIMATION' },
-  { name: 'three', code: 'HEAVY_ANIMATION' },
+/** Libraries banned from manifests, installed packages and the lockfile (exact name match). */
+const FORBIDDEN_PACKAGES = new Set(['motion', 'framer-motion', 'lottie-web', 'three'])
+
+/** Import specifiers banned in production sources. */
+const FORBIDDEN_IMPORTS: Array<{ test: (spec: string) => boolean; code: ViolationCode }> = [
+  ...[...FORBIDDEN_PACKAGES].map((name) => ({
+    test: (spec: string) => spec === name || spec.startsWith(`${name}/`),
+    code: 'HEAVY_ANIMATION' as ViolationCode,
+  })),
+  ...['@tailark-oss/quartz', 'coss-ui'].map((name) => ({
+    test: (spec: string) => spec === name || spec.startsWith(`${name}/`),
+    code: 'FORBIDDEN_IMPORT' as ViolationCode,
+  })),
+  { test: (spec) => /^@mastra\/[^/]+(?:\/.+)?\/ee(?:\/|$)/.test(spec), code: 'FORBIDDEN_IMPORT' },
+  { test: (spec) => /^@payloadcms\/[^/]*-enterprise(?:\/|$)/.test(spec), code: 'FORBIDDEN_IMPORT' },
 ]
+
+/** An unpinned CLI tag such as `shadcn@latest` (scoped `@next/...` packages are not tags). */
+const FLOATING_TAG_RE = /[\w.-]@(?:latest|next|canary)(?![\w/-])/
 
 const BUILD_TOOLS = ['esbuild', 'tsx', 'tailwindcss-cli', '@tailwindcss/cli', 'webpack', 'vite', 'rollup']
 const DEP_FIELDS = ['dependencies', 'devDependencies', 'optionalDependencies'] as const
@@ -188,12 +200,22 @@ export function scan(root: string): Violation[] {
       if (!deps || typeof deps !== 'object') continue
       for (const [name, rawSpec] of Object.entries(deps as Record<string, unknown>)) {
         const spec = String(rawSpec)
+        if (FORBIDDEN_PACKAGES.has(name)) add('HEAVY_ANIMATION', `${rel(file)}:${name}`, 'forbidden library')
         if (spec === 'workspace:*') {
           if (!workspaceNames.has(name)) add('INVALID_WORKSPACE_DEP', `${rel(file)}:${name}`, 'workspace:* on an unknown package')
         } else if (spec.startsWith('workspace:')) {
           add('INVALID_WORKSPACE_DEP', `${rel(file)}:${name}`, `${spec} (only workspace:* is allowed)`)
         } else if (!EXACT_VERSION.test(spec) && !/^npm:.+@\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(spec)) {
           add('CARET_RANGE', `${rel(file)}:${name}`, `${spec} is not an exact version`)
+        }
+      }
+    }
+
+    const scripts = manifest.scripts
+    if (scripts && typeof scripts === 'object') {
+      for (const [key, cmd] of Object.entries(scripts as Record<string, unknown>)) {
+        if (typeof cmd === 'string' && FLOATING_TAG_RE.test(cmd)) {
+          add('FLOATING_TAG', `${rel(file)}:scripts.${key}`, 'unpinned @latest/@next/@canary tag')
         }
       }
     }
@@ -233,6 +255,7 @@ export function scan(root: string): Violation[] {
     const name = typeof manifest.name === 'string' ? manifest.name : rel(file)
     // Workspace links are covered by the direct-manifest scan.
     if (workspaceNames.has(name)) continue
+    if (FORBIDDEN_PACKAGES.has(name)) add('HEAVY_ANIMATION', `node_modules:${name}`, 'forbidden library installed')
     const license = licenseOf(manifest)
     if (name in LICENSE_EXCEPTIONS && LICENSE_EXCEPTIONS[name] === (license ?? null)) continue
     if (license === undefined || license.trim() === '' || !evaluateSpdx(license)) {
@@ -246,10 +269,14 @@ export function scan(root: string): Violation[] {
     let current = ''
     let inPackages = false
     for (const line of readFileSync(lockFile, 'utf8').split('\n')) {
-      if (/^\S/.test(line)) inPackages = line.startsWith('packages:')
+      if (/^\S/.test(line)) inPackages = line.startsWith('packages:') || line.startsWith('snapshots:')
       if (!inPackages) continue
       const key = /^ {2}(?:'([^']+)'|"([^"]+)"|([^\s:'"][^\s]*)):\s*$/.exec(line)
-      if (key) current = key[1] ?? key[2] ?? key[3] ?? ''
+      if (key) {
+        current = key[1] ?? key[2] ?? key[3] ?? ''
+        const pkgName = /^(@?[^@]+)@/.exec(current)?.[1] ?? current
+        if (FORBIDDEN_PACKAGES.has(pkgName)) add('HEAVY_ANIMATION', `pnpm-lock.yaml:${current}`, 'forbidden library')
+      }
       const lic = /^ {4}license:\s*(.*)$/.exec(line)
       if (lic) {
         const value = (lic[1] ?? '').trim().replace(/^(['"])(.*)\1$/, '$2')
@@ -273,10 +300,11 @@ export function scan(root: string): Violation[] {
       } catch {
         continue
       }
+      if (FLOATING_TAG_RE.test(text)) add('FLOATING_TAG', r, 'unpinned @latest/@next/@canary tag')
       for (const match of text.matchAll(importRe)) {
         const spec = match[2] ?? ''
         for (const rule of FORBIDDEN_IMPORTS) {
-          if (spec === rule.name || spec.startsWith(`${rule.name}/`)) add(rule.code, r, `imports ${spec}`)
+          if (rule.test(spec)) add(rule.code, r, `imports ${spec}`)
         }
       }
     }
