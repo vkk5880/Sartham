@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { lexicalEditor } from '@payloadcms/richtext-lexical';
+import sharp from 'sharp';
 import type { Config } from 'payload';
 import { getDatabaseAdapter, runDatabasePreflight } from '@/db';
 
@@ -34,12 +35,13 @@ export async function onInitDatabasePreflight(): Promise<void> {
   runDatabasePreflight();
 }
 
-export function getBasePayloadConfig(): Pick<Config, 'db' | 'editor' | 'onInit' | 'secret' | 'typescript'> {
+export function getBasePayloadConfig(): Pick<Config, 'db' | 'editor' | 'onInit' | 'secret' | 'sharp' | 'typescript'> {
   return {
     db: getDatabaseAdapter(),
     editor: lexicalEditor(),
     onInit: onInitDatabasePreflight,
     secret: resolvePayloadSecret(),
+    sharp,
     typescript: { outputFile: path.resolve(dirname, 'payload-types.ts') },
   };
 }
