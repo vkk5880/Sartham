@@ -19,7 +19,8 @@ CREATE TABLE posts (id integer PRIMARY KEY, title text, slug text, content text,
 CREATE TABLE pages (id integer PRIMARY KEY, title text, slug text, _status text);
 CREATE TABLE users (id integer PRIMARY KEY, name text, email text, password text, admin_skin text);
 CREATE TABLE users_roles ("order" integer, parent_id integer, value text);
-CREATE TABLE users_sessions (id text, parent_id integer, expires_at text);
+CREATE TABLE users_sessions (_order integer, _parent_id integer, id text, created_at text, expires_at text);
+CREATE TABLE theme_tokens (id integer PRIMARY KEY, active_theme_slug text, active_theme_version text);
 CREATE TABLE custom_schemas (id integer PRIMARY KEY, slug text, storage_engine text, status text, rbac_rules text, fields text);
 CREATE TABLE custom_entries (id integer PRIMARY KEY, schema_slug text, slug text, status text, data text);
 CREATE TABLE ext_events (id integer PRIMARY KEY, slug text, status text, ticket_price numeric, internal_notes text, sold_out integer);
