@@ -9,3 +9,8 @@ packages:
 allowBuilds:
   esbuild: true
   '@parcel/watcher': true
+
+minimumReleaseAgeExclude:
+  - '@aws-sdk/client-s3@3.1183.0'
+  - '@aws-sdk/lib-storage@3.1183.0'
+  - lucide-react@1.86.0
