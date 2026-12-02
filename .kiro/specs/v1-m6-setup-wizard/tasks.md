@@ -109,7 +109,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. `tests/
   - Five pure Seed_Plan builders, the registry and the single-transaction seeder with its post-commit purge.
   - _Requirements: 5.1-5.6, 6.1-6.6, 7.1-7.12_
 
-  - [ ] 1.1a 6.1.1a Shared seed types and `editorial-newsroom` builder
+  - [x] 1.1a 6.1.1a Shared seed types and `editorial-newsroom` builder
     - **Files:** `/apps/cms/src/lib/setup/archetypes/types.ts`, `/apps/cms/src/lib/setup/archetypes/editorialNewsroomSeed.ts`, `/apps/cms/eslint.config.mjs` (shared, additive), `/apps/cms/tests/setup_archetypes_editorial.test.ts`.
     - **Depends on (merge order only):** 0.1. First link of the `archetypes/types.ts` chain. Reads M1 `Posts`, M2A `ThemeTokensPayloadSchema` and `RoutePolicySchema`, M2C `THEME_PRESETS` and `UNIVERSAL_BLOCK_SLUGS`, M2D theme slug, M3 `FormDefinitionSchema` and menu items. **Wave:** 0. **Branch:** `wt/6.1.1a`
     - **Upstream not yet on main:** M3 menu and form contracts (the test defines minimal stand-in schemas for the menu item shape).
