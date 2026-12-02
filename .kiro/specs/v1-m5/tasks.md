@@ -190,7 +190,7 @@ Latency benchmarks, the full `go build`, the full `go test -race ./...` and the 
     - **Commit:** `feat(gateway): implement L2 cache contract, bounded envelope, and quota-enforced atomic NVMe disk store`
     - _Requirements: 9.1, 9.2, 9.3_
     - _Plan: /docs/plans/milestone-v1-m5/task-5.2-cache-route-tree-and-singleflight/task-5.2.2a-l2-contract-and-disk-store.md_
-  - [ ] 2.3 5.2.2b Mode A Valkey L2 store and `NewL2Store` factory
+  - [x] 2.3 5.2.2b Mode A Valkey L2 store and `NewL2Store` factory
     - **Files:** `/apps/gateway/internal/cache/l2_valkey.go`, `/apps/gateway/internal/cache/l2_factory.go`, `/apps/gateway/internal/cache/l2_valkey_test.go`.
     - **Depends on (merge order only):** 2.2. **Wave:** 1. **Branch:** `wt/5.2.2b`
     - **Tests first:** with an injected fake client, `Set` stores the key `sartham:l2:v1:<sha256>` with a millisecond `PX` TTL (sub-millisecond positive TTLs clamp to `1 ms`, and `ttl <= 0` skips the write), `Get` round-trips, `Delete` removes namespaced keys, an oversized entry is rejected before any Valkey call, a corrupt or wrong-schema payload gives `(nil, false, nil)`, and a stalled client hits a bounded timeout even with `context.Background()`. URL parsing covers `valkey://`, `rediss://`, `valkeys://`, credentials and DB index. `VALKEY_URL=""` selects the disk store, a valid URL selects Valkey, and a malformed URL returns an error with the password redacted and never falls back to disk. `TestValkeyL2Integration` skips cleanly when `VALKEY_TEST_URL` is unset.
