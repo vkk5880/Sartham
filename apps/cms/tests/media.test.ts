@@ -14,7 +14,7 @@ import {
 } from '@/collections/Media';
 import { getUploadsDir } from '@/lib/paths';
 
-const reqFor = (roles?: string[]) => ({ req: { user: roles ? { id: 1, roles } : undefined } }) as never;
+const reqFor = (roles?: string[]) => ({ req: { user: roles ? { id: 1, roles } : undefined } }) as any;
 const access = Media.access as Record<string, (a: any) => any>;
 const upload = Media.upload as Record<string, any>;
 

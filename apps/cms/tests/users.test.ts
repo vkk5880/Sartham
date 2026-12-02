@@ -4,7 +4,7 @@ import { Users, preventRoleEscalationHook, validateAvatarUrl } from '@/collectio
 
 type Roles = string[];
 const reqFor = (roles?: Roles, id: string | number = 'u1') =>
-  ({ req: { user: roles ? { id, roles } : undefined } }) as never;
+  ({ req: { user: roles ? { id, roles } : undefined } }) as any;
 
 const field = (name: string): Record<string, any> =>
   (Users.fields as Field[]).find((f) => 'name' in f && f.name === name) as Record<string, any>;
