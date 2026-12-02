@@ -87,6 +87,11 @@ export default buildConfig({
         Icon: '@/components/admin-shell/AdminGraphics#AdminIcon',
       },
       actions: ['@/components/admin-shell/TopUtilityBar#TopUtilityBar'],
+      views: {
+        dashboard: {
+          Component: '@/components/admin-shell/DashboardView#DashboardView',
+        },
+      },
     },
   },
   collections: applyPayloadLifecycleHooks(CORE_COLLECTIONS),
