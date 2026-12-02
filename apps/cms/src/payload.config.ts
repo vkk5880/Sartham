@@ -12,6 +12,7 @@ import { Pages } from '@/collections/Pages';
 import { Posts } from '@/collections/Posts';
 import { Users } from '@/collections/Users';
 import { getDatabaseAdapter, runDatabasePreflight } from '@/db';
+import { ThemeTokens } from '@/globals/ThemeTokens';
 import {
   applyPayloadLifecycleHooks,
   registerGracefulShutdownHandlers,
@@ -95,4 +96,5 @@ export default buildConfig({
     },
   },
   collections: applyPayloadLifecycleHooks(CORE_COLLECTIONS),
+  globals: [ThemeTokens],
 });
