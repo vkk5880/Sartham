@@ -78,6 +78,7 @@ describe('AppIslandShell', () => {
   it('hydrates server markup without React warnings', async () => {
     const { hydrateRoot } = await import('react-dom/client');
     const { act } = await import('react');
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
     const tree = (
       <AppIslandShell islandId="cart" fallback={<div>Loading Island...</div>}>

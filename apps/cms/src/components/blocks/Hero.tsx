@@ -1,5 +1,5 @@
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import {
   getBlockSurfaceClasses,
@@ -30,9 +30,9 @@ function Cta({ cta, variant }: { cta?: HeroCtaProps | null; variant: 'default' |
   const href = sanitizeBlockHref(cta?.href)
   if (!cta?.label || href === null) return null
   return (
-    <Button variant={variant} size="lg" nativeButton={false} render={<a href={href} />}>
+    <a href={href} className={buttonVariants({ variant, size: 'lg' })}>
       {cta.label}
-    </Button>
+    </a>
   )
 }
 
