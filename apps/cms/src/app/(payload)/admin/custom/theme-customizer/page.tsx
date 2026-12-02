@@ -44,7 +44,17 @@ export default async function ThemeCustomizerAdminPage(props: ThemeCustomizerPag
       } catch {
         // fall back to the default preset
       }
-      return <CustomizerShell initialTokens={tokens} channelId={PREVIEW_CHANNEL_ID} />;
+      return (
+        <>
+          {user && (user as { roles?: unknown }).roles instanceof Array &&
+          ((user as { roles: unknown[] }).roles).includes('superadmin') ? (
+            <p>
+              <a href="/admin/custom/themes">Browse and switch themes</a>
+            </p>
+          ) : null}
+          <CustomizerShell initialTokens={tokens} channelId={PREVIEW_CHANNEL_ID} />
+        </>
+      );
     },
   });
 }
