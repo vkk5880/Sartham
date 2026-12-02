@@ -12,7 +12,7 @@ import {
   assertNoPrototypeKeys,
 } from '@sartham/sdk/themes';
 import { purgeGateway } from '@/hooks/purgeGateway';
-import { isEditorOrAdmin } from '@/lib/auth/access';
+import { hasRole, isAdmin, isEditorOrAdmin } from '@/lib/auth/access';
 import { THEME_PRESETS, DEFAULT_THEME_PRESET_ID } from '@/lib/themes/presets';
 
 const DEFAULTS = THEME_PRESETS[DEFAULT_THEME_PRESET_ID];
@@ -49,9 +49,19 @@ function pick(key: string, incoming: Record<string, unknown>, stored: Record<str
  * Fills omitted fields from the stored document and then the default preset, validates the
  * complete result against `ThemeTokensPayloadSchema`, and rejects bad input with a 400.
  */
-export const validateThemeTokensBeforeValidate: GlobalBeforeValidateHook = ({ data, originalDoc }) => {
+export const validateThemeTokensBeforeValidate: GlobalBeforeValidateHook = ({ data, originalDoc, req }) => {
   const incoming = isPlainRecord(data) ? data : {};
   const stored = isPlainRecord(originalDoc) ? originalDoc : {};
+
+  // Operator approval ledger: only a superadmin may change it (R027). Internal calls without a user are not exempt from the field access check.
+  if (
+    incoming.approvedThemeBundles !== undefined &&
+    JSON.stringify(incoming.approvedThemeBundles) !== JSON.stringify(stored.approvedThemeBundles ?? null) &&
+    req?.user &&
+    !hasRole(req.user, 'superadmin')
+  ) {
+    throw new APIError('Only a superadmin can change approved theme bundles.', 403, undefined, true);
+  }
 
   const rawCustom = incoming.customSettings ?? stored.customSettings ?? {};
   if (!isPlainRecord(rawCustom)) {
@@ -174,5 +184,12 @@ export const ThemeTokens: GlobalConfig = {
       ],
     },
     { name: 'customSettings', type: 'json', defaultValue: {} },
+    {
+      // Operator approval ledger: [{ slug, version, sha256, approved, allowedCapabilities?, allowedPuckBlocks? }].
+      name: 'approvedThemeBundles',
+      type: 'json',
+      defaultValue: [],
+      access: { read: () => true, update: ({ req }) => isAdmin({ req }) },
+    },
   ],
 };
