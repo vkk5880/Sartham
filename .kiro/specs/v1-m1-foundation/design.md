@@ -355,7 +355,7 @@ Success prints `✔ CHECKPOINT 1 FULLY VALIDATED: All Milestone V1-M1 criteria m
 
 PowerShell translation notes (the dev machine is Windows):
 
-- Plan verify commands are bash. Translate conditionals, for example `test "$(pnpm -v)" = "9.15.4"` becomes `if ((pnpm -v) -ne '9.15.4') { exit 1 }`.
+- Plan verify commands are bash. Translate conditionals, for example `test "$(pnpm -v)" = "12.25.1"` becomes `if ((pnpm -v) -ne '12.25.1') { exit 1 }`.
 - Use `;` or separate commands instead of `&&` where Windows PowerShell 5.1 lacks it. Check `$LASTEXITCODE` after native commands.
 - `cd apps/analytics && go test ...` becomes running `go test` with the working directory set to `/apps/analytics`.
 - Set environment variables with `$env:NAME = 'value'` and clear them with `Remove-Item Env:NAME`. Inline `VAR=value cmd` is not valid.
