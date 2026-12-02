@@ -12,7 +12,8 @@ import { Posts } from '@/collections/Posts';
 import { TemplateRoutes } from '@/collections/TemplateRoutes';
 import { Users } from '@/collections/Users';
 import { createCmsFormsPlugin } from '@/features/forms/plugin';
-import { createPayloadEmailAdapter } from '@/features/paywalls/emailAdapter';
+import { createPayloadEmailAdapter, registerDefaultEmailDrivers } from '@/features/paywalls/emailAdapter';
+import { registerEmailJobHandler } from '@/features/paywalls/emailOutbox';
 import { BillingEvents, BillingSettings, EmailSettings, SubscriptionTiers, Subscriptions } from '@/features/paywalls/collections';
 import { Footer, Header, NavigationMenus } from '@/features/menus/collection';
 import { SeoSettings, createCmsSeoPlugin } from '@/features/seo/plugin';
@@ -81,7 +82,12 @@ export function getBasePayloadConfig(): Pick<Config, 'db' | 'editor' | 'email' |
     db: getDatabaseAdapter(),
     editor: createLexicalEditor(),
     email: createPayloadEmailAdapter(),
-    onInit: (payload) => onInitLifecycle({ payload }),
+    onInit: async (payload) => {
+      await onInitLifecycle({ payload });
+      // Built-in email drivers are lazy and need no credentials at boot. No payment driver is pre-registered.
+      registerDefaultEmailDrivers();
+      registerEmailJobHandler({ payload: payload as never });
+    },
     secret: resolvePayloadSecret(),
     sharp,
     typescript: { outputFile: path.resolve(dirname, 'payload-types.ts') },
