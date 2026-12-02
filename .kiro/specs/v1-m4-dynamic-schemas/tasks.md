@@ -107,7 +107,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. `pnpm -
     - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 4.8_
     - _Plan: /docs/plans/milestone-v1-m4/task-4.0-setup-pins-and-sdk/task-4.0.3-sdk-backup-contracts-and-barrel.md_
 
-- [ ] 1. 4.1 Three catch-all doors and dual-engine storage
+- [x] 1. 4.1 Three catch-all doors and dual-engine storage
   - Door 1 collections and migrations, the compiler, DDL builder, storage registry and lifecycle, plugin provisioner, Door 2, Door 3 and the LiveSlot resolver.
   - _Requirements: 5.1-15.8_
 
@@ -244,7 +244,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. `pnpm -
     - _Requirements: 15.1, 15.2, 15.3, 15.4, 15.5, 15.6, 15.7, 15.8_
     - _Plan: /docs/plans/milestone-v1-m4/task-4.1-catch-all-doors-and-storage/task-4.1.9-custom-entry-liveslot-resolver.md_
 
-- [ ] 2. 4.2 Visual schema builder UI
+- [x] 2. 4.2 Visual schema builder UI
   - Collection and field editors, validation and template linker, JSON Schema preview, the publish API and the builder shell and page.
   - _Requirements: 16.1-19.7_
 
@@ -321,7 +321,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. `pnpm -
     - _Requirements: 19.1, 19.2, 19.3, 19.4, 19.5, 19.6, 19.7_
     - _Plan: /docs/plans/milestone-v1-m4/task-4.2-visual-schema-builder-ui/task-4.2.5-schema-builder-admin-page-and-e2e.md_
 
-- [ ] 3. 4.3 Dual-driver atomic backups
+- [x] 3. 4.3 Dual-driver atomic backups
   - Disk preflight and provider factory, SQLite `VACUUM INTO` and PostgreSQL `pg_dump` snapshot drivers.
   - _Requirements: 20.1-22.6_
 
@@ -362,7 +362,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. `pnpm -
     - _Requirements: 22.1, 22.2, 22.3, 22.4, 22.5, 22.6_
     - _Plan: /docs/plans/milestone-v1-m4/task-4.3-dual-driver-atomic-backups/task-4.3.3-postgres-pgdump-streaming-snapshot.md_
 
-- [ ] 4. 4.4 Archive, verification, offsite sync, scheduler and UI
+- [x] 4. 4.4 Archive, verification, offsite sync, scheduler and UI
   - Streaming `.zip` export, isolated restore verifiers, S3/R2 sync, fenced job executor, persistent schedule, superadmin API and backup manager UI.
   - _Requirements: 23.1-30.9_
 
@@ -450,7 +450,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. `pnpm -
     - **Commit:** `feat(api): add superadmin /api/admin/backups and streaming /archive endpoints`
     - _Requirements: 29.1, 29.2, 29.3, 29.4, 29.5, 29.6, 29.7, 29.8, 29.9_
     - _Plan: /docs/plans/milestone-v1-m4/task-4.4-zip-export-s3-sync-and-ui/task-4.4.4-admin-backups-api-routes.md_
-  - [ ] 4.8 4.4.5 `BackupManagerClient`, `/admin/custom/backups` and `backups` capability
+  - [x] 4.8 4.4.5 `BackupManagerClient`, `/admin/custom/backups` and `backups` capability
     - **Files:** `/apps/cms/src/components/backups/BackupManagerClient.tsx`, `/apps/cms/src/app/(payload)/admin/custom/backups/page.tsx`, `/apps/cms/src/lib/admin/capabilities.ts` (shared, additive edit), `/apps/cms/tests/admin_nav_config.test.ts` (shared, additive edit), `/apps/cms/tests/backups_admin_ui.test.tsx`.
     - **Depends on (merge order only):** 2.6, 4.7. Last link of the `capabilities.ts` and `admin_nav_config.test.ts` chains. Reads M2A and M2B contracts. **Wave:** 4. **Branch:** `wt/4.4.5`
     - **Tests first:** (jsdom) the page rejects `editor` and `member` with `403` (zero `render` calls), redirects an unauthenticated caller to `/admin/login` and passes no `accessKeyId`, `secretAccessKey`, ciphertext, `DATABASE_URI` or absolute path to client props. The client shows "Database + Local Uploads — Themes, plugins, and server env are not included", status cards, archive rows (date, size, truncated SHA-256 with the full digest in `title`, `restoreVerified` and `remoteSynced` badges, Download, Delete) and "Configured (Encrypted)" or "Configured (Env)" indicators with the credential inputs blank. The Storage Target `Select` lists `availableStorageDrivers`, defaults to `local`, hides credential inputs for `local`, shows S3 fields for `s3` and posts `{ action: 'configure', storageDriverId, ... }`. "Generate Backup Now" posts `create`, handles `202`, polls `GET /api/admin/backups?jobId=<id>` with `aria-live="polite"` stage text and refreshes stats and archives on `completed`. "Sync to Cloud" is disabled with no verified archive or a `local` target and posts `{ action: 'sync', filename, storageDriverId }`. Polling stops on `completed`, `failed` or an unrecoverable HTTP error and every timer clears on unmount. Download points to `/api/admin/backups/archive?file=...`. Delete is disabled for unverified, pending or in-use archives and needs the Base UI confirmation `Dialog`. Schedule (`disabled`, `hourly`, `daily`, `weekly`) and retention controls work. `admin_nav_config.test.ts` shows `Tools -> Backups` and the command palette entry for `superadmin` and hides them from `editor` and `member`.
@@ -516,6 +516,11 @@ Items found during implementation that belong to a later task or milestone go he
 - **4.5 multi-process claims:** the two-worker race is tested with two concurrent in-process workers on SQLite. The separate-process SQLite and PostgreSQL lease suites are owed at the checkpoint (PostgreSQL needs `TEST_POSTGRES_URI`).
 - **4.6 public schedule DTO:** `getBackupScheduleState` adds `credentialSource` and `lastSlotKey`, which `BackupScheduleConfigPublicDtoSchema` (strict) does not list. The DTO keeps no plaintext and no ciphertext. Contract delta to reconcile in the SDK or `design.md`.
 - **4.3 live isolated restore:** the `cms_restore_verify_<hex>` create, restore, row-parity and `DROP DATABASE ... WITH (FORCE)` path is exercised with a test pg client stand-in; the live case is skipped without `TEST_POSTGRES_URI` and PostgreSQL 17 tools.
+- **Wave 4 gate (4.8):** `admin_nav_config.test.ts` and `backups_admin_ui.test.tsx` pass (31 tests); lint 0 errors; typecheck only the 8 errors owned by other milestones. `backups` is now route-gated like `schema-builder` and `custom-ext` (`MOUNTED_ADMIN_ROUTES` holds all three).
+- **Checkpoint 4 run (task 5 left unchecked):** `pnpm install --frozen-lockfile` exit 0; `pnpm check:licenses` 0 violations; `pnpm check:workspace` exit 1 only on `Node >= 24` (sandbox Node 22.23.4), so the strict ordered gate stops here; the remaining commands were still run for evidence: `@sartham/sdk` tests 158 passed and typecheck clean; `pnpm --filter cms lint` 0 errors (62 warnings); `pnpm --filter cms typecheck` 8 errors, all owned by other milestones; the 31 listed test files all exist and pass together (281 passed, 4 skipped PostgreSQL cases); `pnpm --filter cms build` fails only on the missing `@/lib/setup/lockfile` (V1-M6 6.0.2). Regression gates `admin_nav_config`, `live_slot_api` and `custom_entry_liveslot` pass.
+- **Checkpoint benchmarks (this sandbox, not target hardware):** SQLite `VACUUM INTO` p95 28 to 159 ms across runs (target under 200 ms, 0 `SQLITE_BUSY`, 36,864-byte database, 2,050 rows, about 6,600 to 12,000 writes/s, Intel Xeon Platinum 8488C x8, Node v22.23.4); `.zip` export of 50 x 1 MB uploads peak RSS growth 9 to 12 MB (target under 128 MB); Door 2 JSON-field queries average under 25 ms; `jsonb` publish p95 under 100 ms over 20 publishes.
+- **Checkpoint sign-off blocked on:** a `TEST_POSTGRES_URI` (role with `CREATEDB`) plus PostgreSQL 17 `pg_dump` and `pg_restore` for the PostgreSQL DDL, CRUD, uniqueness, multi-process lease, snapshot and isolated restore suites (all reported skipped here); Node 24 for `check:workspace`; V1-M6 6.0.2 for `pnpm --filter cms build`; the three V1-M2D type errors. Per Requirement 31.3 the milestone is not signed off. The user should review this Deferred list before task 5 is checked.
+- **Build warnings:** Turbopack reports five "Dynamic filesystem access causes tracing of the whole project" warnings. They are warnings, not errors, and were left as is.
 
 ## Notes
 
