@@ -25,6 +25,7 @@ import { createInlineVisualEditorPlugin } from '@/features/inline-editor/plugin'
 import { createCmsPuckPlugin } from '@/features/puck/plugin';
 import { createLexicalEditor } from '@/fields/lexicalEditor';
 import { getDatabaseAdapter, runDatabasePreflight } from '@/db';
+import { wireBackupScheduleOnInit } from '@/lib/backups/scheduleStore';
 import { SiteSettings } from '@/globals/SiteSettings';
 import { SystemSettings } from '@/globals/SystemSettings';
 import { ThemeTokens } from '@/globals/ThemeTokens';
@@ -91,6 +92,8 @@ export function getBasePayloadConfig(): Pick<Config, 'db' | 'editor' | 'email' |
       // Built-in email drivers are lazy and need no credentials at boot. No payment driver is pre-registered.
       registerDefaultEmailDrivers();
       registerEmailJobHandler({ payload: payload as never });
+      // V1-M4: fail exhausted backup jobs, enqueue a due schedule slot, start the single schedule timer.
+      if (process.env.NEXT_PHASE !== 'phase-production-build') await wireBackupScheduleOnInit(payload);
     },
     secret: resolvePayloadSecret(),
     sharp,
