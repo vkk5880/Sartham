@@ -1,8 +1,14 @@
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { NextResponse, type NextRequest } from 'next/server';
-import { isTrustedOriginForCookieMutation } from '@/lib/auth/access';
-import { getCmsMode, shouldBlockPathForMode } from '@/lib/cms-mode';
+import { extractUserRoles, isTrustedOriginForCookieMutation } from '@/lib/auth/access';
+import { getCmsMode, isSystemRoute, normalizePathname, shouldBlockPathForMode } from '@/lib/cms-mode';
 
 const AUTH_COOKIE_NAME = 'payload-token';
+const PREVIEW_COOKIE_NAMES = ['__prerender_bypass', '__next_preview_data'] as const;
+const PREVIEW_PREFIX = '/__preview';
+const ADMIN_PATH_HEADER = 'x-sartham-admin-path';
+// Same deterministic non-production fallback as `resolvePayloadSecret` in payload.config.ts.
+const NON_PRODUCTION_FALLBACK_SECRET = 'sartham-local-dev-payload-secret-not-for-production';
 
 /**
  * Reads env at request time. Keys are assembled at runtime so Next does not inline
@@ -55,6 +61,92 @@ function getAllowedOrigins(request: NextRequest): string[] {
   return allowed;
 }
 
+function readCookie(request: NextRequest, name: string): string {
+  const header = request.headers.get('cookie');
+  if (!header) return '';
+  for (const part of header.split(';')) {
+    const trimmed = part.trim();
+    if (trimmed.startsWith(`${name}=`)) return trimmed.slice(name.length + 1);
+  }
+  return '';
+}
+
+/** Decodes up to three times so `%255f_preview` style double-encoding still normalizes. */
+function normalizeForPreviewCheck(rawPathname: string): string | null {
+  let current = rawPathname;
+  for (let i = 0; i < 3; i += 1) {
+    const normalized = normalizePathname(current);
+    if (normalized === null) return null;
+    if (normalized === current) return normalized;
+    current = normalized;
+  }
+  return normalizePathname(current);
+}
+
+function isDirectPreviewPath(normalized: string): boolean {
+  const lower = normalized.toLowerCase();
+  return lower === PREVIEW_PREFIX || lower.startsWith(`${PREVIEW_PREFIX}/`);
+}
+
+/** Payload signs `payload-token` with the first 32 hex chars of SHA-256(secret). The raw secret is a fallback. */
+function candidateJwtKeys(): string[] {
+  const secret = readEnv('PAYLOAD_', 'SECRET') || (process.env.NODE_ENV === 'production' ? '' : NON_PRODUCTION_FALLBACK_SECRET);
+  if (!secret) return [];
+  return [createHash('sha256').update(secret).digest('hex').slice(0, 32), secret];
+}
+
+function safeEqual(a: Buffer, b: Buffer): boolean {
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+/** True only for a valid HS256 `payload-token` of a `users` document with the `superadmin` or `editor` role. */
+function isVerifiedEditorToken(token: string, nowSeconds: number = Math.floor(Date.now() / 1000)): boolean {
+  const parts = token.split('.');
+  if (parts.length !== 3 || parts.some((p) => p === '' || !/^[A-Za-z0-9_-]+$/.test(p))) return false;
+  const [headerB64, payloadB64, sigB64] = parts as [string, string, string];
+
+  let header: unknown;
+  let claims: unknown;
+  try {
+    header = JSON.parse(Buffer.from(headerB64, 'base64url').toString('utf8'));
+    claims = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8'));
+  } catch {
+    return false;
+  }
+  if (typeof header !== 'object' || header === null || (header as { alg?: unknown }).alg !== 'HS256') return false;
+  if (typeof claims !== 'object' || claims === null) return false;
+
+  const signature = Buffer.from(sigB64, 'base64url');
+  const signed = `${headerB64}.${payloadB64}`;
+  const signatureOk = candidateJwtKeys().some((key) =>
+    safeEqual(createHmac('sha256', key).update(signed).digest(), signature),
+  );
+  if (!signatureOk) return false;
+
+  const c = claims as { exp?: unknown; nbf?: unknown; collection?: unknown };
+  if (typeof c.exp !== 'number' || !Number.isFinite(c.exp) || c.exp <= nowSeconds) return false;
+  if (c.nbf !== undefined && (typeof c.nbf !== 'number' || !Number.isFinite(c.nbf) || c.nbf > nowSeconds)) return false;
+  if (c.collection !== 'users') return false;
+  const roles = extractUserRoles(claims);
+  return roles.includes('superadmin') || roles.includes('editor');
+}
+
+function hasPreviewIntent(request: NextRequest): boolean {
+  if (PREVIEW_COOKIE_NAMES.some((name) => readCookie(request, name) !== '')) return true;
+  const params = request.nextUrl.searchParams;
+  return (
+    request.headers.get('sec-fetch-dest') === 'iframe' &&
+    request.headers.get('sec-fetch-site') === 'same-origin' &&
+    (params.get('themePreview') === '1' || params.get('livePreview') === '1')
+  );
+}
+
+function isPreviewEligiblePath(rawPathname: string, normalized: string): boolean {
+  if (isSystemRoute(rawPathname) || isSystemRoute(normalized)) return false;
+  const first = normalized.split('/')[1] ?? '';
+  return first !== 'internal';
+}
+
 export function proxy(request: NextRequest): NextResponse {
   if (shouldBlockPathForMode(request.nextUrl.pathname, getCmsMode())) {
     return new NextResponse(null, { status: 404, headers: { 'Cache-Control': 'no-store' } });
@@ -69,7 +161,35 @@ export function proxy(request: NextRequest): NextResponse {
   ) {
     return new NextResponse(null, { status: 403, headers: { 'Cache-Control': 'no-store' } });
   }
-  return NextResponse.next();
+
+  // Preview decision. Runs after the mode gate and the cookie CSRF check.
+  const rawPathname = request.nextUrl.pathname;
+  const normalized = normalizeForPreviewCheck(rawPathname);
+  if (normalized !== null && isDirectPreviewPath(normalized)) {
+    return new NextResponse(null, { status: 404, headers: { 'Cache-Control': 'no-store' } });
+  }
+  if (
+    normalized !== null &&
+    getCmsMode() === 'visual' &&
+    (request.method === 'GET' || request.method === 'HEAD') &&
+    isPreviewEligiblePath(rawPathname, normalized) &&
+    hasPreviewIntent(request) &&
+    isVerifiedEditorToken(readCookie(request, AUTH_COOKIE_NAME))
+  ) {
+    const url = request.nextUrl.clone();
+    url.pathname = normalized === '/' ? PREVIEW_PREFIX : `${PREVIEW_PREFIX}${normalized}`;
+    const rewritten = NextResponse.rewrite(url);
+    rewritten.headers.set('Cache-Control', 'private, no-store');
+    return rewritten;
+  }
+
+  // Never trust an inbound copy of the admin path hint. Set it only for /admin/*.
+  const forwarded = new Headers(request.headers);
+  forwarded.delete(ADMIN_PATH_HEADER);
+  if (normalized !== null && (normalized === '/admin' || normalized.startsWith('/admin/'))) {
+    forwarded.set(ADMIN_PATH_HEADER, normalized);
+  }
+  return NextResponse.next({ request: { headers: forwarded } });
 }
 
 export const config = {
