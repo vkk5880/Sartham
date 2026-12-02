@@ -1,0 +1,46 @@
+/**
+ * Zone 1 `editorial-newsroom` theme barrel (Task 2D.4.4, Requirement 13.1).
+ *
+ * Named exports only. `editorialMapper` (a Payload server helper) lives in `@/lib/themes/` and is
+ * deliberately not exported here, so importing the theme never pulls `payload` into the Theme_Plane.
+ */
+export { editorialNewsroomManifest } from './theme.manifest'
+
+export { Home } from './templates/Home'
+export type { HomeCategoryGroup, HomeProps, HomeTemplateProps } from './templates/Home'
+export { PostLayout } from './templates/PostLayout'
+export type { PostTemplateProps } from './templates/PostLayout'
+export { PostBanner } from './templates/PostBanner'
+export { PostSimple } from './templates/PostSimple'
+export type { PostTemplateProps as PostSimpleTemplateProps } from './templates/PostSimple'
+export { BlogIndex } from './templates/BlogIndex'
+export type { BlogIndexProps, BlogIndexTemplateProps } from './templates/BlogIndex'
+export { Archive } from './templates/Archive'
+export type { ArchiveTemplateProps } from './templates/Archive'
+
+export { Header } from './partials/Header'
+export type { HeaderNavLayout, HeaderProps } from './partials/Header'
+export { MobileDrawer } from './partials/MobileDrawer'
+export type { MobileDrawerProps } from './partials/MobileDrawer'
+export { Footer } from './partials/Footer'
+export type { FooterProps } from './partials/Footer'
+export { ThemeToggle, THEME_MODE_STORAGE_KEY } from './partials/ThemeToggle'
+export type { ThemeToggleProps } from './partials/ThemeToggle'
+export { SearchTrigger } from './partials/SearchTrigger'
+export type { SearchTriggerProps } from './partials/SearchTrigger'
+export { SkipToContent } from './partials/SkipToContent'
+export type { SkipToContentProps } from './partials/SkipToContent'
+export { ArticleCard } from './partials/ArticleCard'
+export type { ArticleCardProps, ArticleCardVariant } from './partials/ArticleCard'
+export { AuthorCard } from './partials/AuthorCard'
+export type { AuthorCardProps } from './partials/AuthorCard'
+export { PostHero } from './partials/PostHero'
+export type { PostHeroProps, PostHeroVariant } from './partials/PostHero'
+export { ReadingProgress } from './partials/ReadingProgress'
+export type { ReadingProgressProps } from './partials/ReadingProgress'
+export { NewsletterCallout } from './partials/NewsletterCallout'
+export type { NewsletterCalloutProps } from './partials/NewsletterCallout'
+export { PaywallCTA } from './partials/PaywallCTA'
+export type { PaywallCTAProps } from './partials/PaywallCTA'
+export { RelatedPosts } from './partials/RelatedPosts'
+export type { RelatedPostsProps } from './partials/RelatedPosts'
