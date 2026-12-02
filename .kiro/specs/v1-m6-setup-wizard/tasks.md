@@ -234,7 +234,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. `tests/
     - **Commit:** `feat(ui): build accessible Base UI ArchetypeCardGrid and SetupWizardClient`
     - _Requirements: 10.1-10.8_
     - _Plan: /docs/plans/milestone-v1-m6/task-6.3-setup-wizard-ui-and-e2e/task-6.3.1-archetype-selector-and-wizard-client.md_
-  - [ ] 3.2 6.3.2 Cache-pure `/setup` route, fail-closed error boundary and permanent `404` lock
+  - [x] 3.2 6.3.2 Cache-pure `/setup` route, fail-closed error boundary and permanent `404` lock
     - **Files:** `/apps/cms/src/app/(frontend)/setup/page.tsx`, `/apps/cms/src/app/(frontend)/setup/error.tsx`, `/apps/cms/next.config.ts` (shared, additive), `/apps/cms/tests/setup_page_lock.test.tsx`.
     - **Depends on (merge order only):** 0.2 (`isSystemInstalled`), 0.3 (`getCmsMode`, `/setup` CSP plane), 2.1 (`getSetupStatus`), 3.1 (`SetupWizardClient`). Reads M1 `getPayload` and `getCmsMode`, M2D `cache_pure_ssr.test.ts`. **Wave:** 1. **Branch:** `wt/6.3.2`
     - **Upstream not yet on main:** `wizard.ts` (2.1) and `SetupWizardClient` (3.1) if unmerged. `cache_pure_ssr.test.ts` (M2D) is not on `main` yet and is reported as skipped until it lands.

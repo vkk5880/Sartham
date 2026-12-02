@@ -18,6 +18,13 @@ const nextConfig: NextConfig = {
       bodySizeLimit: '2mb',
     },
   },
+  // The first-boot wizard is never cached by a browser or a shared cache.
+  async headers() {
+    return [
+      { source: '/setup', headers: [{ key: 'Cache-Control', value: 'private, no-store' }] },
+      { source: '/setup/:path*', headers: [{ key: 'Cache-Control', value: 'private, no-store' }] },
+    ];
+  },
 };
 
 export default withPayload(nextConfig);
