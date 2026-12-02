@@ -95,7 +95,13 @@ describe('admin stylesheet (2A.2.2)', () => {
     const outsideSkins = css.slice(0, skinStart) + css.slice(skinEnd + '/* @admin-skins:end */'.length);
     expect(outsideSkins).not.toContain('data-admin-skin');
     expect(css.indexOf('/* @admin-skins:start */', skinStart + 1)).toBe(-1);
-    expect(css).not.toContain('--nav-width');
+    // --nav-width is allowed only inside the 2B.2.3 @admin-sidebar marker block.
+    const navStart = css.indexOf('/* @admin-sidebar:start */');
+    const navEnd = css.indexOf('/* @admin-sidebar:end */');
+    expect(navStart).toBeGreaterThanOrEqual(0);
+    expect(navEnd).toBeGreaterThan(navStart);
+    const outsideSidebar = css.slice(0, navStart) + css.slice(navEnd + '/* @admin-sidebar:end */'.length);
+    expect(outsideSidebar).not.toContain('--nav-width');
   });
 
   it('defines 19 --admin-* colors, radius and fonts under :root and dark', () => {
