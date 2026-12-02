@@ -404,7 +404,11 @@ const postgresRequested = Boolean(process.env.TEST_POSTGRES_URI);
 
 describe.skipIf(!postgresRequested)('Postgres multi-process gate (TEST_POSTGRES_URI)', () => {
   it('proves cross-process CRUD, contention and rollback', async () => {
-    const uri = assertIsolatedPostgresTestUri({ ...process.env, DATABASE_URI: savedEnv.DATABASE_URI, DATABASE_URL: savedEnv.DATABASE_URL });
+    const uri = assertIsolatedPostgresTestUri({
+      TEST_POSTGRES_URI: savedEnv.TEST_POSTGRES_URI,
+      DATABASE_URI: savedEnv.DATABASE_URI,
+      DATABASE_URL: savedEnv.DATABASE_URL,
+    });
     const table = `db_gate_${process.pid}_${Date.now()}`;
     const env = { PG_ENTRY: resolveFromAdapter('pg', '@payloadcms/db-postgres'), PG_URI: uri };
     const run = (cfg: Record<string, unknown>) => runWorker(PG_WORKER, env, { table, ...cfg });

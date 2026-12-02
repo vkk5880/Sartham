@@ -312,7 +312,9 @@ describe('cross-worker auth, CSRF and Local API RBAC gate', () => {
         const body = (await me.json()) as { user?: unknown };
         expect(body.user ?? null, `${label} /me`).toBeNull();
 
-        const write = await fetch(`${b.url}/api/posts`, {
+        // Writes go to A: under SQLite only the primary writer (WORKER_INDEX 0) admits writes, and B
+        // answers every write with 503 NON_PRIMARY_WRITER before auth runs (task 1.6.1).
+        const write = await fetch(`${a.url}/api/posts`, {
           method: 'POST',
           headers: { 'content-type': 'application/json', ...headers },
           body: JSON.stringify({ title: label, slug: `${label}-${randomBytes(3).toString('hex')}` }),
@@ -324,8 +326,8 @@ describe('cross-worker auth, CSRF and Local API RBAC gate', () => {
 
   it('rejects a cookie-authenticated write with a mismatched Origin and accepts a matching one', async () => {
     const { token } = await login('editor');
-    const post = (origin: string | null, extra: Record<string, string> = {}) =>
-      fetch(`${b.url}/api/posts`, {
+    const post = (worker: Worker, origin: string | null, extra: Record<string, string> = {}) =>
+      fetch(`${worker.url}/api/posts`, {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
@@ -336,14 +338,15 @@ describe('cross-worker auth, CSRF and Local API RBAC gate', () => {
         body: JSON.stringify({ title: 'csrf', slug: `csrf-${randomBytes(4).toString('hex')}` }),
       });
 
-    const bad = await post('https://evil.example');
+    const bad = await post(b, 'https://evil.example');
     expect(bad.status).toBe(403);
     expect(bad.headers.get('cache-control')).toBe('no-store');
 
-    const spoofed = await post('https://evil.example', { 'x-forwarded-host': 'evil.example', 'x-forwarded-proto': 'https' });
+    const spoofed = await post(b, 'https://evil.example', { 'x-forwarded-host': 'evil.example', 'x-forwarded-proto': 'https' });
     expect(spoofed.status).toBe(403);
 
-    expect((await post(b.url)).status).toBe(201);
+    // The accepted write targets the primary writer A (B is a secondary SQLite worker, see 1.6.1).
+    expect((await post(a, a.url)).status).toBe(201);
   });
 
   it('Local API: member is denied Pages and Posts writes with overrideAccess:false, allowed with true', async () => {
