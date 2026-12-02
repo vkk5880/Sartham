@@ -100,6 +100,7 @@ export async function generateMetadata({ searchParams }: BlogIndexPageProps = {}
     const counted = await payload.count({
       collection: 'posts',
       where: { _status: { equals: 'published' } },
+      draft: false,
       overrideAccess: false,
     } as never);
     totalPages = Math.max(1, Math.ceil(counted.totalDocs / PAGE_SIZE));
