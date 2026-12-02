@@ -1,11 +1,25 @@
 import '@/app/(frontend)/globals.css';
 // slot:dock-imports
 import { Suspense } from 'react';
+import fs from 'node:fs';
 import { draftMode, headers } from 'next/headers';
 import { getPayload } from 'payload';
+import {
+  ThemeTokensPayloadSchema,
+  parseThemeManifestJson,
+  resolveThemeRuntimeSettings,
+  type ParsedThemeManifest,
+  type ThemeTokensPayload,
+} from '@sartham/sdk/themes';
 import config from '@/payload.config';
 import { extractUserRoles } from '@/lib/auth/access';
 import { AdminFrontendDock, FrontendDockProvider } from '@/components/admin-shell/AdminFrontendDock';
+import { ThemeModeScript } from '@/components/ThemeModeScript';
+import { ThemePreviewListener } from '@/components/runtime/ThemePreviewListener';
+import { getGoogleFontsHref } from '@/lib/themes/fontLoader';
+import { resolveThemeAssetPath } from '@/lib/themes/paths';
+import { THEME_PRESETS } from '@/lib/themes/presets';
+import { compileThemeTokensCss } from '@/lib/themes/tokenCompiler';
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 
@@ -35,10 +49,67 @@ export async function PreviewDockServerGate() {
   return <AdminFrontendDock initialIsDraft={isDraft} />;
 }
 
-export default function PreviewLayout({ children }: { children: ReactNode }) {
+type ManifestCustomSettings = NonNullable<ParsedThemeManifest['customSettings']>;
+
+const FALLBACK_TOKENS: ThemeTokensPayload = THEME_PRESETS['newsroom-classic'];
+
+/** Reads optional Zone 3 `manifest.json` customSettings through the traversal-safe resolver. */
+function loadManifestCustomSettings(slug: string): ManifestCustomSettings | null {
+  try {
+    const manifestPath = resolveThemeAssetPath(slug, 'manifest.json');
+    if (!manifestPath) return null;
+    return parseThemeManifestJson(fs.readFileSync(manifestPath, 'utf8')).customSettings ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Loads draft ThemeTokens only for a verified superadmin or editor session.
+ * Auth runs before any global read; every other caller gets the default preset.
+ */
+async function loadPreviewTokens(): Promise<ThemeTokensPayload> {
+  try {
+    const requestHeaders = await headers();
+    const payload = await getPayload({ config });
+    const { user } = await payload.auth({ headers: requestHeaders });
+    const roles = extractUserRoles(user);
+    if (!user || !(roles.includes('superadmin') || roles.includes('editor'))) return FALLBACK_TOKENS;
+    const doc = await payload.findGlobal({
+      slug: 'theme-tokens' as never,
+      draft: true,
+      overrideAccess: false,
+      user: user as never,
+    });
+    const parsed = ThemeTokensPayloadSchema.safeParse(doc);
+    return parsed.success ? parsed.data : FALLBACK_TOKENS;
+  } catch {
+    return FALLBACK_TOKENS;
+  }
+}
+
+export default async function PreviewLayout({ children }: { children: ReactNode }) {
+  let tokens = await loadPreviewTokens();
+  const manifestSettings = loadManifestCustomSettings(tokens.activeThemeSlug);
+  let css: string;
+  try {
+    css = compileThemeTokensCss(tokens, manifestSettings);
+  } catch {
+    tokens = FALLBACK_TOKENS;
+    css = compileThemeTokensCss(FALLBACK_TOKENS);
+  }
+  const fontsHref = getGoogleFontsHref([tokens.typography.headingFont, tokens.typography.bodyFont]);
+  const runtimeSettings = resolveThemeRuntimeSettings(undefined, tokens);
+
   return (
-    <html lang="en">
-      <body data-preview-shell="true">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <ThemeModeScript defaultScheme={runtimeSettings.colorScheme} />
+        {fontsHref ? <link id="cms-preview-fonts" rel="stylesheet" href={fontsHref} /> : null}
+        <style id="cms-theme-tokens" dangerouslySetInnerHTML={{ __html: css }} />
+      </head>
+      <body data-preview-shell="true" className="bg-background text-foreground">
+        <ThemePreviewListener channelId={THEME_PREVIEW_CHANNEL_ID} initialManifestCustomSettings={manifestSettings} />
         <FrontendDockProvider>
           {children}
           {/* slot:dock */}
