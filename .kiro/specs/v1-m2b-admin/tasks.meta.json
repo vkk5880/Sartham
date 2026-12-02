@@ -1,0 +1,431 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 2B.1.1 Server-side admin RBAC guard (`requireAdminRole.ts`)": [
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796214066518
+      },
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796214074636
+      },
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796214710787
+      }
+    ],
+    "1.2 2B.1.2 Shared `DefaultTemplate` custom view shell (`renderAdminCustomView.tsx`)": [
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796214066521
+      },
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796214074684
+      },
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796214711487
+      }
+    ],
+    "1.3 2B.1.3 `Users.adminSkin`, `RootLayout` `htmlProps`, `4×2` skin CSS and migrations": [
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796214066524
+      },
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796214074701
+      },
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796214712157
+      }
+    ],
+    "1.4 2B.1.4 `AdminSkinSwitcher` client control": [
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796214066527
+      },
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796214075568
+      },
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796214712783
+      }
+    ],
+    "2.1 2B.2.1 Capability-gated 11-group navigation (`capabilities.ts`, `navConfig.ts`)": [
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796214066530
+      },
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796214075773
+      },
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796214713173
+      }
+    ],
+    "2.2 2B.2.2 Brand graphics (`AdminGraphics.tsx`)": [
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796214066535
+      },
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796214717865
+      },
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796214830152
+      }
+    ],
+    "2.3 2B.2.3 Collapsible sidebar, `--nav-width` sync and config wiring": [
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796214066538
+      },
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796215016326
+      },
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796215157939
+      }
+    ],
+    "3.1 2B.3.1 Editor links and `POST /api/admin/create-puck-page`": [
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796214066540
+      },
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796214717896
+      },
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796214830856
+      }
+    ],
+    "3.2 2B.3.2 `TopUtilityBar` and `TopUtilityBarClient` in `admin.components.actions`": [
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796214066546
+      },
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796215162765
+      },
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796215340007
+      }
+    ],
+    "3.3 2B.3.3 `GET /api/admin/command-search`": [
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796214066549
+      },
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796214718630
+      },
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796214831500
+      }
+    ],
+    "3.4 2B.3.4 `CommandPalette` dialog and utility bar mount": [
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796214066554
+      },
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796215346230
+      },
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796215466140
+      }
+    ],
+    "3.5 2B.3.5 HMAC `Purge Edge Cache` action (`purgeGateway.ts`, route and `PurgeCacheButton.tsx`)": [
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796214066560
+      },
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796215470033
+      },
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796215571892
+      }
+    ],
+    "4.1 2B.4.1 Quick Draft API and card": [
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796214066565
+      },
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796214718978
+      },
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796214832155
+      }
+    ],
+    "4.2 2B.4.2 `DashboardView` and Recent Activity": [
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796214066570
+      },
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796215346246
+      },
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796215466483
+      }
+    ],
+    "4.3 2B.4.3 Telemetry client (`telemetryClient.ts`)": [
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796214066573
+      },
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796214719324
+      },
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796214832762
+      }
+    ],
+    "4.4 2B.4.4 `SiteHealthCard` and Suspense mount": [
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796214066576
+      },
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796215470432
+      },
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796215572290
+      }
+    ],
+    "4.5 2B.4.5 Duplicate slug hooks and `defaultColumns`": [
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796214066578
+      },
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796214837274
+      },
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796215007162
+      }
+    ],
+    "4.6 2B.4.6 `RowQuickActions` list cell": [
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796214066581
+      },
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796215017025
+      },
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796215158576
+      }
+    ],
+    "5.1 2B.5.1 Preview-intent `/__preview` rewrite and CSRF-safe `/api/draft`": [
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796214066584
+      },
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796214837290
+      },
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796215008158
+      }
+    ],
+    "5.2 2B.5.2 Dual-bridge `__preview` and `%5F_preview` baseline routes": [
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796214066587
+      },
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796214837523
+      },
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796215008319
+      }
+    ],
+    "5.3 2B.5.3 `AdminFrontendDock` pill and `DockTargetMeta` bridge": [
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796214066590
+      },
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796215017337
+      },
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796215159196
+      }
+    ],
+    "5.4 2B.5.4 Preview security and cache isolation suite": [
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796214066593
+      },
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796215162898
+      },
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796215340452
+      }
+    ],
+    "6. 2B.6 Checkpoint 2B: admin shell and preview dock gate": [
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796214066597
+      },
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796215596211
+      },
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796216218836
+      }
+    ],
+    "1. 2B.1 RBAC, view shell and skins": [
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796214712801
+      }
+    ],
+    "2. 2B.2 Navigation and sidebar": [
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796215157949
+      }
+    ],
+    "5. 2B.5 Preview rewrite and dock": [
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796215340458
+      }
+    ],
+    "3. 2B.3 Utility bar, search and purge": [
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796215571896
+      }
+    ],
+    "4. 2B.4 Dashboard, health and row actions": [
+      {
+        "executionId": "83627c7d-4f25-4156-b736-20819044bfc2",
+        "chatSessionId": "sess_e16b04bd-527f-4b70-b1df-01a4037e99d1",
+        "timestamp": 1796215572294
+      }
+    ]
+  }
+}
