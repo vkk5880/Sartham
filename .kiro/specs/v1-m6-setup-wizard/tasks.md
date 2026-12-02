@@ -221,7 +221,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. `tests/
   - The accessible wizard, the fail-closed route and the two verification suites.
   - _Requirements: 10.1-10.8, 11.1-11.7, 12.1-12.8, 13.1-13.6_
 
-  - [ ] 3.1 6.3.1 Accessible `ArchetypeCardGrid` and multi-step `SetupWizardClient`
+  - [x] 3.1 6.3.1 Accessible `ArchetypeCardGrid` and multi-step `SetupWizardClient`
     - **Files:** `/apps/cms/src/app/(frontend)/setup/ArchetypeCardGrid.tsx`, `/apps/cms/src/app/(frontend)/setup/SetupWizardClient.tsx`, `/apps/cms/tests/setup_wizard_ui.test.tsx`.
     - **Depends on (merge order only):** 0.1 (reads `ARCHETYPE_METADATA`, `SetupPayloadSchema`, `validateStrongPassword`). Reads M2A Base UI primitives and M2C `THEME_PRESETS`. **Wave:** 0. **Branch:** `wt/6.3.1`
     - **Upstream not yet on main:** `contracts.ts` (0.1) if unmerged. The test imports the real module and falls back to a copy of its shape only if needed.
