@@ -148,7 +148,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. `tests/
     - **Commit:** `feat(setup): add Layer 2 directory-listings archetype seed builder`
     - _Requirements: 6.1, 6.5, 6.6_
     - _Plan: /docs/plans/milestone-v1-m6/task-6.1-universal-archetype-seeds/task-6.1.2a-directory-listings-archetype.md_
-  - [ ] 1.2b 6.1.2b `storefront-shop` builder
+  - [x] 1.2b 6.1.2b `storefront-shop` builder
     - **Files:** `/apps/cms/src/lib/setup/archetypes/storefrontShopSeed.ts`, `/apps/cms/src/lib/setup/archetypes/types.ts` (shared, additive), `/apps/cms/tests/setup_archetype_storefront.test.ts`.
     - **Depends on (merge order only):** 0.1, 1.1a, 1.2a. Second link of the `archetypes/types.ts` chain. Reads M2A, M2C (`CartDrawerIsland`, `PROTECTED_ROUTE_PREFIXES`) and M4. **Wave:** 0. **Branch:** `wt/6.1.2b`
     - **Upstream not yet on main:** M4 compiler and schema contracts (stand-ins in the test).
