@@ -178,7 +178,7 @@ Latency benchmarks, the full `go build`, the full `go test -race ./...` and the 
     - **Commit:** `feat(gateway): implement strict auth bypass, public shell stripping, and canonical cache key guards`
     - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5, 8.6, 8.7_
     - _Plan: /docs/plans/milestone-v1-m5/task-5.2-cache-route-tree-and-singleflight/task-5.2.1-auth-bypass-and-cache-key-partition.md_
-  - [ ] 2.2 5.2.2a L2 contract, bounded envelope and quota-enforced disk store
+  - [x] 2.2 5.2.2a L2 contract, bounded envelope and quota-enforced disk store
     - **Files:** `/apps/gateway/internal/cache/l2_store.go`, `/apps/gateway/internal/cache/l2_disk.go`, `/apps/gateway/internal/cache/l2_disk_test.go`.
     - **Depends on (merge order only):** 0.1. **Wave:** 0. **Branch:** `wt/5.2.2a`
     - **Tests first:** marshal and unmarshal keep schema version, version, status, headers, body and `ExpiresAtUnixNano`, and a wrong schema version, an entry over the maximum size and truncated bytes return an error. `DiskL2Store` round-trips, writes `.bin` files with mode `0600` in shard directories of mode `0700`, deletes on `Delete`, and returns a miss and removes the file when expired. An entry over `MaxEntryBytes` is rejected, writes beyond `MaxDiskBytes` evict older entries so the total stays within the budget, and a corrupt `.bin` gives `(nil, false, nil)` and is removed. Concurrent get, set, expire and sweep produce no corrupt reads and no races.
