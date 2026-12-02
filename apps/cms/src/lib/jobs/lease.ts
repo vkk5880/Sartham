@@ -1,4 +1,10 @@
 import { randomUUID } from 'node:crypto';
+import {
+  NonPrimaryWriterError,
+  assertPrimaryWriterAllowed,
+  isQuiescing as isNodeQuiescing,
+  trackActiveWriter,
+} from '@/lib/lifecycle/quiesce';
 import { computeBackoffDelayMs, type JobType, type V1JobRecord } from './runner';
 
 export const MIN_JOB_LEASE_DURATION_MS = 1_000;
@@ -143,8 +149,25 @@ export function canAcquireLease(
   isQuiescing: boolean = false,
   now?: Date | number,
 ): boolean {
-  return !isQuiescing && !isLeaseActive(leaseUntil, now);
+  if (isQuiescing || isNodeQuiescing()) return false;
+  try {
+    assertPrimaryWriterAllowed();
+  } catch (error) {
+    if (error instanceof NonPrimaryWriterError) return false;
+    throw error;
+  }
+  return !isLeaseActive(leaseUntil, now);
 }
+
+/**
+ * Runs one step of an already-leased job. It stays admitted while the node drains, so the step can finish
+ * and `drainWriters` waits for it. Payload writes made inside the step are admitted the same way.
+ */
+export function executeLeasedJobStep<T>(step: () => Promise<T> | T): Promise<T> {
+  return trackActiveWriter(step, { allowDuringQuiesce: true });
+}
+
+const tracked = <T>(run: () => Promise<T>): Promise<T> => executeLeasedJobStep(run);
 
 // ---------------------------------------------------------------------------------------------
 // Database access
@@ -257,7 +280,7 @@ async function runFenced(input: FencedInput, build: (binder: Binder, now: Date) 
   const run = resolveRunner(input.db, input.driver);
   const binder = new Binder(input.driver);
   const sql = build(binder, toDate(input.now));
-  const rows = await run(sql, binder.values);
+  const rows = await tracked(() => run(sql, binder.values));
   if (rows.length === 0) throw new JobLeaseConflictError();
   return mapRow(rows[0] as Row);
 }
@@ -273,7 +296,13 @@ async function runFenced(input: FencedInput, build: (binder: Binder, now: Date) 
 export async function claimNextJob(input: ClaimNextJobInput): Promise<JobLeaseAcquisition | null> {
   const workerId = assertNonEmpty('workerId', input.workerId);
   const leaseDurationMs = assertLeaseDuration(input.leaseDurationMs);
-  if (input.isQuiescing?.() === true) return null;
+  if (input.isQuiescing?.() === true || isNodeQuiescing()) return null;
+  try {
+    assertPrimaryWriterAllowed();
+  } catch (error) {
+    if (error instanceof NonPrimaryWriterError) return null;
+    throw error;
+  }
 
   const types = input.types;
   if (types !== undefined) {
@@ -303,7 +332,7 @@ export async function claimNextJob(input: ClaimNextJobInput): Promise<JobLeaseAc
     `UPDATE ${TABLE} SET ${set} WHERE id = (SELECT id FROM ${TABLE} WHERE ${eligible}${typeFilter} ` +
     `ORDER BY COALESCE(next_run_at, created_at) ASC, id ASC LIMIT 1${lock}) RETURNING *`;
 
-  const rows = await run(sql, binder.values);
+  const rows = await tracked(() => run(sql, binder.values));
   if (rows.length === 0) return null;
   return mapRow(rows[0] as Row) as JobLeaseAcquisition;
 }
@@ -376,7 +405,7 @@ export async function cancelJob(input: CancelJobInput): Promise<LeasedJobRecord>
     input.workerId !== undefined || input.leaseToken !== undefined
       ? ` AND status = 'processing'`
       : ` AND status IN ('queued', 'processing')`;
-  const rows = await run(`UPDATE ${TABLE} SET ${set} WHERE ${where} RETURNING *`, b.values);
+  const rows = await tracked(() => run(`UPDATE ${TABLE} SET ${set} WHERE ${where} RETURNING *`, b.values));
   if (rows.length === 0) throw new JobLeaseConflictError();
   return mapRow(rows[0] as Row);
 }
