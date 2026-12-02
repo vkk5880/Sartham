@@ -1,10 +1,11 @@
 import { APIError } from 'payload';
-import type { CollectionBeforeChangeHook, CollectionConfig, Field } from 'payload';
+import type { Access, CollectionBeforeChangeHook, CollectionConfig, Field, FieldAccess } from 'payload';
 import {
   getHardenedAuthCookieOptions,
   isAdmin,
   isAdminField,
   isAdminOrSelfField,
+  hasRole,
   isEditorOrAdmin,
 } from '@/lib/auth/access';
 
@@ -43,6 +44,65 @@ export const preventRoleEscalationHook: CollectionBeforeChangeHook = ({ data, re
   throw new APIError('Only a superadmin can change user roles.', 403, undefined, true);
 };
 
+export const ADMIN_SKINS = ['default', 'midnight', 'paper', 'contrast'] as const;
+export type AdminSkin = (typeof ADMIN_SKINS)[number];
+
+export const ADMIN_SKIN_OPTIONS: ReadonlyArray<{ label: string; value: AdminSkin }> = [
+  { label: 'Default Neutral', value: 'default' },
+  { label: 'Midnight Slate', value: 'midnight' },
+  { label: 'Warm Paper', value: 'paper' },
+  { label: 'High Contrast', value: 'contrast' },
+];
+
+/** Returns `value` when it is one of the four skins, otherwise `'default'`. */
+export function resolveValidAdminSkin(value: unknown): AdminSkin {
+  return typeof value === 'string' && (ADMIN_SKINS as readonly string[]).includes(value) ? (value as AdminSkin) : 'default';
+}
+
+const sameRecordId = (a: unknown, b: unknown): boolean =>
+  (typeof a === 'string' || typeof a === 'number') && (typeof b === 'string' || typeof b === 'number') && String(a) === String(b);
+
+/** True for a superadmin, and for an editor acting on the own record. False for members and other users. */
+export const isSelfOrSuperAdminNonMemberField = ({
+  req,
+  id,
+  doc,
+}: {
+  req?: { user?: unknown } | null;
+  id?: unknown;
+  doc?: unknown;
+}): boolean => {
+  const user = req?.user;
+  if (hasRole(user, 'superadmin')) return true;
+  if (!hasRole(user, 'editor')) return false;
+  const userId = (user as { id?: unknown } | undefined)?.id;
+  const docId = doc && typeof doc === 'object' ? (doc as { id?: unknown }).id : undefined;
+  return sameRecordId(userId, id) || sameRecordId(userId, docId);
+};
+
+const adminSkinFieldAccess: FieldAccess = ({ req, id, doc }) => isSelfOrSuperAdminNonMemberField({ req, id, doc });
+
+/** Backstop: a member or a cross-user editor may not assign or change `adminSkin`. Trusted writes carry no `req.user`. */
+export const preventUnauthorizedAdminSkinHook: CollectionBeforeChangeHook = ({ data, req, operation, originalDoc }) => {
+  const user = req?.user;
+  if (!user || hasRole(user, 'superadmin')) return data;
+  const incoming = (data as { adminSkin?: unknown } | undefined)?.adminSkin;
+  if (incoming === undefined) return data;
+  const before = (originalDoc as { adminSkin?: unknown } | undefined)?.adminSkin;
+  if (operation === 'update' && incoming === before) return data;
+  if (operation === 'update' && isSelfOrSuperAdminNonMemberField({ req, id: (originalDoc as { id?: unknown } | undefined)?.id, doc: originalDoc })) {
+    return data;
+  }
+  throw new APIError('You are not allowed to change this admin skin.', 403, undefined, true);
+};
+
+/** Superadmin may update any user; every other authenticated user only the own record. */
+export const isSelfOrAdminUpdateAccess: Access = ({ req }) => {
+  if (isAdmin({ req })) return true;
+  if (req?.user) return { id: { equals: req.user.id } };
+  return false;
+};
+
 const lockedAuthField = (field: Field): Field =>
   ({
     ...field,
@@ -74,14 +134,10 @@ export const Users: CollectionConfig = {
       return { id: { equals: req.user.id } };
     },
     create: isAdmin,
-    update: ({ req }) => {
-      if (isAdmin({ req })) return true;
-      if (req?.user) return { id: { equals: req.user.id } };
-      return false;
-    },
+    update: isSelfOrAdminUpdateAccess,
     delete: isAdmin,
   },
-  hooks: { beforeChange: [preventRoleEscalationHook] },
+  hooks: { beforeChange: [preventRoleEscalationHook, preventUnauthorizedAdminSkinHook] },
   fields: [
     { name: 'email', type: 'email', required: true, unique: true, access: { read: isAdminOrSelfField } },
     { name: 'name', type: 'text', hooks: { beforeValidate: [({ value }) => (typeof value === 'string' ? value.trim() : value)] } },
@@ -104,6 +160,13 @@ export const Users: CollectionConfig = {
         { label: 'Member', value: 'member' },
       ],
       access: { read: isAdminOrSelfField, create: isAdminField, update: isAdminField },
+    },
+    {
+      name: 'adminSkin',
+      type: 'select',
+      defaultValue: 'default',
+      options: ADMIN_SKIN_OPTIONS.map((o) => ({ ...o })),
+      access: { read: adminSkinFieldAccess, create: isAdminField, update: adminSkinFieldAccess },
     },
     lockedAuthField({ name: 'loginAttempts', type: 'number', defaultValue: 0 }),
     lockedAuthField({ name: 'lockUntil', type: 'date' }),
