@@ -112,7 +112,7 @@ Latency benchmarks, the full `go build`, the full `go test -race ./...` and the 
   - Upstream pool with single-writer fencing, hardened reverse proxy, theme and plugin static server, auto-TLS and the first router.
   - _Requirements: 5.1-5.12, 6.1-6.9, 7.1-7.9_
 
-  - [ ] 1.1 5.1.1 `UpstreamPool` balancer, health probes and primary writer routing
+  - [x] 1.1 5.1.1 `UpstreamPool` balancer, health probes and primary writer routing
     - **Files:** `/apps/gateway/internal/proxy/balancer.go`, `/apps/gateway/internal/proxy/balancer_test.go`.
     - **Depends on (merge order only):** 0.1. Reads the M1 `/api/health` contract. **Wave:** 0. **Branch:** `wt/5.1.1`
     - **Tests first:** three fake workers on `:3010`, `:3011`, `:3012` with `/api/health`. Round-robin spreads `GET` evenly and least-connections picks the lowest active count. Taking `:3011` down removes it, and restoring it re-admits it. For SQLite, `POST /api/posts`, `PATCH /admin/api/globals` and a job mutation route go only to worker `0`, and the read-only `/api/health` and `/api/live-slots` routes are treated as non-mutations. When worker `0` fails, the old writer is fenced, mutations get `503` until a single promoted writer is safe, and a flapping `:3010` never regains writes and never creates two writers. For `DBDriver: "postgres"`, writes distribute across healthy workers. A hung health server times out within `healthProbeTimeoutMs` without blocking other probes. Concurrent `SetTargets` or `SwapPool` with `SelectForRequest` is race-free.
