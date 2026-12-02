@@ -1,4 +1,5 @@
 import type { Payload } from 'payload'
+import { normalizeFormDocument } from '@sartham/sdk/features/forms'
 import type { ThemeArticleData } from '@sartham/sdk/themes'
 
 /** Upper bound of hydrated `CollectionQuery` blocks per page (anti N+1 amplification). */
@@ -63,6 +64,9 @@ function formIdOf(value: unknown): string | null {
 
 /** Strips admin-only data from a Payload form document before it reaches public output. */
 export function mapPayloadFormToPublicDefinition(doc: Rec): Rec {
+  // The SDK mapper builds a clean FormDefinition and never copies notification `emails`.
+  const definition = normalizeFormDocument(doc)
+  if (definition) return { ...definition }
   const { emails: _emails, ...rest } = doc
   void _emails
   return { ...rest, id: String(doc.id) }
