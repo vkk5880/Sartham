@@ -5,7 +5,7 @@
  */
 import { spawn, spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { get } from 'node:http'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -189,9 +189,36 @@ function firstStaticAsset(staticDir: string): string | undefined {
 
 /* --------------------------------- gate 6 ---------------------------------- */
 
+/**
+ * Applies the committed SQLite baseline to `dataDir` so the standalone health probe sees a current
+ * schema. The entry script lives in its own temp dir (no inline `-e` code, so no shell quoting) and
+ * runs with `apps/cms` as cwd so tsx resolves the `@/*` aliases from its tsconfig.
+ */
+function migrateSqliteDataDir(cms: string, dataDir: string): boolean {
+  const scriptDir = mkdtempSync(join(tmpdir(), 'verify-m1-migrate-'))
+  try {
+    const entry = join(scriptDir, 'migrate.mts')
+    const target = pathToFileURL(join(cms, 'src', 'db', 'migrations.ts')).href
+    writeFileSync(
+      entry,
+      `const { runMigrations } = await import(${JSON.stringify(target)})\n` +
+        `const result = await runMigrations({ driver: 'sqlite' })\n` +
+        `console.log('migrated: ' + JSON.stringify(result.applied))\n`,
+    )
+    const { NODE_ENV: _nodeEnv, ...baseEnv } = process.env
+    return exec('pnpm', ['exec', 'tsx', entry], cms, { ...baseEnv, DB_DRIVER: 'sqlite', CMS_DATA_DIR: dataDir })
+  } finally {
+    rmSync(scriptDir, { recursive: true, force: true })
+  }
+}
+
 async function gateStandaloneBuild(): Promise<boolean> {
   const cms = join(repoRoot, 'apps', 'cms')
-  if (!exec('pnpm', ['--filter', 'cms', 'exec', 'next', 'build'])) return false
+  // `next build` evaluates payload.config.ts while collecting page data, and the production secret
+  // guard refuses to run without PAYLOAD_SECRET. A throwaway build-time value is used when unset;
+  // the standalone server below gets its own runtime secret.
+  const buildEnv = { ...process.env, PAYLOAD_SECRET: process.env.PAYLOAD_SECRET || randomBytes(32).toString('hex') }
+  if (!exec('pnpm', ['--filter', 'cms', 'exec', 'next', 'build'], repoRoot, buildEnv)) return false
 
   const standaloneRoot = join(cms, '.next', 'standalone')
   const serverDir = join(standaloneRoot, 'apps', 'cms')
@@ -212,6 +239,11 @@ async function gateStandaloneBuild(): Promise<boolean> {
   }
 
   const dataDir = mkdtempSync(join(tmpdir(), 'verify-m1-data-'))
+  if (!migrateSqliteDataDir(cms, dataDir)) {
+    console.error('baseline migration of the smoke data dir failed')
+    rmSync(dataDir, { recursive: true, force: true })
+    return false
+  }
   const port = await freePort()
   const child = spawn(process.execPath, [serverJs], {
     cwd: serverDir,
