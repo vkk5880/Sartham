@@ -128,7 +128,7 @@ export const Posts: CollectionConfig = {
   slug: 'posts',
   admin: {
     useAsTitle: 'title',
-    defaultColumns: ['title', 'slug', '_status', 'isPaid', 'views', 'publishedAt', 'updatedAt'],
+    defaultColumns: ['title', 'slug', '_status', 'isPaid', 'views', 'quickActions', 'publishedAt', 'updatedAt'],
   },
   versions: { drafts: true },
   access: {
@@ -168,5 +168,13 @@ export const Posts: CollectionConfig = {
     { name: 'isPaid', type: 'checkbox', defaultValue: false },
     { name: 'views', type: 'number', defaultValue: 0, min: 0 },
     { name: 'aiBatchId', type: 'text', index: true, admin: { readOnly: true, position: 'sidebar' } },
+    {
+      name: 'quickActions',
+      type: 'ui',
+      admin: {
+        disableListColumn: false,
+        components: { Cell: '@/components/admin-shell/RowQuickActions#RowQuickActions' },
+      },
+    },
   ],
 };
