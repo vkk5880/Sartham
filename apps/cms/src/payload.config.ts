@@ -12,6 +12,7 @@ import { Posts } from '@/collections/Posts';
 import { TemplateRoutes } from '@/collections/TemplateRoutes';
 import { Users } from '@/collections/Users';
 import { createCmsFormsPlugin } from '@/features/forms/plugin';
+import { createPayloadEmailAdapter } from '@/features/paywalls/emailAdapter';
 import { BillingEvents, BillingSettings, EmailSettings, SubscriptionTiers, Subscriptions } from '@/features/paywalls/collections';
 import { Footer, Header, NavigationMenus } from '@/features/menus/collection';
 import { SeoSettings, createCmsSeoPlugin } from '@/features/seo/plugin';
@@ -75,10 +76,11 @@ export async function onInitLifecycle(args?: { payload?: unknown }): Promise<voi
   if (!process.env.VITEST) registerGracefulShutdownHandlers();
 }
 
-export function getBasePayloadConfig(): Pick<Config, 'db' | 'editor' | 'onInit' | 'secret' | 'sharp' | 'typescript'> {
+export function getBasePayloadConfig(): Pick<Config, 'db' | 'editor' | 'email' | 'onInit' | 'secret' | 'sharp' | 'typescript'> {
   return {
     db: getDatabaseAdapter(),
     editor: createLexicalEditor(),
+    email: createPayloadEmailAdapter(),
     onInit: (payload) => onInitLifecycle({ payload }),
     secret: resolvePayloadSecret(),
     sharp,
