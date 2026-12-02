@@ -152,7 +152,7 @@ async function seed(): Promise<void> {
   const lockfile = (await import('../src/lib/setup/lockfile')) as {
     writeInstalledLockfileAtomic: (metadata: Record<string, unknown>) => Promise<unknown>
   }
-  await lockfile.writeInstalledLockfileAtomic({ installedAt: new Date().toISOString(), version: 1 })
+  await lockfile.writeInstalledLockfileAtomic({ installedAt: new Date().toISOString(), version: 1, archetype: 'editorial-newsroom', siteName: 'Sartham' })
 }
 
 async function renameAuthor(id: number | string, name: string): Promise<void> {
@@ -315,7 +315,7 @@ test('a renamed author returns 308 to the new slug without Set-Cookie, and an un
 test('no private user email or field appears in HTML or RSC output', async ({ request }) => {
   const routes = ['/', '/blog', `/blog/${FREE_SLUG}`, `/blog/tag/${TAG}`, `/blog/author/${authorA.slug}`, `/blog/author/${authorB.slug}`]
   for (const route of routes) {
-    for (const headers of [{}, { RSC: '1' }]) {
+    for (const headers of [{} as Record<string, string>, { RSC: '1' }]) {
       const res = await request.get(`${baseURL}${route}`, { headers })
       const body = await res.text()
       for (const email of PRIVATE_EMAILS) expect(body, `${route} leaks ${email}`).not.toContain(email)
