@@ -157,6 +157,12 @@ func (h *ReverseProxyHandler) matchAuthority(raw string) (string, error) {
 	return "", errors.New("proxy: host not recognized")
 }
 
+// CanonicalAuthority validates host against the configured set and returns the
+// configured authority. It is used for cache keys, never the raw Host header.
+func (h *ReverseProxyHandler) CanonicalAuthority(host string) (string, error) {
+	return h.matchAuthority(host)
+}
+
 // IsInternalPath reports whether p, after repeated percent-decoding and
 // canonicalization, points at /internal or /api/internal. The second result is
 // false when the path is malformed (bad escape or control bytes).
