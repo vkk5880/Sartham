@@ -17,7 +17,6 @@ const RATE_WINDOW_MS = 60_000;
 const RATE_LIMITS = { GET: 60, POST: 15 } as const;
 const MAX_TRACKED_KEYS = 2048;
 const LOCKED_MESSAGE = 'Setup is permanently locked after installation.';
-// eslint-disable-next-line no-control-regex
 const CONTROL_CHARS = /[\u0000-\u001f\u007f]/g;
 
 type Method = keyof typeof RATE_LIMITS;
