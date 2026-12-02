@@ -32,7 +32,7 @@ describe('Posts config', () => {
     expect(Posts.versions).toMatchObject({ drafts: true });
     const names = (Posts.fields as any[]).map((f) => f.name);
     expect(names).toEqual([
-      'title', 'slug', 'excerpt', 'content', 'featuredImage', 'publishedAt', 'tags', 'categories', 'author', 'isPaid', 'views', 'aiBatchId',
+      'title', 'slug', 'excerpt', 'content', 'featuredImage', 'publishedAt', 'tags', 'categories', 'author', 'isPaid', 'views', 'aiBatchId', 'quickActions',
     ]);
     expect(field('title')).toMatchObject({ type: 'text', required: true });
     expect(field('slug')).toMatchObject({ type: 'text', required: true, unique: true, index: true });
@@ -46,6 +46,7 @@ describe('Posts config', () => {
     expect(field('isPaid')).toMatchObject({ type: 'checkbox', defaultValue: false });
     expect(field('views')).toMatchObject({ type: 'number', defaultValue: 0 });
     expect(field('aiBatchId')).toMatchObject({ type: 'text', index: true });
+    expect(field('quickActions').type).toBe('ui');
   });
 });
 
