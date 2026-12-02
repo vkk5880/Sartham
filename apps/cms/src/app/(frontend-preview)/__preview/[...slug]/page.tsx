@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { getPayload } from 'payload';
 import config from '@/payload.config';
 import { extractUserRoles } from '@/lib/auth/access';
+import { DockTargetMeta } from '@/components/admin-shell/AdminFrontendDock';
 
 export const dynamic = 'force-dynamic';
 
@@ -86,10 +87,11 @@ export async function generateMetadata({ params }: PreviewSlugRouteProps): Promi
 }
 
 export default async function PreviewSlugPage({ params }: PreviewSlugRouteProps) {
-  const { doc } = await resolveDocument(params);
+  const { collection, doc, isDraft } = await resolveDocument(params);
   return (
     <main>
       {/* slot:dock-target */}
+      <DockTargetMeta collection={collection} id={doc.id} slug={doc.slug ?? ''} isDraft={isDraft} />
       <h1>{doc.title}</h1>
     </main>
   );

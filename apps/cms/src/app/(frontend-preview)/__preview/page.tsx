@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { getPayload } from 'payload';
 import config from '@/payload.config';
 import { extractUserRoles } from '@/lib/auth/access';
+import { DockTargetMeta } from '@/components/admin-shell/AdminFrontendDock';
 
 export const dynamic = 'force-dynamic';
 
@@ -42,7 +43,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function PreviewHomePage() {
-  const { doc } = await resolveHome();
+  const { doc, isDraft } = await resolveHome();
   if (!doc) {
     return (
       <main data-preview-empty="true">
@@ -53,6 +54,7 @@ export default async function PreviewHomePage() {
   return (
     <main>
       {/* slot:dock-target */}
+      <DockTargetMeta collection="pages" id={doc.id} slug={doc.slug ?? 'home'} isDraft={isDraft} />
       <h1>{doc.title}</h1>
     </main>
   );
