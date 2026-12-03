@@ -1,0 +1,239 @@
+{
+  "version": 1,
+  "description": "Deterministic deploy HMAC and ReleaseManifest golden vectors generated with the real @sartham/sdk and scripts/package-standalone.ts. Secrets are fake.",
+  "hmacVectors": [
+    {
+      "name": "known-vector",
+      "body": "{\"revision\":43}\n",
+      "secret": "change-me-deploy-secret-0001",
+      "signature": "1df6e6d3b327a6740ecb38ef01a5b29f0f1541cc54d57ec5e78d92bc9661b319",
+      "expectVerify": true
+    },
+    {
+      "name": "uppercase-hex-verifies",
+      "body": "{\"revision\":43}\n",
+      "secret": "change-me-deploy-secret-0001",
+      "signature": "1DF6E6D3B327A6740ECB38EF01A5B29F0F1541CC54D57EC5E78D92BC9661B319",
+      "expectVerify": true
+    },
+    {
+      "name": "tampered-body",
+      "body": "{\"revision\":44}\n",
+      "secret": "change-me-deploy-secret-0001",
+      "signature": "1df6e6d3b327a6740ecb38ef01a5b29f0f1541cc54d57ec5e78d92bc9661b319",
+      "expectVerify": false
+    },
+    {
+      "name": "tampered-body-no-newline",
+      "body": "{\"revision\":43}",
+      "secret": "change-me-deploy-secret-0001",
+      "signature": "1df6e6d3b327a6740ecb38ef01a5b29f0f1541cc54d57ec5e78d92bc9661b319",
+      "expectVerify": false
+    },
+    {
+      "name": "wrong-secret",
+      "body": "{\"revision\":43}\n",
+      "secret": "change-me-deploy-secret-0002",
+      "signature": "1df6e6d3b327a6740ecb38ef01a5b29f0f1541cc54d57ec5e78d92bc9661b319",
+      "expectVerify": false
+    },
+    {
+      "name": "blank-secret",
+      "body": "{\"revision\":43}\n",
+      "secret": "",
+      "signature": "1df6e6d3b327a6740ecb38ef01a5b29f0f1541cc54d57ec5e78d92bc9661b319",
+      "expectVerify": false
+    },
+    {
+      "name": "whitespace-secret",
+      "body": "{\"revision\":43}\n",
+      "secret": "   ",
+      "signature": "1df6e6d3b327a6740ecb38ef01a5b29f0f1541cc54d57ec5e78d92bc9661b319",
+      "expectVerify": false
+    },
+    {
+      "name": "malformed-hex",
+      "body": "{\"revision\":43}\n",
+      "secret": "change-me-deploy-secret-0001",
+      "signature": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+      "expectVerify": false
+    },
+    {
+      "name": "too-short",
+      "body": "{\"revision\":43}\n",
+      "secret": "change-me-deploy-secret-0001",
+      "signature": "1df6e6d3b327a6740ecb38ef01a5b29f0f1541cc54d57ec5e78d92bc9661b3",
+      "expectVerify": false
+    },
+    {
+      "name": "too-long",
+      "body": "{\"revision\":43}\n",
+      "secret": "change-me-deploy-secret-0001",
+      "signature": "1df6e6d3b327a6740ecb38ef01a5b29f0f1541cc54d57ec5e78d92bc9661b31900",
+      "expectVerify": false
+    },
+    {
+      "name": "empty-signature",
+      "body": "{\"revision\":43}\n",
+      "secret": "change-me-deploy-secret-0001",
+      "signature": "",
+      "expectVerify": false
+    },
+    {
+      "name": "odd-length",
+      "body": "{\"revision\":43}\n",
+      "secret": "change-me-deploy-secret-0001",
+      "signature": "1df6e6d3b327a6740ecb38ef01a5b29f0f1541cc54d57ec5e78d92bc9661b31",
+      "expectVerify": false
+    },
+    {
+      "name": "empty-body",
+      "body": "",
+      "secret": "change-me-deploy-secret-0001",
+      "signature": "6a04eee4dae8bf7931a710656cb8bf0c3ae16a1feef849f221c526b5a0aa9d39",
+      "expectVerify": true
+    },
+    {
+      "name": "unicode-body",
+      "body": "{\"note\":\"héllo ✓\"}\n",
+      "secret": "change-me-deploy-secret-0001",
+      "signature": "4ee5e43978b1b9b9b32322f8a850ddfda12c9ab748504228b6c7573e7af8b498",
+      "expectVerify": true
+    }
+  ],
+  "manifestVectors": [
+    {
+      "name": "manifest-none",
+      "migrationMode": "none",
+      "revision": 43,
+      "sha256": "8a71b8e4b3e79ddcdaf16fb76fb7e6c22d8dfa2104bf6c6e7707db0b1a37a42f",
+      "artifactUrl": "https://artifacts.example.com/rev_43.tar.gz",
+      "secret": "change-me-deploy-secret-0001",
+      "body": "{\n  \"revision\": 43,\n  \"sha256\": \"8a71b8e4b3e79ddcdaf16fb76fb7e6c22d8dfa2104bf6c6e7707db0b1a37a42f\",\n  \"migrationMode\": \"none\",\n  \"artifactUrl\": \"https://artifacts.example.com/rev_43.tar.gz\",\n  \"createdAt\": \"2026-12-03T10:00:00.000Z\"\n}\n",
+      "signature": "32d2cc992b329b81c3277a89a2627f9fedc4c6f59df6e2ee9fe36d798b540bb4"
+    },
+    {
+      "name": "manifest-expand_safe",
+      "migrationMode": "expand_safe",
+      "revision": 44,
+      "sha256": "8a71b8e4b3e79ddcdaf16fb76fb7e6c22d8dfa2104bf6c6e7707db0b1a37a42f",
+      "artifactUrl": "https://artifacts.example.com/rev_44.tar.gz",
+      "secret": "change-me-deploy-secret-0001",
+      "body": "{\n  \"revision\": 44,\n  \"sha256\": \"8a71b8e4b3e79ddcdaf16fb76fb7e6c22d8dfa2104bf6c6e7707db0b1a37a42f\",\n  \"migrationMode\": \"expand_safe\",\n  \"artifactUrl\": \"https://artifacts.example.com/rev_44.tar.gz\",\n  \"createdAt\": \"2026-12-03T10:00:00.000Z\"\n}\n",
+      "signature": "7156f8a98aebece3f0670792064f351fbcf82fc6400d5d34aeb59afaf5212b28"
+    },
+    {
+      "name": "manifest-exclusive_lock",
+      "migrationMode": "exclusive_lock",
+      "revision": 45,
+      "sha256": "8a71b8e4b3e79ddcdaf16fb76fb7e6c22d8dfa2104bf6c6e7707db0b1a37a42f",
+      "artifactUrl": "https://artifacts.example.com/rev_45.tar.gz",
+      "secret": "change-me-deploy-secret-0001",
+      "body": "{\n  \"revision\": 45,\n  \"sha256\": \"8a71b8e4b3e79ddcdaf16fb76fb7e6c22d8dfa2104bf6c6e7707db0b1a37a42f\",\n  \"migrationMode\": \"exclusive_lock\",\n  \"artifactUrl\": \"https://artifacts.example.com/rev_45.tar.gz\",\n  \"createdAt\": \"2026-12-03T10:00:00.000Z\"\n}\n",
+      "signature": "113e4858d14dd6bf511071ee60698f3a483c7b1f9796f64a3c49478f14967a5a"
+    },
+    {
+      "name": "manifest-loopback-http",
+      "migrationMode": "none",
+      "revision": 50,
+      "sha256": "8a71b8e4b3e79ddcdaf16fb76fb7e6c22d8dfa2104bf6c6e7707db0b1a37a42f",
+      "artifactUrl": "http://127.0.0.1:9000/rev_50.tar.gz",
+      "secret": "change-me-deploy-secret-0001",
+      "body": "{\n  \"revision\": 50,\n  \"sha256\": \"8a71b8e4b3e79ddcdaf16fb76fb7e6c22d8dfa2104bf6c6e7707db0b1a37a42f\",\n  \"migrationMode\": \"none\",\n  \"artifactUrl\": \"http://127.0.0.1:9000/rev_50.tar.gz\",\n  \"createdAt\": \"2026-12-03T10:00:00.000Z\"\n}\n",
+      "signature": "5f060ce1902100d8604e636a319c2a59caf68f2a44744586d28b812c98753369"
+    }
+  ],
+  "invalidManifestVectors": [
+    {
+      "name": "zero-revision",
+      "body": "{\n  \"revision\": 0,\n  \"sha256\": \"8a71b8e4b3e79ddcdaf16fb76fb7e6c22d8dfa2104bf6c6e7707db0b1a37a42f\",\n  \"migrationMode\": \"none\",\n  \"artifactUrl\": \"https://artifacts.example.com/rev_43.tar.gz\",\n  \"createdAt\": \"2026-12-03T10:00:00.000Z\"\n}\n",
+      "reason": "revision must be positive"
+    },
+    {
+      "name": "negative-revision",
+      "body": "{\n  \"revision\": -1,\n  \"sha256\": \"8a71b8e4b3e79ddcdaf16fb76fb7e6c22d8dfa2104bf6c6e7707db0b1a37a42f\",\n  \"migrationMode\": \"none\",\n  \"artifactUrl\": \"https://artifacts.example.com/rev_43.tar.gz\",\n  \"createdAt\": \"2026-12-03T10:00:00.000Z\"\n}\n",
+      "reason": "revision must be positive"
+    },
+    {
+      "name": "uppercase-sha",
+      "body": "{\n  \"revision\": 43,\n  \"sha256\": \"8A71B8E4B3E79DDCDAF16FB76FB7E6C22D8DFA2104BF6C6E7707DB0B1A37A42F\",\n  \"migrationMode\": \"none\",\n  \"artifactUrl\": \"https://artifacts.example.com/rev_43.tar.gz\",\n  \"createdAt\": \"2026-12-03T10:00:00.000Z\"\n}\n",
+      "reason": "sha256 must be lowercase hex"
+    },
+    {
+      "name": "short-sha",
+      "body": "{\n  \"revision\": 43,\n  \"sha256\": \"8a71b8e4b3e79ddcdaf16fb76fb7e6c22d8dfa2104bf6c6e7707db0b1a37a42\",\n  \"migrationMode\": \"none\",\n  \"artifactUrl\": \"https://artifacts.example.com/rev_43.tar.gz\",\n  \"createdAt\": \"2026-12-03T10:00:00.000Z\"\n}\n",
+      "reason": "sha256 must be 64 hex"
+    },
+    {
+      "name": "credentialed-url",
+      "body": "{\n  \"revision\": 43,\n  \"sha256\": \"8a71b8e4b3e79ddcdaf16fb76fb7e6c22d8dfa2104bf6c6e7707db0b1a37a42f\",\n  \"migrationMode\": \"none\",\n  \"artifactUrl\": \"https://user:pw@artifacts.example.com/x.tar.gz\",\n  \"createdAt\": \"2026-12-03T10:00:00.000Z\"\n}\n",
+      "reason": "credentials in URL"
+    },
+    {
+      "name": "http-non-loopback",
+      "body": "{\n  \"revision\": 43,\n  \"sha256\": \"8a71b8e4b3e79ddcdaf16fb76fb7e6c22d8dfa2104bf6c6e7707db0b1a37a42f\",\n  \"migrationMode\": \"none\",\n  \"artifactUrl\": \"http://artifacts.example.com/x.tar.gz\",\n  \"createdAt\": \"2026-12-03T10:00:00.000Z\"\n}\n",
+      "reason": "http only on loopback"
+    },
+    {
+      "name": "ftp-scheme",
+      "body": "{\n  \"revision\": 43,\n  \"sha256\": \"8a71b8e4b3e79ddcdaf16fb76fb7e6c22d8dfa2104bf6c6e7707db0b1a37a42f\",\n  \"migrationMode\": \"none\",\n  \"artifactUrl\": \"ftp://artifacts.example.com/x.tar.gz\",\n  \"createdAt\": \"2026-12-03T10:00:00.000Z\"\n}\n",
+      "reason": "scheme must be https"
+    },
+    {
+      "name": "empty-url",
+      "body": "{\n  \"revision\": 43,\n  \"sha256\": \"8a71b8e4b3e79ddcdaf16fb76fb7e6c22d8dfa2104bf6c6e7707db0b1a37a42f\",\n  \"migrationMode\": \"none\",\n  \"artifactUrl\": \"\",\n  \"createdAt\": \"2026-12-03T10:00:00.000Z\"\n}\n",
+      "reason": "artifactUrl required"
+    },
+    {
+      "name": "unknown-key",
+      "body": "{\n  \"revision\": 43,\n  \"sha256\": \"8a71b8e4b3e79ddcdaf16fb76fb7e6c22d8dfa2104bf6c6e7707db0b1a37a42f\",\n  \"migrationMode\": \"none\",\n  \"artifactUrl\": \"https://artifacts.example.com/rev_43.tar.gz\",\n  \"createdAt\": \"2026-12-03T10:00:00.000Z\",\n  \"extra\": true\n}\n",
+      "reason": "unknown key rejected"
+    },
+    {
+      "name": "bad-timestamp",
+      "body": "{\n  \"revision\": 43,\n  \"sha256\": \"8a71b8e4b3e79ddcdaf16fb76fb7e6c22d8dfa2104bf6c6e7707db0b1a37a42f\",\n  \"migrationMode\": \"none\",\n  \"artifactUrl\": \"https://artifacts.example.com/rev_43.tar.gz\",\n  \"createdAt\": \"yesterday\"\n}\n",
+      "reason": "createdAt not a timestamp"
+    },
+    {
+      "name": "impossible-date",
+      "body": "{\n  \"revision\": 43,\n  \"sha256\": \"8a71b8e4b3e79ddcdaf16fb76fb7e6c22d8dfa2104bf6c6e7707db0b1a37a42f\",\n  \"migrationMode\": \"none\",\n  \"artifactUrl\": \"https://artifacts.example.com/rev_43.tar.gz\",\n  \"createdAt\": \"2026-02-30T00:00:00Z\"\n}\n",
+      "reason": "createdAt calendar-invalid"
+    },
+    {
+      "name": "zero-time",
+      "body": "{\n  \"revision\": 43,\n  \"sha256\": \"8a71b8e4b3e79ddcdaf16fb76fb7e6c22d8dfa2104bf6c6e7707db0b1a37a42f\",\n  \"migrationMode\": \"none\",\n  \"artifactUrl\": \"https://artifacts.example.com/rev_43.tar.gz\",\n  \"createdAt\": \"0001-01-01T00:00:00Z\"\n}\n",
+      "reason": "zero time"
+    },
+    {
+      "name": "unknown-mode",
+      "body": "{\n  \"revision\": 43,\n  \"sha256\": \"8a71b8e4b3e79ddcdaf16fb76fb7e6c22d8dfa2104bf6c6e7707db0b1a37a42f\",\n  \"migrationMode\": \"yolo\",\n  \"artifactUrl\": \"https://artifacts.example.com/rev_43.tar.gz\",\n  \"createdAt\": \"2026-12-03T10:00:00.000Z\"\n}\n",
+      "reason": "migrationMode unknown"
+    },
+    {
+      "name": "missing-revision",
+      "body": "{\n  \"sha256\": \"8a71b8e4b3e79ddcdaf16fb76fb7e6c22d8dfa2104bf6c6e7707db0b1a37a42f\",\n  \"migrationMode\": \"none\",\n  \"artifactUrl\": \"https://artifacts.example.com/rev_43.tar.gz\",\n  \"createdAt\": \"2026-12-03T10:00:00.000Z\"\n}\n",
+      "reason": "revision missing"
+    },
+    {
+      "name": "malformed-json",
+      "body": "{\"revision\":43,",
+      "reason": "malformed JSON"
+    },
+    {
+      "name": "trailing-data",
+      "body": "{\"revision\":43,\"sha256\":\"8a71b8e4b3e79ddcdaf16fb76fb7e6c22d8dfa2104bf6c6e7707db0b1a37a42f\",\"migrationMode\":\"none\",\"artifactUrl\":\"https://artifacts.example.com/rev_43.tar.gz\",\"createdAt\":\"2026-12-03T10:00:00.000Z\"} {}",
+      "reason": "trailing data"
+    }
+  ],
+  "deployableVectors": [
+    {
+      "name": "packager-output-rev-61",
+      "secret": "change-me-deploy-secret-0001",
+      "artifactUrl": "https://artifacts.example.com/rev_61.tar.gz",
+      "manifestBody": "{\n  \"revision\": 61,\n  \"sha256\": \"a8cde0abc0ebfc4eb41fe61fb7e6358e91c54e85cc62fe81d796a084c98e517e\",\n  \"migrationMode\": \"none\",\n  \"artifactUrl\": \"https://artifacts.example.com/rev_61.tar.gz\",\n  \"createdAt\": \"2026-12-03T10:00:00.000Z\"\n}\n",
+      "signature": "144425bb5072b78a28e351c02cf5630db9e7b7f04b628a3f0c814fc010d8c7e6",
+      "sha256": "a8cde0abc0ebfc4eb41fe61fb7e6358e91c54e85cc62fe81d796a084c98e517e",
+      "artifactBase64": "H4sIAAAAAAAAA+2Xz2qEMBCHs9c+heypvdjJnzHPEyTdtdW4mNju4xeFCrXLLoKJBee7RLzM4De/kZjLxb+yuAAAaMTxBID5OT5zlKCELAo1vC80CpZh5L5Geh9MxwBS1PqHmMF/2USdgeX+NUpF/lMw+c+dvYY4U7DYPwfUQP5TMPPvgwlVufIYLPcvADX5T8Ft/+W5dx/5u1+nxiC4UOqOfzHzL5Ejy5I42bl//rR1B8SWTPk3dWX8apH/xfL9L0EAy4S33aft4jT1w87zP/mP+K0f7n+hZ/651Jr2fwrK1vm2tnndnp6Pb9U19J09vtBPYS9Yd6qczb+Mb6LVeJh//uf+x4f7P+U/AcY3h617IAiCIJLzDQC3QB8AGgAA"
+    }
+  ]
+}
