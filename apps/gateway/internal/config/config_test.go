@@ -124,3 +124,37 @@ func TestConfigErrorsOmitDatabaseCredentials(t *testing.T) {
 		t.Fatalf("unexpected: %v", err)
 	}
 }
+
+func TestConfigFix10Alignment(t *testing.T) {
+	c, err := LoadConfig(env(nil))
+	if err != nil || c.L2DiskMaxMB != 512 || c.L2MaxEntryMB != 10 || c.HTTPPort != 80 || c.HTTPSPort != 443 {
+		t.Fatalf("defaults: %+v %v", c, err)
+	}
+	c, err = LoadConfig(env(map[string]string{"GATEWAY_HTTP_ADDR": ":8080", "GATEWAY_HTTPS_ADDR": ":8443"}))
+	if err != nil || c.HTTPPort != 8080 || c.HTTPSPort != 8443 {
+		t.Fatalf("addr: %+v %v", c, err)
+	}
+	if c, err = LoadConfig(env(map[string]string{"GATEWAY_HTTP_PORT": "9000"})); err != nil || c.HTTPPort != 9000 {
+		t.Fatalf("port fallback: %+v %v", c, err)
+	}
+	if _, err = LoadConfig(env(map[string]string{"GATEWAY_HTTP_ADDR": "nonsense"})); err == nil {
+		t.Fatal("a malformed addr must fail")
+	}
+	c, err = LoadConfig(env(map[string]string{"DB_DRIVER": "postgres", "DATABASE_URI": "postgres://u@h/db"}))
+	if err != nil || c.DatabaseURL != "postgres://u@h/db" {
+		t.Fatalf("DATABASE_URI fallback: %+v %v", c, err)
+	}
+	if c, err = LoadConfig(env(prod(nil))); err != nil || c.DataDir != "/var/cms/shared" {
+		t.Fatalf("production data dir: %+v %v", c.DataDir, err)
+	}
+	for _, m := range []string{"mode_a", "mode_b", "single", "clustered"} {
+		if _, err := LoadConfig(env(map[string]string{"CMS_MODE": m})); err != nil {
+			t.Errorf("CMS_MODE %s: %v", m, err)
+		}
+	}
+	for _, u := range []string{"http://a:1,,http://b:1", "http://a:1,", ",http://a:1"} {
+		if _, err := LoadConfig(env(map[string]string{"CMS_UPSTREAM_URLS": u})); err == nil {
+			t.Errorf("%q must be rejected", u)
+		}
+	}
+}

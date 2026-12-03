@@ -277,11 +277,11 @@ func TestBoundsKeysWaitersAndResponseBytes(t *testing.T) {
 	}
 	close(release)
 	wg.Wait()
-	_, err := rc.Execute(context.Background(), "big", "/big", func(context.Context) (*cache.CachedResponse, error) {
+	out, err := rc.Execute(context.Background(), "big", "/big", func(context.Context) (*cache.CachedResponse, error) {
 		return okResp("this body is longer than ten bytes", nil), nil
 	})
-	if !errors.Is(err, ErrResponseTooLarge) {
-		t.Fatalf("expected ErrResponseTooLarge, got %v", err)
+	if err != nil || out.Resp == nil || out.Source != SourceLeader {
+		t.Fatalf("an oversized response must reach the leader, got %v %+v", err, out)
 	}
 }
 
@@ -360,7 +360,7 @@ func TestSingleflightQueryMicroTTLAndOriginTTL(t *testing.T) {
 	if got := rc.ResolveRequestTTL(0, nil, false); got != DefaultFallbackTTL {
 		t.Fatalf("fallback: %v", got)
 	}
-	zero, _ := newCoalescer(t, func(c *Config) { c.MicroTTL = 0 })
+	zero, _ := newCoalescer(t, func(c *Config) { c.MicroTTL = -1 })
 	if got := zero.ResolveRequestTTL(60*time.Second, h, true); got != 0 {
 		t.Fatalf("a zero micro-TTL means query paths bypass: %v", got)
 	}

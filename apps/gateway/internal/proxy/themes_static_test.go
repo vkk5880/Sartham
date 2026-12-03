@@ -218,3 +218,25 @@ func BenchmarkStaticLocal(b *testing.B) {
 		h.ServeThemes(rec, httptest.NewRequest("GET", "/_themes/acme/1.0.0/dist/app.css", nil))
 	}
 }
+
+func TestStaticR2HeadAndVersionedImmutable(t *testing.T) {
+	d := &r2Doer{}
+	h, err := NewStaticAssetsHandler(StaticAssetsConfig{DataDir: t.TempDir(), R2PublicURL: "https://r2.example.com", HTTPClient: &http.Client{Transport: d}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer h.Close()
+	rec := httptest.NewRecorder()
+	h.ServeThemes(rec, httptest.NewRequest("HEAD", "/_themes/acme/v1.2.3/dist/app.css", nil))
+	if d.got.Method != "HEAD" || rec.Code != 200 || rec.Body.Len() != 0 {
+		t.Fatalf("HEAD: %s %d", d.got.Method, rec.Code)
+	}
+	if !strings.Contains(rec.Header().Get("Cache-Control"), "immutable") {
+		t.Fatalf("versioned R2 asset must be immutable: %q", rec.Header().Get("Cache-Control"))
+	}
+	rec = httptest.NewRecorder()
+	h.ServeThemes(rec, httptest.NewRequest("GET", "/_themes/acme/dist/app.css", nil))
+	if strings.Contains(rec.Header().Get("Cache-Control"), "immutable") {
+		t.Fatal("unversioned R2 asset must revalidate")
+	}
+}
