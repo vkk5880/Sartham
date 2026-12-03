@@ -36,7 +36,8 @@ export interface ContainedPluginManifestResult extends ContainedPluginDir {
 }
 
 export function getRuntimePluginsDir(pluginsDirOverride?: string): string {
-  return path.resolve(pluginsDirOverride ?? path.join(getCmsDataDir(), 'plugins'));
+  // The plugins root is a runtime data folder, never part of the traced build output.
+  return path.resolve(/* turbopackIgnore: true */ pluginsDirOverride ?? path.join(getCmsDataDir(), 'plugins'));
 }
 
 export function assertSafePluginSlug(pluginId: unknown): string {
@@ -65,7 +66,7 @@ export function resolveContainedPluginDir(pluginId: string, pluginsDirOverride?:
   const baseInfo = lstatOrNull(base);
   if (!baseInfo) throw new PluginPathError(404, 'PLUGIN_NOT_INSTALLED', 'Unknown plugin.');
   const realBase = fs.realpathSync(base);
-  const candidate = path.join(realBase, id);
+  const candidate = path.join(/* turbopackIgnore: true */ realBase, id);
   const info = lstatOrNull(candidate);
   if (!info) throw new PluginPathError(404, 'PLUGIN_NOT_INSTALLED', 'Unknown plugin.');
   if (info.isSymbolicLink()) throw new PluginPathError(409, 'PLUGIN_SYMLINK', 'Plugin directory must not be a symlink.');
@@ -91,7 +92,7 @@ export function resolveContainedPluginFile(pluginId: string, relativePath: strin
   // Every segment is checked with lstat so a symlinked parent cannot redirect the read.
   let cursor = dir;
   for (const segment of rel.split('/')) {
-    cursor = path.join(cursor, segment);
+    cursor = path.join(/* turbopackIgnore: true */ cursor, segment);
     const info = lstatOrNull(cursor);
     if (!info) throw new PluginPathError(404, 'PLUGIN_FILE_MISSING', 'Plugin file not found.');
     if (info.isSymbolicLink()) throw new PluginPathError(403, 'PLUGIN_SYMLINK', 'Symlinks are not allowed in plugins.');
