@@ -1,0 +1,185 @@
+# Mode A: cloud. Stateless CMS workers behind a gateway, PostgreSQL via PgBouncer, Valkey, R2 storage.
+# Required variables (compose fails fast when unset): POSTGRES_USER, POSTGRES_PASSWORD,
+#   PAYLOAD_SECRET, GATEWAY_HMAC_SECRET, INTERNAL_HMAC_SECRET, TLS_DOMAIN,
+#   R2_BUCKET, R2_ENDPOINT, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_PUBLIC_URL.
+# Optional: CMS_IMAGE, CMS_MODE (headless|studio|visual), CMS_REPLICAS, POSTGRES_DB, GATEWAY_TLS_MODE.
+# Postgres, PgBouncer and Valkey are never published on host ports.
+name: sartham-cloud
+
+x-cms-secrets: &cms-secrets
+  PAYLOAD_SECRET: ${PAYLOAD_SECRET:?set PAYLOAD_SECRET}
+  GATEWAY_HMAC_SECRET: ${GATEWAY_HMAC_SECRET:?set GATEWAY_HMAC_SECRET}
+  INTERNAL_HMAC_SECRET: ${INTERNAL_HMAC_SECRET:?set INTERNAL_HMAC_SECRET}
+
+services:
+  gateway:
+    image: ${CMS_IMAGE:-sartham/cms-runtime:local}
+    command: ["gateway"]
+    user: "10001:10001"
+    restart: unless-stopped
+    stop_grace_period: 30s
+    networks:
+      - edge
+      - backend
+    ports:
+      - "80:80"
+      - "443:443"
+    sysctls:
+      net.ipv4.ip_unprivileged_port_start: 0
+    environment:
+      <<: *cms-secrets
+      CMS_ENV: production
+      CMS_MODE: ${CMS_MODE:-visual}
+      CMS_UPSTREAM_URLS: http://cms-worker:3000
+      VALKEY_URL: valkey://valkey:6379
+      R2_PUBLIC_URL: ${R2_PUBLIC_URL:?set R2_PUBLIC_URL}
+      DB_DRIVER: postgres
+      DATABASE_URL: postgres://${POSTGRES_USER:?set POSTGRES_USER}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@pgbouncer:6432/${POSTGRES_DB:-sartham}
+      GATEWAY_TLS_MODE: ${GATEWAY_TLS_MODE:-external}
+      TLS_DOMAIN: ${TLS_DOMAIN:?set TLS_DOMAIN}
+      # Reserved: the gateway does not read CERTMAGIC_STORAGE yet (certificate storage in Valkey is planned).
+      CERTMAGIC_STORAGE: valkey
+    volumes:
+      - cms_shared:/var/cms/shared
+    depends_on:
+      cms-worker:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:80/api/health || exit 1"]
+      interval: 15s
+      timeout: 3s
+      start_period: 45s
+      retries: 3
+
+  cms-worker:
+    image: ${CMS_IMAGE:-sartham/cms-runtime:local}
+    command: ["worker"]
+    user: "10001:10001"
+    restart: unless-stopped
+    stop_grace_period: 30s
+    networks:
+      - backend
+    deploy:
+      replicas: ${CMS_REPLICAS:-2}
+    environment:
+      <<: *cms-secrets
+      CMS_ENV: production
+      CMS_MODE: ${CMS_MODE:-visual}
+      CMS_DATA_DIR: /var/cms/shared
+      DB_DRIVER: postgres
+      DATABASE_URL: postgres://${POSTGRES_USER:?set POSTGRES_USER}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@pgbouncer:6432/${POSTGRES_DB:-sartham}
+      STORAGE_DRIVER: r2
+      R2_BUCKET: ${R2_BUCKET:?set R2_BUCKET}
+      R2_ENDPOINT: ${R2_ENDPOINT:?set R2_ENDPOINT}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:?set R2_ACCESS_KEY_ID}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:?set R2_SECRET_ACCESS_KEY}
+      R2_PUBLIC_URL: ${R2_PUBLIC_URL:?set R2_PUBLIC_URL}
+      VALKEY_URL: valkey://valkey:6379
+      PORT: "3000"
+      HOSTNAME: 0.0.0.0
+    volumes:
+      - cms_shared:/var/cms/shared
+    depends_on:
+      pgbouncer:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3000/api/health || exit 1"]
+      interval: 15s
+      timeout: 3s
+      start_period: 45s
+      retries: 3
+
+  postgres:
+    image: postgres:17.12-alpine3.24
+    restart: unless-stopped
+    stop_grace_period: 30s
+    networks:
+      - backend
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-sartham}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB:-sartham}"]
+      interval: 10s
+      timeout: 5s
+      start_period: 20s
+      retries: 5
+
+  pgbouncer:
+    image: edoburu/pgbouncer:v1.24.1-p1
+    restart: unless-stopped
+    stop_grace_period: 30s
+    networks:
+      - backend
+    environment:
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_USER: ${POSTGRES_USER:?set POSTGRES_USER}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      DB_NAME: ${POSTGRES_DB:-sartham}
+      POOL_MODE: transaction
+      AUTH_TYPE: scram-sha-256
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 6432"]
+      interval: 10s
+      timeout: 5s
+      start_period: 10s
+      retries: 5
+
+  valkey:
+    image: valkey/valkey:8.0.13-alpine3.24
+    command: ["valkey-server", "--save", "", "--appendonly", "no", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    restart: unless-stopped
+    stop_grace_period: 30s
+    networks:
+      - backend
+    volumes:
+      - valkey_data:/data
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  # Optional: docker compose --profile analytics up -d
+  # Reads telemetry only, through the cms_shared volume subpath, read-only.
+  analytics:
+    image: ${CMS_IMAGE:-sartham/cms-runtime:local}
+    command: ["analytics"]
+    user: "10001:10001"
+    profiles: ["analytics"]
+    restart: unless-stopped
+    stop_grace_period: 30s
+    networks:
+      - backend
+    environment:
+      CMS_ENV: production
+      CMS_DATA_DIR: /data
+    volumes:
+      - type: volume
+        source: cms_shared
+        target: /data/telemetry
+        read_only: true
+        volume:
+          subpath: telemetry
+
+networks:
+  edge:
+    driver: bridge
+  backend:
+    driver: bridge
+
+volumes:
+  pg_data:
+  valkey_data:
+  cms_shared:

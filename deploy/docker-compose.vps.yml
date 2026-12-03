@@ -1,0 +1,70 @@
+# Mode B: fixed-disk VPS. One gateway container supervises the CMS workers (SQLite + Litestream).
+# Required variables (compose fails fast when unset): TLS_DOMAIN, ACME_EMAIL,
+#   PAYLOAD_SECRET, GATEWAY_HMAC_SECRET, INTERNAL_HMAC_SECRET.
+# Optional: CMS_IMAGE, CMS_HOST_DIR, CMS_MODE (headless|studio|visual), CMS_WORKERS, GATEWAY_TLS_MODE,
+#   LITESTREAM_BUCKET, LITESTREAM_ENDPOINT, LITESTREAM_ACCESS_KEY_ID, LITESTREAM_SECRET_ACCESS_KEY.
+name: sartham-vps
+
+services:
+  gateway:
+    image: ${CMS_IMAGE:-sartham/cms-runtime:local}
+    command: ["gateway"]
+    user: "10001:10001"
+    restart: unless-stopped
+    stop_grace_period: 30s
+    networks:
+      - cms_net
+    ports:
+      - "80:80"
+      - "443:443"
+    sysctls:
+      net.ipv4.ip_unprivileged_port_start: 0
+    environment:
+      CMS_ENV: production
+      CMS_MODE: ${CMS_MODE:-visual}
+      CMS_WORKERS: ${CMS_WORKERS:-auto}
+      DB_DRIVER: sqlite
+      MODERNC_SQLITE_OFD_LOCK: "1"
+      CMS_DATA_DIR: /var/cms/shared
+      CMS_WORKER_CMD: node apps/cms/server.js
+      GATEWAY_TLS_MODE: ${GATEWAY_TLS_MODE:-direct}
+      TLS_DOMAIN: ${TLS_DOMAIN:?set TLS_DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL}
+      PAYLOAD_SECRET: ${PAYLOAD_SECRET:?set PAYLOAD_SECRET}
+      GATEWAY_HMAC_SECRET: ${GATEWAY_HMAC_SECRET:?set GATEWAY_HMAC_SECRET}
+      INTERNAL_HMAC_SECRET: ${INTERNAL_HMAC_SECRET:?set INTERNAL_HMAC_SECRET}
+      LITESTREAM_BUCKET: ${LITESTREAM_BUCKET:-}
+      LITESTREAM_ENDPOINT: ${LITESTREAM_ENDPOINT:-}
+      LITESTREAM_ACCESS_KEY_ID: ${LITESTREAM_ACCESS_KEY_ID:-}
+      LITESTREAM_SECRET_ACCESS_KEY: ${LITESTREAM_SECRET_ACCESS_KEY:-}
+    volumes:
+      - ${CMS_HOST_DIR:-/var/cms}/shared:/var/cms/shared
+      - ${CMS_HOST_DIR:-/var/cms}/releases:/var/cms/releases
+      - ./litestream.yml:/etc/litestream.yml:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:80/api/health || exit 1"]
+      interval: 15s
+      timeout: 3s
+      start_period: 45s
+      retries: 3
+
+  # Optional: docker compose --profile analytics up -d
+  # Mounts only the telemetry directory, read-only. It never sees cms.db.
+  analytics:
+    image: ${CMS_IMAGE:-sartham/cms-runtime:local}
+    command: ["analytics"]
+    user: "10001:10001"
+    profiles: ["analytics"]
+    restart: unless-stopped
+    stop_grace_period: 30s
+    networks:
+      - cms_net
+    environment:
+      CMS_ENV: production
+      CMS_DATA_DIR: /data
+    volumes:
+      - ${CMS_HOST_DIR:-/var/cms}/shared/telemetry:/data/telemetry:ro
+
+networks:
+  cms_net:
+    driver: bridge
