@@ -394,7 +394,8 @@ const EXTERNAL_PAYLOAD = /^(payload|@payloadcms\/)/;
 function forbidden(plane: Plane, node: Node): boolean {
   const id = node.id;
   if (node.kind === 'external') {
-    if (EXTERNAL_SERVER.test(id)) return true;
+    // The preview plane is request-scoped by design (draftMode, headers). ESLint rule 3 does not forbid them.
+    if (plane !== 'preview' && EXTERNAL_SERVER.test(id)) return true;
     if (plane === 'public' || plane === 'preview') return /^@payloadcms\/ui(\/|$)/.test(id);
     return EXTERNAL_PAYLOAD.test(id);
   }

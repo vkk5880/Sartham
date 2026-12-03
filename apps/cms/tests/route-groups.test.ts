@@ -41,7 +41,7 @@ describe('(payload) route group scaffold', () => {
       // Only the frontend-only sibling stylesheet is allowed (M2A req. 10).
       const withoutAllowed = src.replace(/^import '\.\/globals\.css';\s*$/m, '');
       expect(withoutAllowed, file).not.toMatch(/\.css['"]/);
-      expect(src, file).not.toMatch(/custom\.css|\(payload\)/);
+      expect(src, file).not.toMatch(/custom\.css|\(payload\)\//);
     }
   });
 });

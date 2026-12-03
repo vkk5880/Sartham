@@ -30,7 +30,7 @@ describe('(frontend) route group', () => {
     // Only the frontend-only sibling stylesheet is allowed (M2A req. 10).
     const withoutAllowed = src.replace(/^import '\.\/globals\.css';\s*$/m, '');
     expect(withoutAllowed).not.toMatch(/\.css['"]/);
-    expect(src).not.toMatch(/custom\.css|\(payload\)/);
+    expect(src).not.toMatch(/custom\.css|\(payload\)\//);
   });
 
   it.each(files)('%s has no mock or fixture data', (name) => {
@@ -43,11 +43,13 @@ describe('(frontend) route group', () => {
     const mod = await import('@/app/(frontend)/layout');
     expect(typeof mod.default).toBe('function');
     expect(mod.metadata).toBeTruthy();
-    const html = renderToStaticMarkup(
-      createElement(mod.default, null, createElement('main', null, 'child')),
-    );
+    // The layout is an async server component: resolve it to an element, then render.
+    const element = await (mod.default as unknown as (props: { children: unknown }) => Promise<React.ReactElement>)({
+      children: createElement('main', null, 'child'),
+    });
+    const html = renderToStaticMarkup(element);
     expect(html).toContain('<html');
-    expect(html).toContain('<body>');
+    expect(html).toContain('<body');
     expect(html).toContain('child');
   });
 

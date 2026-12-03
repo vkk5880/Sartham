@@ -132,7 +132,9 @@ export async function dispatchGatewayPurge(options: DispatchGatewayPurgeOptions)
       retryable = response.status >= 500;
     } catch (error) {
       lastStatus = undefined;
-      lastError = error instanceof Error ? error.name || 'Error' : 'Error';
+      // Duck-typed so cross-realm errors (fetch's DOMException `TimeoutError`) keep their name.
+      const errorName = (error as { name?: unknown } | null | undefined)?.name;
+      lastError = typeof errorName === 'string' && errorName ? errorName : 'Error';
       retryable = true;
       if (error instanceof Error && error.message.startsWith('[HMAC ERROR]')) {
         retryable = false;

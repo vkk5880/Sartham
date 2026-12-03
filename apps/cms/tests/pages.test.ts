@@ -31,7 +31,7 @@ describe('Pages config', () => {
     expect(Pages.versions).toMatchObject({ drafts: true });
     expect(field('title')).toMatchObject({ type: 'text', required: true });
     expect(field('slug')).toMatchObject({ type: 'text', required: true, unique: true, index: true });
-    expect(field('blocks').type).toBe('json');
+    expect(field('blocks')).toMatchObject({ type: 'blocks', custom: { blocksAsJSON: true } });
     expect(field('puckData').type).toBe('json');
     expect(field('aiBatchId')).toMatchObject({ type: 'text', index: true });
   });

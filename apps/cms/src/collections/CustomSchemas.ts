@@ -19,6 +19,7 @@ import { hasRole, isEditorOrAdmin } from '@/lib/auth/access';
 import { schedulePostCommitPurge } from '@/lib/cache/purge';
 import { getCmsDataDir } from '@/lib/paths';
 import { getDynamicTableName } from '@/lib/schemas/ddl';
+import { getActivePostgresSchema } from '@/lib/schemas/migrationRunner';
 
 export const CUSTOM_SCHEMAS_SLUG = '_custom_schemas';
 const IMMUTABLE_FIELDS = ['slug', 'storageEngine', 'ownerKind', 'ownerId'] as const;
@@ -61,7 +62,8 @@ async function dbHandle(req: PayloadRequest): Promise<{ handle: any; dialect: 's
   const txId = req.transactionID instanceof Promise ? await req.transactionID : req.transactionID;
   const handle = (txId !== undefined && txId !== null && db.sessions?.[txId]?.db) || db.drizzle;
   const dialect = db.name === 'postgres' ? 'postgres' : 'sqlite';
-  return { handle, dialect, schemaName: typeof db.schemaName === 'string' && db.schemaName ? db.schemaName : 'public' };
+  // The same resolution the DDL runner uses: `schemaName`, then the pool's `search_path`, then `public`.
+  return { handle, dialect, schemaName: dialect === 'postgres' ? getActivePostgresSchema(req.payload) : 'public' };
 }
 
 async function selectRows(req: PayloadRequest, statement: SQL): Promise<AnyDoc[]> {
