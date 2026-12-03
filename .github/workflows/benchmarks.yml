@@ -10,9 +10,12 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: apps/gateway/go.mod
-      - name: Gateway benchmarks (no -race)
+      - name: Purge benchmarks (no -race)
         working-directory: apps/gateway
-        run: go test ./internal/proxy -run '^$' -bench 'BenchmarkPurgeBump$|BenchmarkPurgeBumpEndToEnd$|BenchmarkSingleflightHerd$' -benchmem -count=1
+        run: go test ./internal/proxy -run '^$' -bench 'BenchmarkPurgeBump$|BenchmarkPurgeBumpEndToEnd$' -benchmem -count=1
+      - name: Singleflight herd benchmark (no -race)
+        working-directory: apps/gateway
+        run: go test ./internal/singleflight -run '^$' -bench 'BenchmarkSingleflightHerd$' -benchmem -count=1
 
   cms-m4:
     runs-on: ubuntu-latest
