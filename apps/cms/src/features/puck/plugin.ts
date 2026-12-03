@@ -2,12 +2,15 @@ import type { Access, Plugin } from 'payload'
 import { createPuckPlugin } from '@delmaredigital/payload-puck/plugin'
 import { extractUserRoles, isEditorOrAdmin } from '@/lib/auth/access'
 
-export interface CmsPuckPluginOptions {
+export interface CreateCmsPuckPluginOptions {
   /** Collection slug the Puck editor targets. Defaults to `pages`. */
   pagesCollection?: string
   /** Isolated canvas stylesheet URLs (from `resolvePuckEditorStylesheets`). Never admin styles. */
   editorStylesheets?: string[]
 }
+
+/** Former name of `CreateCmsPuckPluginOptions`. */
+export type CmsPuckPluginOptions = CreateCmsPuckPluginOptions
 
 export type PuckAccessStatus = 401 | 403 | null
 
@@ -17,7 +20,12 @@ export function getPuckAccessStatus(user: unknown): PuckAccessStatus {
   return extractUserRoles(user).some((role) => role === 'superadmin' || role === 'editor') ? null : 403
 }
 
-const editorOnly: Access = ({ req }) => isEditorOrAdmin({ req })
+/** `true` for `superadmin` and `editor` users. */
+export function canAccessPuckEditor({ req }: { req: Parameters<typeof isEditorOrAdmin>[0]['req'] }): boolean {
+  return Boolean(isEditorOrAdmin({ req }))
+}
+
+const editorOnly: Access = ({ req }) => canAccessPuckEditor({ req })
 
 /** Deny-by-default access set used for every Puck access callback. */
 export function createCmsPuckAccess(): {
@@ -40,7 +48,7 @@ export function createCmsPuckAccess(): {
  * Wraps `@delmaredigital/payload-puck` for the existing `Pages` collection (no collection is
  * generated) and restricts every access callback to `superadmin` and `editor`.
  */
-export function createCmsPuckPlugin(options: CmsPuckPluginOptions = {}): Plugin {
+export function createCmsPuckPlugin(options: CreateCmsPuckPluginOptions = {}): Plugin {
   return createPuckPlugin({
     pagesCollection: options.pagesCollection ?? 'pages',
     autoGenerateCollection: false,

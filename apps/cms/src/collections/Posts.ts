@@ -7,16 +7,17 @@ import type {
   FieldHook,
 } from 'payload';
 import { ValidationError } from 'payload';
-import { canReadPublishedVersions } from '@/collections/Pages';
+import { canReadPublished, canReadPublishedVersions } from '@/collections/Pages';
 import { createLexicalEditor, findUnsafeLexicalContent } from '@/fields/lexicalEditor';
 import { findUnsafeJsonLdUrl } from '@/lib/seo/jsonLd';
 import { isAdmin, isEditorOrAdmin, sanitizePublicUserRelation } from '@/lib/auth/access';
 import { schedulePostCommitPurge } from '@/lib/cache/purge';
 import { applyOnSaveSeoPipeline } from '@/features/seo/pipeline';
 import { canReadPaidPostContent, isMarkedEntitled, stripGatedPostAfterRead } from '@/features/paywalls/paywallGate';
+import { resolveSiteVisibilitySettings } from '@/globals/SiteSettings';
 import { ensureUniqueDuplicateSlug, forceDuplicateDraftBeforeOperation } from '@/hooks/duplicateSlug';
 
-export { canReadPublishedVersions };
+export { canReadPublished, canReadPublishedVersions };
 
 // eslint-disable-next-line no-control-regex
 const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
@@ -73,7 +74,7 @@ function toStringId<T>(value: T): T | string {
   return typeof value === 'number' ? String(value) : value;
 }
 
-export const sanitizeAndGuardPostAfterRead: CollectionAfterReadHook = ({ doc, req }) => {
+export const sanitizeAndGuardPostAfterRead: CollectionAfterReadHook = async ({ doc, req }) => {
   if (!doc || typeof doc !== 'object') return doc;
   const out: Record<string, unknown> = { ...doc };
   const editor = isEditorOrAdmin({ req });
@@ -91,11 +92,15 @@ export const sanitizeAndGuardPostAfterRead: CollectionAfterReadHook = ({ doc, re
 
   const author = out.author;
   if (author && typeof author === 'object') {
-    out.author = editor
-      ? { ...(author as Record<string, unknown>), id: toStringId((author as { id?: unknown }).id) }
-      : sanitizePublicUserRelation(author);
+    out.author = { ...(author as Record<string, unknown>), id: toStringId((author as { id?: unknown }).id) };
   } else if (author !== undefined) {
     out.author = toStringId(author);
+  }
+
+  if (!editor) {
+    const visibility = await resolveSiteVisibilitySettings(req);
+    if (!visibility.showPublishDate) delete out.publishedAt;
+    if (author && typeof author === 'object') out.author = sanitizePublicUserRelation(author, visibility);
   }
 
   if (!editor && out.isPaid !== false && !isMarkedEntitled(doc)) {
@@ -160,7 +165,7 @@ export const Posts: CollectionConfig = {
     create: isEditorOrAdmin,
     update: isEditorOrAdmin,
     delete: isAdmin,
-    read: canReadPublishedVersions,
+    read: canReadPublished,
     readVersions: canReadPublishedVersions,
   },
   hooks: {

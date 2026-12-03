@@ -132,9 +132,9 @@ describe('plugin boot and configuration', () => {
     const mod = await import('@/features/inline-editor/plugin');
     expect(mod.MAX_INLINE_EDITOR_BODY_BYTES).toBeGreaterThan(0);
     expect(mod.INLINE_EDITOR_PROTECTED_FIELDS).toEqual(expect.arrayContaining(['id', 'createdAt', 'updatedAt', 'roles']));
-    expect(mod.canAccessInlineEditor({ roles: ['editor'] })).toBe(true);
-    expect(mod.canAccessInlineEditor({ roles: ['member'] })).toBe(false);
-    expect(mod.canAccessInlineEditor(null)).toBe(false);
+    expect(mod.canAccessInlineEditor({ req: { user: { roles: ['editor'] } } })).toBe(true);
+    expect(mod.canAccessInlineEditor({ req: { user: { roles: ['member'] } } })).toBe(false);
+    expect(mod.canAccessInlineEditor({ req: { user: null } })).toBe(false);
   });
 });
 

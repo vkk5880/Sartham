@@ -3,6 +3,7 @@ import { isAdmin, isEditorOrAdmin } from '@/lib/auth/access';
 import { schedulePostCommitPurge } from '@/lib/cache/purge';
 import { universalBlocks } from '@/blocks';
 import { applyOnSaveSeoPipeline } from '@/features/seo/pipeline';
+import { resolveSiteVisibilitySettings } from '@/globals/SiteSettings';
 import { ensureUniqueDuplicateSlug, forceDuplicateDraftBeforeOperation } from '@/hooks/duplicateSlug';
 
 const RESERVED_FIRST_SEGMENTS = new Set([
@@ -45,8 +46,18 @@ export function normalizePagePath(slug: string): string {
 }
 
 /** Editors and admins read everything. Everyone else reads published documents only. */
-export const canReadPublishedVersions: Access = ({ req }) =>
+export const canReadPublished: Access = ({ req }) =>
   isEditorOrAdmin({ req }) ? true : { _status: { equals: 'published' } };
+
+/**
+ * Version history access. Editors and admins read everything. Everyone else reads published versions
+ * only when `site-settings.visibility.allowPublicPublishedVersions` is `true`.
+ */
+export const canReadPublishedVersions: Access = async ({ req }) => {
+  if (isEditorOrAdmin({ req })) return true;
+  const settings = await resolveSiteVisibilitySettings(req);
+  return settings.allowPublicPublishedVersions === true ? { 'version._status': { equals: 'published' } } : false;
+};
 
 const actorOf = (req: { user?: unknown } | undefined): string | undefined => {
   const id = (req?.user as { id?: string | number } | null | undefined)?.id;
@@ -100,7 +111,7 @@ export const Pages: CollectionConfig = {
     create: isEditorOrAdmin,
     update: isEditorOrAdmin,
     delete: isAdmin,
-    read: canReadPublishedVersions,
+    read: canReadPublished,
     readVersions: canReadPublishedVersions,
   },
   hooks: {

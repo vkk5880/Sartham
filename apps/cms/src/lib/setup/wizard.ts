@@ -56,7 +56,7 @@ export class SetupBootstrapTokenError extends Error {
 }
 
 export interface GetSetupStatusInput {
-  payload: Payload;
+  payload?: Payload;
 }
 
 export interface ExecuteFirstBootSetupInput {
@@ -158,11 +158,17 @@ async function readSiteName(payload: Payload): Promise<string> {
   }
 }
 
+async function loadDefaultPayload(): Promise<Payload> {
+  const [{ getPayload }, { default: config }] = await Promise.all([import('payload'), import('@/payload.config')]);
+  return getPayload({ config });
+}
+
 /** Status for `GET /api/setup` and `/setup`. Lockfile and DB errors propagate (fail closed). */
-export async function getSetupStatus({ payload }: GetSetupStatusInput): Promise<SetupStatusResponse> {
+export async function getSetupStatus(options: GetSetupStatusInput = {}): Promise<SetupStatusResponse> {
   const marker = await readInstalledMetadata();
   if (marker) return { installed: true, requiresBootstrapToken: false, metadata: marker };
 
+  const payload = options.payload ?? (await loadDefaultPayload());
   const state = await readDbSetupState(payload);
   if (state?.state === 'installed' && state.metadata) {
     // Crash between commit and the marker write: rebuild the marker, never reseed.

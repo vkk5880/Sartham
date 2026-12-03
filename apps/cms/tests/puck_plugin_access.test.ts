@@ -20,7 +20,7 @@ vi.mock('@/lib/admin/requireAdminRole', () => ({
 }));
 vi.mock('next/navigation', () => ({ notFound: h.notFound }));
 
-import { Pages, canReadPublishedVersions } from '@/collections/Pages';
+import { Pages, canReadPublished, canReadPublishedVersions } from '@/collections/Pages';
 import {
   GUARDED_IMPORT_MAP_VIEW_KEYS,
   createGuardedAdminImportMap,
@@ -33,17 +33,17 @@ const PUCK_VIEW_KEY = '@delmaredigital/payload-puck/rsc#PuckEditorView';
 describe('Pages draft read lock (CVE-2026-39397, GHSA-cphw-vvv5-c8p7)', () => {
   it('anonymous and member callers are constrained to published documents', () => {
     for (const roles of [undefined, ['member']]) {
-      expect(canReadPublishedVersions(reqFor(roles))).toEqual({ _status: { equals: 'published' } });
+      expect(canReadPublished(reqFor(roles))).toEqual({ _status: { equals: 'published' } });
     }
   });
 
   it('editor and superadmin read everything', () => {
-    expect(canReadPublishedVersions(reqFor(['editor']))).toBe(true);
-    expect(canReadPublishedVersions(reqFor(['superadmin']))).toBe(true);
+    expect(canReadPublished(reqFor(['editor']))).toBe(true);
+    expect(canReadPublished(reqFor(['superadmin']))).toBe(true);
   });
 
   it('Pages uses the lock for read and readVersions and keeps drafts enabled', () => {
-    expect(Pages.access?.read).toBe(canReadPublishedVersions);
+    expect(Pages.access?.read).toBe(canReadPublished);
     expect(Pages.access?.readVersions).toBe(canReadPublishedVersions);
     expect(Pages.versions).toMatchObject({ drafts: true });
   });
