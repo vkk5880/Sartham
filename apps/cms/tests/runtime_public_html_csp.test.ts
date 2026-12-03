@@ -1,5 +1,5 @@
 import { createServer } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import { connect, type AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { buildThemeCspHeader, computeScriptSha256 } from '@/lib/runtime/importMap';
 import { MAX_BUFFERED_HTML_BYTES, appendScriptHashesToCsp, installPublicHtmlCspResponseHook } from '@/lib/runtime/publicHtmlCsp';
@@ -23,6 +23,13 @@ beforeAll(async () => {
       res.setHeader('content-type', 'text/html');
       res.writeHead(200, { 'content-security-policy': buildThemeCspHeader({ plane: 'public' }), 'x-extra': '1' });
       res.end(HTML);
+    } else if (url === '/status-message') {
+      res.setHeader('content-type', 'text/html');
+      res.writeHead(201, 'Made It', { 'content-security-policy': buildThemeCspHeader({ plane: 'public' }) });
+      res.end(HTML);
+    } else if (url === '/status-message-unbuffered') {
+      res.writeHead(202, 'Custom Ok', { 'content-type': 'application/json' });
+      res.end('{}');
     } else if (url === '/big') {
       res.setHeader('content-type', 'text/html');
       res.setHeader('content-security-policy', buildThemeCspHeader({ plane: 'public' }));
@@ -43,6 +50,24 @@ beforeAll(async () => {
 
 afterAll(() => {
   server.close();
+});
+
+describe('writeHead(status, statusMessage, headers)', () => {
+  const rawStatusLine = (path: string) =>
+    new Promise<string>((resolve, reject) => {
+      const sock = connect(Number(new URL(base).port), '127.0.0.1', () => sock.write(`GET ${path} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n`));
+      let data = '';
+      sock.on('data', (d) => (data += d));
+      sock.on('end', () => resolve(data.split('\r\n')[0] ?? ''));
+      sock.on('error', reject);
+    });
+
+  it('keeps a custom statusMessage when the response is not buffered', async () => {
+    expect(await rawStatusLine('/status-message-unbuffered')).toBe('HTTP/1.1 202 Custom Ok');
+  });
+  it('keeps a custom statusMessage when the response is buffered and flushed', async () => {
+    expect(await rawStatusLine('/status-message')).toBe('HTTP/1.1 201 Made It');
+  });
 });
 
 describe('installPublicHtmlCspResponseHook', () => {

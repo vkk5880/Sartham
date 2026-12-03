@@ -7,4 +7,4 @@ export * from './onRequest';
 export * from './jsonLd';
 export * from './sitemap';
 
-export const seoFeature = { slug: 'seo', globals: [SeoSettings] } as const;
+export const seoFeature = { slug: 'seo', collections: [], globals: [SeoSettings] } as const;

@@ -3,6 +3,8 @@ import { HONEYPOT_FIELD_NAMES } from '@sartham/sdk/features/forms';
 
 export { HONEYPOT_FIELD_NAMES };
 
+export type HoneypotFieldName = (typeof HONEYPOT_FIELD_NAMES)[number];
+
 /** Off-screen, not `display:none`, so simple bots still fill it. The input is also `aria-hidden` and `tabIndex={-1}`. */
 export const HONEYPOT_VISUALLY_HIDDEN_STYLE = {
   position: 'absolute',
