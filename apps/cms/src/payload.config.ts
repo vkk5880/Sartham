@@ -26,6 +26,7 @@ import { createCmsPuckPlugin } from '@/features/puck/plugin';
 import { createLexicalEditor } from '@/fields/lexicalEditor';
 import { getDatabaseAdapter, runDatabasePreflight } from '@/db';
 import { wireBackupScheduleOnInit } from '@/lib/backups/scheduleStore';
+import { AISettings } from '@/globals/AISettings';
 import { SiteSettings } from '@/globals/SiteSettings';
 import { SystemSettings } from '@/globals/SystemSettings';
 import { ThemeTokens } from '@/globals/ThemeTokens';
@@ -129,6 +130,6 @@ export default buildConfig({
     },
   },
   collections: applyPayloadLifecycleHooks([...CORE_COLLECTIONS, ...M3_COLLECTIONS, ...M4_COLLECTIONS]),
-  globals: [ThemeTokens, SiteSettings, SystemSettings, Header, Footer, SeoSettings, BillingSettings, EmailSettings],
+  globals: [ThemeTokens, SiteSettings, SystemSettings, Header, Footer, SeoSettings, BillingSettings, EmailSettings, AISettings],
   plugins: [createCmsPuckPlugin(), createInlineVisualEditorPlugin(), createCmsFormsPlugin(), createCmsSeoPlugin()],
 });
