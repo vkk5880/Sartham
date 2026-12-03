@@ -13,6 +13,14 @@ const nextConfig: NextConfig = {
   outputFileTracingExcludes: {
     '*': ['../../data/**/*', '../../starters/**/*', '../../spikes/**/*'],
   },
+  // QuickJS-Wasm binaries are loaded at runtime, so standalone tracing must copy them explicitly.
+  outputFileTracingIncludes: {
+    '*': [
+      './node_modules/quickjs-emscripten/dist/*.wasm',
+      '../../node_modules/.pnpm/@jitl+quickjs-wasmfile-release-sync@*/node_modules/@jitl/quickjs-wasmfile-release-sync/dist/*.wasm',
+      '../../packages/sandbox/dist/*.wasm',
+    ],
+  },
   experimental: {
     serverActions: {
       bodySizeLimit: '2mb',
