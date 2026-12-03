@@ -739,7 +739,7 @@ export interface Post {
  */
 export interface AuditLog {
   id: number;
-  action: 'create' | 'update' | 'delete' | 'login' | 'quiesce' | 'rollback';
+  action: 'create' | 'update' | 'delete' | 'login' | 'quiesce' | 'rollback' | 'backup.restore';
   entityCollection?: string | null;
   documentId?: string | null;
   actorId?: string | null;

@@ -181,7 +181,7 @@ describe('archive route', () => {
     expect((await ARCHIVE_GET(request('GET', `/api/admin/backups/archive?file=${record.filename}`, su()))).status).toBe(404);
   });
 
-  it('has no restore route', () => {
-    expect(fs.existsSync(path.resolve(__dirname, '../src/app/(payload)/api/admin/backups/restore'))).toBe(false);
+  it('has a restore route', () => {
+    expect(fs.existsSync(path.resolve(__dirname, '../src/app/(payload)/api/admin/backups/restore/route.ts'))).toBe(true);
   });
 });
