@@ -369,7 +369,7 @@ Latency benchmarks, the full `go build`, the full `go test -race ./...` and the 
     - _Requirements: 17.1, 17.2, 17.3, 17.4, 17.5, 17.6_
     - _Plan: /docs/plans/milestone-v1-m5/task-5.4-hmac-purge-observability-and-ssrf/task-5.4.4b-e2e-and-ts-go-contract-suite.md_
 
-- [ ] 5. Checkpoint 5 Go edge gateway sign-off
+- [x] 5. Checkpoint 5 Go edge gateway sign-off
   - Final sign-off run on `main` after every task is merged and every wave gate has passed. The master agent runs it. No sub-agent runs it.
   - **Depends on (merge order only):** 0.1 to 4.5. **Wave:** 6.
   - **Run in order, stopping at the first non-zero `$LASTEXITCODE`:**
@@ -434,3 +434,4 @@ Latency benchmarks, the full `go build`, the full `go test -race ./...` and the 
 }
 ```
 - **Review item (coalescer, manual):** a response over `MaxRespBytes` sends each waiter to its own origin request, so one oversize page can cause up to `MaxWaiters` parallel origin loads. Bounding it (for example a short negative cache of oversize keys) is a design change to `internal/singleflight`, so it is left for the owner. `MicroTTL: 0` is mapped to `-1` in the app and to the 2 s default in the coalescer; a direct caller passing a literal zero gets the default.
+- **Checkpoint 5 closeout (2026-12-03, task 5 checked):** `go vet ./...`, `go build ./cmd/gateway/...`, `go test -race -count=1 ./...` (with `TEST_DATABASE_URL` and a real Valkey; only `TestDiskHeadroomUnwritable` skipped because the sandbox runs as root), `tests/gateway_purge_contract.test.ts` and `check-theme-licenses` all exit 0; `go.mod`/`go.sum` unchanged. The non-race benchmark step and the Requirement 18.3 thresholds are deferred to the manual workflow. PostgreSQL 17.11 (`TEST_POSTGRES_URI`, `pg_dump`/`pg_restore` 17) and Valkey were available for the run, Node v24.22.1. Benchmarks were not run (see `.kiro/steering/benchmarks.md`) and are deferred to the manual GitHub Actions workflow `.github/workflows/benchmarks.yml` on branch `ci/manual-benchmarks`; sign-off is not gated on them. No tag, root `/OUTPUTS.md` unchanged. Full evidence: `.agents/tasks/task-v1-closeout/AUDIT.md`.
