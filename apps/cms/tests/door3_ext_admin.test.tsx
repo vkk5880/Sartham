@@ -74,7 +74,7 @@ beforeAll(async () => {
   await createEntry(h.payload, 'properties', { slug: 'villa', status: 'published', title: 'Villa', price: 10 }, actorFromUser({ id: 1, roles: ['editor'] }))
   const plugins = path.join(h.dir, 'plugins')
   fs.mkdirSync(path.join(plugins, 'bookings-pro'), { recursive: true })
-  fs.writeFileSync(path.join(plugins, 'bookings-pro', 'manifest.json'), JSON.stringify({ id: 'bookings-pro', name: 'Bookings Pro', version: '1.2.0' }))
+  fs.writeFileSync(path.join(plugins, 'bookings-pro', 'manifest.json'), JSON.stringify({ slug: 'bookings-pro', name: 'Bookings Pro', version: '1.2.0', license: 'MIT', runtime: 'wasm', entrypoints: { ui: 'dist/ui.esm.js' } }))
   const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'cms-door3-out-'))
   fs.writeFileSync(path.join(outside, 'manifest.json'), '{}')
   fs.symlinkSync(outside, path.join(plugins, 'evil-link'))
@@ -112,7 +112,7 @@ describe('Door 3 page', () => {
     fs.rmSync(path.join(h.dir, 'plugins', 'properties'), { recursive: true })
   })
 
-  it('renders a static card for a plugin to superadmins only', async () => {
+  it('gates a plugin to superadmins and fails closed until it is consented (V2-M1 6.3.5)', async () => {
     as('editor')
     let r = await page('bookings-pro')
     expect(r.container.querySelector('[data-door3-status="403"]')).not.toBeNull()
@@ -123,7 +123,8 @@ describe('Door 3 page', () => {
     cleanup()
     as('superadmin')
     r = await page('bookings-pro')
-    expect(r.container.querySelector('[data-door3-plugin="bookings-pro"]')?.textContent).toContain('Bookings Pro')
+    expect(r.container.querySelector('[data-door3-status="403"]')?.textContent).toContain('Bookings Pro')
+    expect(r.container.querySelector('iframe')).toBeNull()
     expect(r.container.querySelector('script')).toBeNull()
   })
 
