@@ -433,3 +433,4 @@ Latency benchmarks, the full `go build`, the full `go test -race ./...` and the 
   ]
 }
 ```
+- **Review item (coalescer, manual):** a response over `MaxRespBytes` sends each waiter to its own origin request, so one oversize page can cause up to `MaxWaiters` parallel origin loads. Bounding it (for example a short negative cache of oversize keys) is a design change to `internal/singleflight`, so it is left for the owner. `MicroTTL: 0` is mapped to `-1` in the app and to the 2 s default in the coalescer; a direct caller passing a literal zero gets the default.
