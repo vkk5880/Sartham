@@ -4,6 +4,7 @@ import * as migration_20261202_145254_m2c_host from './20261202_145254_m2c_host'
 import * as migration_20261202_182009_m3_m4_schemas_and_door1 from './20261202_182009_m3_m4_schemas_and_door1';
 import * as migration_20261202_185124_m4_door1_collections from './20261202_185124_m4_door1_collections';
 import * as migration_20261203_000001_custom_schemas_singular_label from './20261203_000001_custom_schemas_singular_label';
+import * as migration_20261203_100001_v2_ai_settings from './20261203_100001_v2_ai_settings';
 
 export const migrations = [
   {
@@ -35,5 +36,10 @@ export const migrations = [
     up: migration_20261203_000001_custom_schemas_singular_label.up,
     down: migration_20261203_000001_custom_schemas_singular_label.down,
     name: '20261203_000001_custom_schemas_singular_label',
+  },
+  {
+    up: migration_20261203_100001_v2_ai_settings.up,
+    down: migration_20261203_100001_v2_ai_settings.down,
+    name: '20261203_100001_v2_ai_settings',
   },
 ];
