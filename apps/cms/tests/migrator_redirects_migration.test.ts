@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { resolveRuntimeDbModule } from '@/db/resolveRuntimeDbModule';
-import { assertSchemaCurrent, rollbackLastMigration, runMigrations } from '@/db/migrations';
+import { assertSchemaCurrent, rollbackLastMigration, runMigrations, type DatabaseMigrationEntry } from '@/db/migrations';
 import { migrations as sqliteMigrations } from '../migrations/sqlite/index';
 import { migrations as postgresMigrations } from '../migrations/postgres/index';
 import { bootPayload, type PayloadHarness } from './helpers/payloadHarness';
@@ -107,7 +107,7 @@ describe('redirects migration (SQLite)', () => {
 
   it('rolls back to the previous shape and applies again', async () => {
     // The last batch is rolled back as a unit, so apply this migration in a batch of its own.
-    await runMigrations({ migrations: sqliteMigrations.slice(0, -1) });
+    await runMigrations({ migrations: (sqliteMigrations as unknown as readonly DatabaseMigrationEntry[]).slice(0, -1) });
     const baseline = await describeTable(dir, 'payload_locked_documents_rels');
     await runMigrations();
     const before = await describeTable(dir, 'payload_locked_documents_rels');

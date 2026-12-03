@@ -896,7 +896,7 @@ export async function runMigratorJobAttempt(input: RunMigratorJobInput): Promise
         await completeJob({ ...lease, checkpointJson: result.checkpoint });
         return { status: 'completed', checkpoint: result.checkpoint, jobId: reportId, claimed: true };
       case 'paused':
-        await mastra.releaseMastraLeaseForQuiesce({ payload, db, driver, ...lease, checkpointJson: result.checkpoint });
+        await mastra.releaseMastraLeaseForQuiesce({ payload, ...lease, checkpointJson: result.checkpoint });
         return { status: 'paused_quiesce', checkpoint: result.checkpoint, jobId: reportId, claimed: true };
       case 'cancelled':
         if (config.sourceType === 'wxr') await safeUnlinkStagingFile(config.stagingFilePath as string, input.stagingRootDir).catch(() => false);

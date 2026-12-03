@@ -537,7 +537,7 @@ describe('resume, quiesce, cancel and failure', () => {
 
   it('fails a job whose staging file is gone', async () => {
     const name = await stage(wxr(posts(1, 'gone')));
-    const { jobId } = await enqueueMigratorJob(h.payload, { sourceType: 'wxr', stagingFilePath: name }, { maxAttempts: 1 });
+    const { jobId } = await enqueueMigratorJob(h.payload, { sourceType: 'wxr', stagingFilePath: name, downloadMedia: true, createRedirects: true }, { maxAttempts: 1 });
     fs.rmSync(path.join(await ensureMigratorStagingDir(), name));
     const result = await runMigratorJobAttempt({ payload: h.payload });
     expect(result.status).toBe('failed');
@@ -612,7 +612,7 @@ describe('handler registration and job helpers', () => {
 
   it('enqueue validates the config, is idempotent by key and needs an existing staging file', async () => {
     const name = await stage(wxr(posts(1, 'enq')));
-    const config = { sourceType: 'wxr' as const, stagingFilePath: name };
+    const config = { sourceType: 'wxr' as const, stagingFilePath: name, downloadMedia: true, createRedirects: true };
     const one = await enqueueMigratorJob(h.payload, config, { idempotencyKey: 'key-1', maxAttempts: 2 });
     const two = await enqueueMigratorJob(h.payload, config, { idempotencyKey: 'key-1' });
     expect(two).toEqual(one);
@@ -623,9 +623,9 @@ describe('handler registration and job helpers', () => {
     expect((await docs('jobs')).filter((j) => j.idempotencyKey === 'key-1')).toHaveLength(1);
 
     await expect(enqueueMigratorJob(h.payload, { sourceType: 'wxr' } as never)).rejects.toMatchObject({ status: 400 });
-    await expect(enqueueMigratorJob(h.payload, { sourceType: 'wxr', stagingFilePath: '../etc/passwd' })).rejects.toMatchObject({ status: 400 });
-    await expect(enqueueMigratorJob(h.payload, { sourceType: 'wxr', stagingFilePath: 'missing-file.xml' })).rejects.toBeInstanceOf(MigratorStagingError);
-    await expect(enqueueMigratorJob(h.payload, { sourceType: 'rest', siteUrl: 'https://user:pw@x.test' })).rejects.toBeInstanceOf(MigratorJobError);
+    await expect(enqueueMigratorJob(h.payload, { sourceType: 'wxr', stagingFilePath: '../etc/passwd', downloadMedia: true, createRedirects: true })).rejects.toMatchObject({ status: 400 });
+    await expect(enqueueMigratorJob(h.payload, { sourceType: 'wxr', stagingFilePath: 'missing-file.xml', downloadMedia: true, createRedirects: true })).rejects.toBeInstanceOf(MigratorStagingError);
+    await expect(enqueueMigratorJob(h.payload, { sourceType: 'rest', siteUrl: 'https://user:pw@x.test', downloadMedia: true, createRedirects: true })).rejects.toBeInstanceOf(MigratorJobError);
   }, 20_000);
 
   it('lists, reports progress for, resumes and cancels import jobs', async () => {
