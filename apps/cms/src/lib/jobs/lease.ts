@@ -413,8 +413,11 @@ export async function checkpointJob(input: CheckpointJobInput): Promise<LeasedJo
 
 export async function completeJob(input: CompleteJobInput): Promise<LeasedJobRecord> {
   return runFenced(input, (b, now) => {
+    // Placeholders must be bound in the order they appear in the SQL text (SQLite binds positionally).
+    const heartbeat = b.ts(now);
+    const updated = b.ts(now);
     const checkpoint = input.checkpointJson === undefined ? '' : `, checkpoint_json = ${input.checkpointJson === null ? 'NULL' : b.json(input.checkpointJson)}`;
-    const set = `status = 'completed', heartbeat_at = ${b.ts(now)}, updated_at = ${b.ts(now)}, lease_token = NULL, lease_until = NULL${checkpoint}`;
+    const set = `status = 'completed', heartbeat_at = ${heartbeat}, updated_at = ${updated}, lease_token = NULL, lease_until = NULL${checkpoint}`;
     return `UPDATE ${TABLE} SET ${set} WHERE ${fencedWhere(b, input)} RETURNING *`;
   });
 }

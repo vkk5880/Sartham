@@ -204,12 +204,20 @@ async function dispatchTemplateRoutesPurge(paths: string[]): Promise<void> {
   }
 }
 
-export const purgeTemplateRoutesAfterChange: CollectionAfterChangeHook = async ({ doc, previousDoc }) => {
+/** Server-only suppression flags (for example the V1-M6 batch seeder). HTTP input never sets `req.context`. */
+function isPurgeSuppressed(req: { context?: Record<string, unknown> } | undefined): boolean {
+  const ctx = req?.context;
+  return ctx?.disableRevalidate === true || ctx?.skipPurge === true;
+}
+
+export const purgeTemplateRoutesAfterChange: CollectionAfterChangeHook = async ({ doc, previousDoc, req }) => {
+  if (isPurgeSuppressed(req)) return doc;
   await dispatchTemplateRoutesPurge(collectTemplateRoutePurgePaths(previousDoc, doc));
   return doc;
 };
 
-export const purgeTemplateRoutesAfterDelete: CollectionAfterDeleteHook = async ({ doc }) => {
+export const purgeTemplateRoutesAfterDelete: CollectionAfterDeleteHook = async ({ doc, req }) => {
+  if (isPurgeSuppressed(req)) return doc;
   await dispatchTemplateRoutesPurge(collectTemplateRoutePurgePaths(undefined, doc));
   return doc;
 };

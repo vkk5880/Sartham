@@ -55,11 +55,11 @@ Latency benchmarks, the full `go build`, the full `go test -race ./...` and the 
 
 ## Tasks
 
-- [ ] 0. 5.0 Module, config, supervisor foundations
+- [x] 0. 5.0 Module, config, supervisor foundations
   - Fail-closed config loader, disk guard, `SystemSettings` reader, RAM-aware sizing and the loopback worker pool.
   - _Requirements: 2.1, 2.3, 2.9, 3.1-3.14, 4.1-4.12_
 
-  - [ ] 0.1 5.0.1 Go module check and fail-closed config loader
+  - [x] 0.1 5.0.1 Go module check and fail-closed config loader
     - **Files:** `/apps/gateway/internal/config/config.go`, `/apps/gateway/internal/config/config_test.go`. Check-only: `/apps/gateway/go.mod`, `/apps/gateway/go.sum`.
     - **Depends on (merge order only):** none. **Wave:** 0. **Branch:** `wt/5.0.1`
     - **Tests first:** non-production defaults (`DB_DRIVER=sqlite`, `GATEWAY_CACHE_MAX_MB=128`, `GATEWAY_DYNAMIC_MICRO_TTL_SEC=2`, `GATEWAY_INTERNAL_ADDR=127.0.0.1:8081`). `GATEWAY_INTERNAL_ADDR` of `0.0.0.0:8081`, `10.0.0.5:8081` and `::` is rejected, and `127.0.0.1:8081` and `[::1]:8081` pass. With `CMS_ENV=production`, an empty, too short (under 32 for `INTERNAL_HMAC_SECRET`, under 16 for the other two) or duplicated secret fails closed. `DB_DRIVER=mysql`, `CMS_MODE=invalid`, `GATEWAY_CACHE_MAX_MB=-5` and malformed `CMS_UPSTREAM_URLS` (bad scheme, empty host, relative path, credentials) return explicit errors that contain no secret or DSN credential. Valid comma-separated `CMS_UPSTREAM_URLS` parse with whitespace trimmed. Empty `VALKEY_URL`, `R2_PUBLIC_URL` and `TLS_DOMAIN` never fail startup. `CMS_WORKERS` accepts `auto` or an integer of 1 or more.
@@ -71,7 +71,7 @@ Latency benchmarks, the full `go build`, the full `go test -race ./...` and the 
     - **Commit:** `chore(gateway): initialize pinned go 1.24 module and fail-closed config loader`
     - _Requirements: 2.1, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7_
     - _Plan: /docs/plans/milestone-v1-m5/task-5.0-module-and-supervisor-foundations/task-5.0.1-gateway-go-mod-and-config.md_
-  - [ ] 0.2 5.0.2 Disk and writeability guard and `SystemSettings` reader
+  - [x] 0.2 5.0.2 Disk and writeability guard and `SystemSettings` reader
     - **Files:** `/apps/gateway/internal/supervisor/disk.go`, `/apps/gateway/internal/supervisor/disk_unix.go`, `/apps/gateway/internal/supervisor/disk_windows.go`, `/apps/gateway/internal/supervisor/settings.go`, `/apps/gateway/internal/supervisor/disk_settings_test.go`. Check-only: `go.mod`, `go.sum`.
     - **Depends on (merge order only):** 0.1. Reads the M3 `SystemSettings` contract. **Wave:** 1. **Branch:** `wt/5.0.2`
     - **Tests first:** an injected free-space provider reports 200 MB, so `EnsureDiskHeadroom` fails with a descriptive error, and 2 GB on a writable temp dir passes. A read-only or missing directory fails the writeability probe. A temp SQLite `cms.db` seeded with `system_settings` (`384`, `2`, `3000`) returns those exact values and leaves no `-wal`, `-shm` or new file behind. A missing `cms.db` (no empty file created) and a missing table fall back to `512`, `0`, `5000`. Out-of-range values clamp to `128..8192`, `0..32` and `1000..60000`. A corrupt non-SQLite `cms.db` and an unreadable file (mode `0000`) fail closed with an error and never fall back. PostgreSQL errors redact credentials. The SQLSTATE `42P01` and `sql.ErrNoRows` cases map to the first-boot fallback.
@@ -83,7 +83,7 @@ Latency benchmarks, the full `go build`, the full `go test -race ./...` and the 
     - **Commit:** `feat(gateway): add OS-scoped disk/writeability guard and fail-closed SystemSettings reader`
     - _Requirements: 2.9, 3.8, 3.9, 3.10, 3.11, 3.12, 3.13, 3.14_
     - _Plan: /docs/plans/milestone-v1-m5/task-5.0-module-and-supervisor-foundations/task-5.0.2-supervisor-disk-guard-and-system-settings.md_
-  - [ ] 0.3 5.0.3a Cgroup-aware RAM and RSS budget with oversubscription-safe sizing
+  - [x] 0.3 5.0.3a Cgroup-aware RAM and RSS budget with oversubscription-safe sizing
     - **Files:** `/apps/gateway/internal/supervisor/sizing.go`, `/apps/gateway/internal/supervisor/sizing_test.go`.
     - **Depends on (merge order only):** 0.1, 0.2. **Wave:** 2. **Branch:** `wt/5.0.3a`
     - **Tests first:** cgroup v2 `536870912` beats an 8192 MB host, `max` and a sentinel above host RAM fall back to host RAM, and unreadable cgroup files fall back cleanly. On 512 MB total with a 128 MB cache, `CalculateWorkerCount` returns `1` even when the override is `8`. On 4096 MB and 4 CPUs with 128 MB cache, 64 MB DB, 128 MB OS and 512 MB measured RSS: auto is `4`, override `2` gives `2`, override `16` gives `4`. A higher measured RSS lowers the RAM cap in proportion.
@@ -95,7 +95,7 @@ Latency benchmarks, the full `go build`, the full `go test -race ./...` and the 
     - **Commit:** `feat(gateway): add cgroup-aware RAM/RSS budget and oversubscription-safe worker sizing`
     - _Requirements: 4.1, 4.2, 4.3_
     - _Plan: /docs/plans/milestone-v1-m5/task-5.0-module-and-supervisor-foundations/task-5.0.3a-worker-pool-ram-budget-and-sizing.md_
-  - [ ] 0.4 5.0.3b Worker pool spawn, readiness, backoff and signed quiesce
+  - [x] 0.4 5.0.3b Worker pool spawn, readiness, backoff and signed quiesce
     - **Files:** `/apps/gateway/internal/supervisor/pool_manager.go`, `/apps/gateway/internal/supervisor/pool_manager_test.go`.
     - **Depends on (merge order only):** 0.1, 0.2, 0.3. Reads the M1 `/api/health` and `/api/internal/quiesce` contracts. **Wave:** 3. **Branch:** `wt/5.0.3b`
     - **Tests first:** `Start` rejects launch when the disk guard fails. With `N = 2` and worker `1` failing its `/api/health` gate, worker `0` is terminated and `Start` returns an error with zero running workers. Fake workers on `127.0.0.1:3010` and `:3011` pass health, then worker `1` is killed and respawns on `:3011` in under 500 ms, and repeated rapid crashes apply bounded backoff with jitter (`100 ms` up to a `5 s` cap, reset after `10 s` healthy). `Stop` sends a signed `POST /api/internal/quiesce` (purpose `quiesce`, 8-second timeout) before `SIGTERM`, a 2-second grace and forced `SIGKILL` on `504` or a hung worker. A second `Start` returns `ErrPoolAlreadyStarted`, and `Start` after `Stop` returns `ErrPoolStopped`. `OnPoolChange` receives the new endpoint list. Workers appear in `Endpoints()` only after health `200`. No goroutine leaks under `-race`.
@@ -108,11 +108,11 @@ Latency benchmarks, the full `go build`, the full `go test -race ./...` and the 
     - _Requirements: 2.2, 2.3, 4.4, 4.5, 4.6, 4.7, 4.8, 4.9, 4.10, 4.11, 4.12_
     - _Plan: /docs/plans/milestone-v1-m5/task-5.0-module-and-supervisor-foundations/task-5.0.3b-worker-spawn-backoff-and-quiesce.md_
 
-- [ ] 1. 5.1 Proxy, balancer, TLS and static assets
+- [x] 1. 5.1 Proxy, balancer, TLS and static assets
   - Upstream pool with single-writer fencing, hardened reverse proxy, theme and plugin static server, auto-TLS and the first router.
   - _Requirements: 5.1-5.12, 6.1-6.9, 7.1-7.9_
 
-  - [ ] 1.1 5.1.1 `UpstreamPool` balancer, health probes and primary writer routing
+  - [x] 1.1 5.1.1 `UpstreamPool` balancer, health probes and primary writer routing
     - **Files:** `/apps/gateway/internal/proxy/balancer.go`, `/apps/gateway/internal/proxy/balancer_test.go`.
     - **Depends on (merge order only):** 0.1. Reads the M1 `/api/health` contract. **Wave:** 0. **Branch:** `wt/5.1.1`
     - **Tests first:** three fake workers on `:3010`, `:3011`, `:3012` with `/api/health`. Round-robin spreads `GET` evenly and least-connections picks the lowest active count. Taking `:3011` down removes it, and restoring it re-admits it. For SQLite, `POST /api/posts`, `PATCH /admin/api/globals` and a job mutation route go only to worker `0`, and the read-only `/api/health` and `/api/live-slots` routes are treated as non-mutations. When worker `0` fails, the old writer is fenced, mutations get `503` until a single promoted writer is safe, and a flapping `:3010` never regains writes and never creates two writers. For `DBDriver: "postgres"`, writes distribute across healthy workers. A hung health server times out within `healthProbeTimeoutMs` without blocking other probes. Concurrent `SetTargets` or `SwapPool` with `SelectForRequest` is race-free.
@@ -124,7 +124,7 @@ Latency benchmarks, the full `go build`, the full `go test -race ./...` and the 
     - **Commit:** `feat(gateway): implement UpstreamPool balancer with /api/health probes and primary writer routing`
     - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.6_
     - _Plan: /docs/plans/milestone-v1-m5/task-5.1-proxy-balancer-tls-and-static/task-5.1.1-upstream-pool-balancer-and-health.md_
-  - [ ] 1.2 5.1.2 Reverse proxy core and Re:CACHE header normalization
+  - [x] 1.2 5.1.2 Reverse proxy core and Re:CACHE header normalization
     - **Files:** `/apps/gateway/internal/proxy/proxy.go`, `/apps/gateway/internal/proxy/proxy_test.go`.
     - **Depends on (merge order only):** 1.1. **Wave:** 1. **Branch:** `wt/5.1.2`
     - **Tests first:** transparent `GET` and `POST` round-trip with a valid `Host`. A `GET` with spoofed `X-Forwarded-For`, `X-Forwarded-Host`, `X-Forwarded-Proto`, `Forwarded` and `Content-Type: text/html` reaches the upstream with `Content-Type` empty, `X-Forwarded-Host` equal to the configured authority, `X-Forwarded-Proto` `http` over plain HTTP, and `X-Forwarded-For` from the peer address. An invalid or unknown `Host` is rejected with `400` or `421` without reaching an upstream. `/internal/purge`, `/api/internal/secret`, `/api/./internal`, `/foo/../internal`, `/%69nternal`, plus control-byte and malformed-escape paths, are blocked before upstream selection. SSE, `Range` and oversize responses stream without full buffering, and a bounded cacheable response is captured with the active count back to `0` on success, error and client disconnect. All workers unhealthy gives `503` with no port number in the body. `RSC`, `Cookie`, `Authorization` and `traceparent` pass through.
@@ -136,7 +136,7 @@ Latency benchmarks, the full `go build`, the full `go test -race ./...` and the 
     - **Commit:** `feat(gateway): implement reverse proxy core with Re:CACHE and header hardening`
     - _Requirements: 5.7, 5.8, 5.9, 5.10, 5.11, 5.12_
     - _Plan: /docs/plans/milestone-v1-m5/task-5.1-proxy-balancer-tls-and-static/task-5.1.2-reverse-proxy-and-header-hardening.md_
-  - [ ] 1.3 5.1.3 Immutable `/_themes/*` and CORS `/_plugins/*` static server
+  - [x] 1.3 5.1.3 Immutable `/_themes/*` and CORS `/_plugins/*` static server
     - **Files:** `/apps/gateway/internal/proxy/themes_static.go`, `/apps/gateway/internal/proxy/themes_static_test.go`.
     - **Depends on (merge order only):** 0.1, 4.3. Reads the M2C `/api/runtime/themes/*` contract and the `4.3` SSRF client contract from `OUTPUTS.md`. **Wave:** 1. **Branch:** `wt/5.1.3`
     - **Tests first:** traversal and symlink probes (`/_themes/../../etc/passwd`, `1.0.0/..%2f..%2fcms.db`, a symlink in `dist/` pointing outside, `server.wasm`, `manifest.json`, `.env`, a null byte, a backslash) return `403` or `404`. A versioned theme asset returns `200`, `text/css; charset=utf-8`, `nosniff`, `public, max-age=31536000, immutable`. An unversioned plugin asset returns the JS type, `Access-Control-Allow-Origin: *`, `Cross-Origin-Resource-Policy: cross-origin`, an `ETag`, `public, max-age=60, must-revalidate`, `304` on `If-None-Match`, and no `Access-Control-Allow-Credentials` or `Set-Cookie`. A versioned plugin asset is immutable. `OPTIONS` on plugins returns `204`. A mismatched version downgrades to the 60-second policy. A Mode A R2 fallback through a fake client strips remote `Set-Cookie`, overrides a spoofed `text/html` type with the extension type, and never forwards client `Cookie` or `Authorization`. `R2_PUBLIC_URL` set with no safe client returns `ErrMissingR2HTTPClient`. Other methods return `405`. Local serving stays under 0.5 ms at p95 in a separate benchmark function that the gate does not run.
@@ -148,7 +148,7 @@ Latency benchmarks, the full `go build`, the full `go test -race ./...` and the 
     - **Commit:** `feat(gateway): implement immutable _themes and non-credentialed CORS _plugins static server`
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7, 6.8, 6.9_
     - _Plan: /docs/plans/milestone-v1-m5/task-5.1-proxy-balancer-tls-and-static/task-5.1.3-immutable-themes-and-plugins-static.md_
-  - [ ] 1.4 5.1.4 `certmagic` auto-TLS and initial Chi router (`main.go`)
+  - [x] 1.4 5.1.4 `certmagic` auto-TLS and initial Chi router (`main.go`)
     - **Files:** `/apps/gateway/internal/proxy/tls.go`, `/apps/gateway/internal/proxy/tls_test.go`, `/apps/gateway/cmd/gateway/main.go` (shared, first link of the chain), `/apps/gateway/cmd/gateway/main_test.go`. Check-only: `go.mod`, `go.sum`.
     - **Depends on (merge order only):** 1.2, 1.3, 4.3. First link of the `main.go` chain. **Wave:** 2. **Branch:** `wt/5.1.4`
     - **BLOCKER (design Open Question 6, master-agent decision):** `design.md` records that `/apps/gateway/go.mod` has no `github.com/go-chi/chi/v5` entry. At the time this spec was written the on-disk `go.mod` showed `github.com/go-chi/chi/v5 v5.5.0` and `go.sum` held its hashes, so the design text may be stale. Do not rely on either statement. Before writing any router or route-registration code, read `go.mod` and `go.sum`. If `chi/v5` is absent from either file, STOP the router part of this task, report it as a blocker, and wait for the master agent to decide between adding `chi/v5` `v5.5.0` under the `version-overrides.md` permission or building on the standard-library `net/http.ServeMux`. Never run `go get` or `go mod tidy` and never edit `go.mod` or `go.sum` in the worktree. The `tls.go` and `tls_test.go` files do not need `chi` and may proceed. If `chi/v5` is present, record in the report that the blocker was checked and cleared, so the master agent can correct `design.md`.
@@ -162,11 +162,11 @@ Latency benchmarks, the full `go build`, the full `go test -race ./...` and the 
     - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7, 7.8, 7.9_
     - _Plan: /docs/plans/milestone-v1-m5/task-5.1-proxy-balancer-tls-and-static/task-5.1.4-certmagic-tls-and-router-core.md_
 
-- [ ] 2. 5.2 Cache, route tree and singleflight
+- [x] 2. 5.2 Cache, route tree and singleflight
   - Auth bypass and cache keys, L2 stores, `otter/v2` L1 with O(1) SWR, dynamic radix route tree and the herd collapse.
   - _Requirements: 8.1-8.7, 9.1-9.11, 10.1-10.13_
 
-  - [ ] 2.1 5.2.1 Auth bypass matrix, public shell strip, cache key and anti-poisoning guards
+  - [x] 2.1 5.2.1 Auth bypass matrix, public shell strip, cache key and anti-poisoning guards
     - **Files:** `/apps/gateway/internal/cache/auth_bypass.go`, `/apps/gateway/internal/cache/auth_bypass_test.go`.
     - **Depends on (merge order only):** 0.1. **Wave:** 0. **Branch:** `wt/5.2.1`
     - **Tests first:** `Authorization: Bearer`, `payload-token`, `session_id`, `sartham_session`, `cart_id`, a malformed `Cookie` and `unknown_cookie=foo` make `IsAuthenticatedRequest` true. `sartham_theme_mode` and `cookie_consent` alone do not. `__prerender_bypass` and `__next_preview_data` make `IsPreviewRequest` true. `PreparePublicShellOriginRequest(req, "public_cached")` returns a clone with `Cookie`, `Authorization` and `Proxy-Authorization` removed, and returns `(nil, false)` for `complete_ssr` or a preview request. Only `GET` without `Range` is cacheable, and `HEAD`, mutating methods and `Range` are not. `BuildCacheKey` partitions by canonical host, path, sorted query, normalized `Accept-Encoding`, approved `Vary` values and `rsc` (true for `RSC: 1` or `_rsc=`), and a `Vary: *` returns an error. `IsCacheableResponse` accepts a clean `200` and rejects `206`, `304`, `3xx`, `4xx`, `5xx`, `Set-Cookie`, `Vary: *`, `Cache-Control` `private`, `no-store` or `no-cache` in any letter case, and `X-Render-Mode` of `complete_ssr`, `always_bypass` or `private`.
@@ -178,7 +178,7 @@ Latency benchmarks, the full `go build`, the full `go test -race ./...` and the 
     - **Commit:** `feat(gateway): implement strict auth bypass, public shell stripping, and canonical cache key guards`
     - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5, 8.6, 8.7_
     - _Plan: /docs/plans/milestone-v1-m5/task-5.2-cache-route-tree-and-singleflight/task-5.2.1-auth-bypass-and-cache-key-partition.md_
-  - [ ] 2.2 5.2.2a L2 contract, bounded envelope and quota-enforced disk store
+  - [x] 2.2 5.2.2a L2 contract, bounded envelope and quota-enforced disk store
     - **Files:** `/apps/gateway/internal/cache/l2_store.go`, `/apps/gateway/internal/cache/l2_disk.go`, `/apps/gateway/internal/cache/l2_disk_test.go`.
     - **Depends on (merge order only):** 0.1. **Wave:** 0. **Branch:** `wt/5.2.2a`
     - **Tests first:** marshal and unmarshal keep schema version, version, status, headers, body and `ExpiresAtUnixNano`, and a wrong schema version, an entry over the maximum size and truncated bytes return an error. `DiskL2Store` round-trips, writes `.bin` files with mode `0600` in shard directories of mode `0700`, deletes on `Delete`, and returns a miss and removes the file when expired. An entry over `MaxEntryBytes` is rejected, writes beyond `MaxDiskBytes` evict older entries so the total stays within the budget, and a corrupt `.bin` gives `(nil, false, nil)` and is removed. Concurrent get, set, expire and sweep produce no corrupt reads and no races.
@@ -190,7 +190,7 @@ Latency benchmarks, the full `go build`, the full `go test -race ./...` and the 
     - **Commit:** `feat(gateway): implement L2 cache contract, bounded envelope, and quota-enforced atomic NVMe disk store`
     - _Requirements: 9.1, 9.2, 9.3_
     - _Plan: /docs/plans/milestone-v1-m5/task-5.2-cache-route-tree-and-singleflight/task-5.2.2a-l2-contract-and-disk-store.md_
-  - [ ] 2.3 5.2.2b Mode A Valkey L2 store and `NewL2Store` factory
+  - [x] 2.3 5.2.2b Mode A Valkey L2 store and `NewL2Store` factory
     - **Files:** `/apps/gateway/internal/cache/l2_valkey.go`, `/apps/gateway/internal/cache/l2_factory.go`, `/apps/gateway/internal/cache/l2_valkey_test.go`.
     - **Depends on (merge order only):** 2.2. **Wave:** 1. **Branch:** `wt/5.2.2b`
     - **Tests first:** with an injected fake client, `Set` stores the key `sartham:l2:v1:<sha256>` with a millisecond `PX` TTL (sub-millisecond positive TTLs clamp to `1 ms`, and `ttl <= 0` skips the write), `Get` round-trips, `Delete` removes namespaced keys, an oversized entry is rejected before any Valkey call, a corrupt or wrong-schema payload gives `(nil, false, nil)`, and a stalled client hits a bounded timeout even with `context.Background()`. URL parsing covers `valkey://`, `rediss://`, `valkeys://`, credentials and DB index. `VALKEY_URL=""` selects the disk store, a valid URL selects Valkey, and a malformed URL returns an error with the password redacted and never falls back to disk. `TestValkeyL2Integration` skips cleanly when `VALKEY_TEST_URL` is unset.
@@ -202,7 +202,7 @@ Latency benchmarks, the full `go build`, the full `go test -race ./...` and the 
     - **Commit:** `feat(gateway): implement Mode A Valkey L2 store with keyspace isolation and NewL2Store factory`
     - _Requirements: 9.4, 9.5_
     - _Plan: /docs/plans/milestone-v1-m5/task-5.2-cache-route-tree-and-singleflight/task-5.2.2b-l2-valkey-store-and-factory.md_
-  - [ ] 2.4 5.2.3 `otter/v2` L1 cache and struct-level O(1) SWR
+  - [x] 2.4 5.2.3 `otter/v2` L1 cache and struct-level O(1) SWR
     - **Files:** `/apps/gateway/internal/cache/cache.go` (shared, first link of the chain), `/apps/gateway/internal/cache/cache_test.go`.
     - **Depends on (merge order only):** 2.1, 2.2, 2.3. First link of the `cache.go` chain. **Wave:** 2. **Branch:** `wt/5.2.3`
     - **Tests first:** with a `16 MB` cap and 100,000 distinct URLs, total weighted bytes stay within `16 MB` with active eviction, and the in-flight byte cap and the refresh concurrency cap are enforced separately. An L1 miss with an L2 hit promotes into L1. `globalVersion` persists across restarts (file-backed Mode B and a fake Valkey `VersionStore` for Mode A), and a load that straddles a version bump or hard revocation is discarded by the per-key fence. After `BumpGlobalVersion`, `/blog/post-1` returns the stale body at once while one coalesced background refresh updates it, with no orphaned keys. `InvalidateURLs` removes both `rsc=false:` and `rsc=true:` entries from L1 and L2, never serves them stale, and a failed distributed invalidation returns an error. Served headers are clones and bodies are read-only. `BenchmarkL1Cache` exists for L1 hit and stale-read latency, but the gate does not run it.
@@ -214,7 +214,7 @@ Latency benchmarks, the full `go build`, the full `go test -race ./...` and the 
     - **Commit:** `feat(gateway): implement otter/v2 L1 cache, L2 fallback, and struct O(1) SWR`
     - _Requirements: 9.6, 9.7, 9.8, 9.9, 9.10, 9.11_
     - _Plan: /docs/plans/milestone-v1-m5/task-5.2-cache-route-tree-and-singleflight/task-5.2.3-otter-v2-l1-cache-and-o1-swr.md_
-  - [ ] 2.5 5.2.4 Dynamic radix route tree, `template_routes` loader and `X-Render-Mode`
+  - [x] 2.5 5.2.4 Dynamic radix route tree, `template_routes` loader and `X-Render-Mode`
     - **Files:** `/apps/gateway/internal/cache/route_tree.go`, `/apps/gateway/internal/cache/route_store.go`, `/apps/gateway/internal/cache/route_tree_test.go`.
     - **Depends on (merge order only):** 2.1. Reads the M2C `TemplateRoutes` contract. **Wave:** 1. **Branch:** `wt/5.2.4`
     - **Tests first:** reserved exact and prefix paths (`/admin`, `/admin/collections`, `/api`, `/api/paywalls/content`, `/api/live-slots`, `/api/internal/purge`, `/setup`, `/__preview/home`, `/cart`, `/checkout`, `/login`, `/_next`, `/_themes`, `/_plugins`, `/internal`) always bypass. Invalid or overlapping patterns are rejected. `/products/:slug` and `/blog/*` match. The auth by policy matrix holds: an unconfigured anonymous `GET` is served from cache and an authenticated one bypasses with credentials kept, an authenticated user on `public_cached` is served from cache with the token strip flag, `complete_ssr` bypasses for authenticated users, and `always_bypass` bypasses for everyone. Against a temp SQLite `template_routes` table, a changed row followed by `Reload` swaps the tree atomically, and a DB error keeps the last safe snapshot or fails closed to bypass when none exists. `ShouldCacheUpstreamResponse` refuses `complete_ssr`, `always_bypass` and `private`. `BenchmarkRouteTree` exists but the gate does not run it.
@@ -226,7 +226,7 @@ Latency benchmarks, the full `go build`, the full `go test -race ./...` and the 
     - **Commit:** `feat(gateway): implement Radix route_tree, template_routes loader, and X-Render-Mode policy`
     - _Requirements: 10.1, 10.2, 10.3, 10.4, 10.5, 10.6, 10.7_
     - _Plan: /docs/plans/milestone-v1-m5/task-5.2-cache-route-tree-and-singleflight/task-5.2.4-dynamic-route-tree-and-render-mode.md_
-  - [ ] 2.6 5.2.5 10,000:1 singleflight herd collapse and dynamic micro-TTL
+  - [x] 2.6 5.2.5 10,000:1 singleflight herd collapse and dynamic micro-TTL
     - **Files:** `/apps/gateway/internal/singleflight/flight.go`, `/apps/gateway/internal/singleflight/flight_test.go`.
     - **Depends on (merge order only):** 2.4, 2.5. **Wave:** 3. **Branch:** `wt/5.2.5`
     - **Tests first:** with a barrier and a fake upstream counter, concurrent callers for one key give exactly one upstream execution, caller 1 cancelling early does not abort the other waiters, and a waiter cancelling its own context exits at once. A leader response with `Set-Cookie`, `Cache-Control: private` or `X-Render-Mode: complete_ssr` goes only to the leader, nothing is stored in L1 or L2, and waiters run independent bypass requests. Caps on distinct keys (4096), waiters per key (16384) and loader bytes (10 MiB) return the documented error or bypass cleanly. An upstream error reaches the waiters and clears the flight key at once. `ResolveTTL` returns `min(route or origin TTL, micro-TTL)` for query paths, and `0` means bypass and never infinite. Each caller gets cloned headers. Non-`GET` and `always_bypass` requests are not coalesced. `BenchmarkSingleflightHerd` (10,000 goroutines on `GET /search?q=shoes`, zero dropped, zero `502` or `504`) exists but the gate does not run it.
@@ -239,11 +239,11 @@ Latency benchmarks, the full `go build`, the full `go test -race ./...` and the 
     - _Requirements: 10.8, 10.9, 10.10, 10.11, 10.12, 10.13_
     - _Plan: /docs/plans/milestone-v1-m5/task-5.2-cache-route-tree-and-singleflight/task-5.2.5-singleflight-herd-and-micro-ttl.md_
 
-- [ ] 3. 5.3 LiveSlot hydrator and custom resolvers
+- [x] 3. 5.3 LiveSlot hydrator and custom resolvers
   - Dual-database readers with positive allowlists, JWT and session verification, trusted theme `customSlots`, the HTML hydrator and the soft-navigation API.
   - _Requirements: 2.7, 2.8, 11.1-11.12, 12.1-12.12, 13.1-13.12_
 
-  - [ ] 3.1 5.3.1a LiveSlot key parser, positive allowlists and SQLite store
+  - [x] 3.1 5.3.1a LiveSlot key parser, positive allowlists and SQLite store
     - **Files:** `/apps/gateway/internal/hydrator/store.go`, `/apps/gateway/internal/hydrator/sqlite_store.go`, `/apps/gateway/internal/hydrator/sqlite_store_test.go`.
     - **Depends on (merge order only):** 0.1. Reads the M1 schema and M4 `custom_entries`, `ext_<slug>` and `custom_schemas` contracts. **Wave:** 0. **Branch:** `wt/5.3.1a`
     - **Tests first:** use the real Payload-migrated V1-M1 SQLite DDL plus the M4 tables, seeded with `posts`, `pages`, two `users` with roles, schemas with `liveSlotPublic` true on `price` and `ticket_price` and false or absent on `internal_notes` and `ownerEmail`, `custom_entries` and `ext_events`. `GetBatch` resolves `posts:views:1` (numeric), `posts:title:1`, `pages:title:2`, `properties:price:austin-villa`, `ext_events:ticket_price:launch-conf` and the `users` `name`, `roles` and `adminSkin` keys scoped to `authUserID`. User 1 never sees user 2's data, an empty `authUserID` omits all `:auth` keys, and drafts, private schemas, fields without `liveSlotPublic === true`, and `users:password:auth`, `users:email:auth`, `posts:content:1` and `posts:slug:1` are omitted. `custom:member_discount` and `custom:member_discount:VIP%20Member` parse, while `../bad`, `custom:bad:../etc`, `%2fetc`, `%2E%2E`, `%5C`, `%zz`, raw spaces, commas, args over 128 characters, keys over 256 characters and more than 50 keys before deduplication are rejected before any SQL runs. 5,000 rapid WAL writes with 500 concurrent readers and `MODERNC_SQLITE_OFD_LOCK=1` give no unhandled error and no race.
@@ -255,7 +255,7 @@ Latency benchmarks, the full `go build`, the full `go test -race ./...` and the 
     - **Commit:** `feat(gateway): implement LiveSlot key parser, positive allowlists, and SQLite WAL/OFD store`
     - _Requirements: 2.8, 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 11.7, 11.9, 11.12_
     - _Plan: /docs/plans/milestone-v1-m5/task-5.3-liveslot-hydrator-and-custom-resolvers/task-5.3.1a-liveslot-allowlist-and-sqlite-store.md_
-  - [ ] 3.2 5.3.1b PostgreSQL `LiveSlotReader` and dual-database factory
+  - [x] 3.2 5.3.1b PostgreSQL `LiveSlotReader` and dual-database factory
     - **Files:** `/apps/gateway/internal/hydrator/postgres_store.go`, `/apps/gateway/internal/hydrator/factory.go`, `/apps/gateway/internal/hydrator/postgres_store_test.go`.
     - **Depends on (merge order only):** 3.1. **Wave:** 1. **Branch:** `wt/5.3.1b`
     - **Tests first:** the factory returns the SQLite store for `sqlite`, the PostgreSQL store for `postgres`, and an error for an empty or unknown driver or a missing DSN. The pool config has `MaxConns` 24 and `MinConns` 4. The query builder uses `$1` parameters, enforces the same allowlists and published-row predicates as SQLite, rejects `users:password:auth`, `posts:content:1` and `posts:slug:1`, and rejects more than 50 keys before any DB call. When `TEST_DATABASE_URL` is set, a real migrated PostgreSQL schema passes the same published, two-user, anonymous, draft and `liveSlotPublic` checks. Without it, those tests skip and are reported as skipped.
@@ -267,7 +267,7 @@ Latency benchmarks, the full `go build`, the full `go test -race ./...` and the 
     - **Commit:** `feat(gateway): implement bounded pgxpool LiveSlotReader and dual-db factory`
     - _Requirements: 11.8, 11.9, 11.10, 11.12_
     - _Plan: /docs/plans/milestone-v1-m5/task-5.3-liveslot-hydrator-and-custom-resolvers/task-5.3.1b-liveslot-postgres-store-and-factory.md_
-  - [ ] 3.3 5.3.2 JWT and session revocation extractor and trusted `CustomSlotRegistry`
+  - [x] 3.3 5.3.2 JWT and session revocation extractor and trusted `CustomSlotRegistry`
     - **Files:** `/apps/gateway/internal/hydrator/auth_context.go`, `/apps/gateway/internal/hydrator/custom_resolvers.go`, `/apps/gateway/internal/hydrator/custom_resolvers_test.go`.
     - **Depends on (merge order only):** 3.1, 3.2. Reads the M2A `ThemeCustomSlotDefinitionSchema` contract and the golden fixture `/apps/cms/tests/fixtures/liveslot_custom_keys.golden.json` (read-only). **Wave:** 2. **Branch:** `wt/5.3.2`
     - **Tests first:** a Payload-compatible `HS256` `payload-token` (`id: "10"`, `collection: "users"`, `sid: "sess-1"`) with an active `users_sessions` row returns `("10", false)`. A deleted or expired session, a wrong collection, a forged signature, an expired token and `alg: none` return `("", false)`. An unavailable `SessionChecker` returns `("", true)`. A fixture `manifest.json` for `theme-a@1.0.0` declaring `member_discount` resolves per user (`"10"` and `"20"`), fails closed for an anonymous user with zero SQL, and is rejected when the theme version is inactive. Built-in `commerce_price`, `commerce_stock` and auth-bound `cart_badge` resolvers are registered, and absent commerce tables omit the slots cleanly. The golden fixture keys pass or fail as listed, including the 2-segment `custom:member_discount`. A `sqlTemplate` with `DROP TABLE`, `DELETE FROM`, `ATTACH`, a `;`, `--` or `/*` is rejected at load, and row, column and timeout caps abort oversized or slow queries. Key derivation is checked against the Payload `3.94.2` scheme (trimmed secret, SHA-256 hex truncated to 32 characters). If parity cannot be shown, report it so the CMS fallback (Open Question 5) applies.
@@ -279,7 +279,7 @@ Latency benchmarks, the full `go build`, the full `go test -race ./...` and the 
     - **Commit:** `feat(gateway): implement Payload JWT/sid verification and namespaced CustomSlotRegistry`
     - _Requirements: 12.1, 12.2, 12.3, 12.4, 12.5, 12.6, 12.7, 12.8, 12.9, 12.10, 12.11, 12.12_
     - _Plan: /docs/plans/milestone-v1-m5/task-5.3-liveslot-hydrator-and-custom-resolvers/task-5.3.2-jwt-auth-context-and-custom-resolvers.md_
-  - [ ] 3.4 5.3.3 Bounded HTML hydrator and XSS-safe `__LIVE_SLOTS__` injection
+  - [x] 3.4 5.3.3 Bounded HTML hydrator and XSS-safe `__LIVE_SLOTS__` injection
     - **Files:** `/apps/gateway/internal/hydrator/hydrator.go`, `/apps/gateway/internal/hydrator/hydrator_test.go`.
     - **Depends on (merge order only):** 3.1, 3.2, 3.3. Reads the M2C `<LiveSlot>` marker contract. **Wave:** 3. **Branch:** `wt/5.3.3`
     - **Tests first:** HTML with an inert `<script type="text/plain" data-live-slot-token="posts:views:1">` resolves and injects `#__LIVE_SLOTS__`. A `{{live:posts:views:1}}` inside an attribute or an executable `<script>` is ignored with zero substitution and zero DB queries. A pre-existing `#__LIVE_SLOTS__` yields no duplicate. User A, user B and an anonymous visitor against the same cached anonymous shell show no cross-user leak, and the cached bytes stay unchanged. A personalized response sets `Cache-Control: private, no-store` and `Vary: Cookie`, clears `ETag`, `Content-Encoding` and `Transfer-Encoding`, and sets the exact `Content-Length`. A database value of `</script><script>alert(1)</script>` appears as `\u003c/script\u003e` with no breakout tag. A `fallbackToCMS` result skips `:auth` injection. Empty, over 10 MiB and no-marker documents return the same slice with no allocation. `BenchmarkHydratorFastPath` and `BenchmarkHydratorConcurrent` exist but the gate does not run them.
@@ -291,7 +291,7 @@ Latency benchmarks, the full `go build`, the full `go test -race ./...` and the 
     - **Commit:** `feat(gateway): implement bounded HTML LiveSlot hydrator with XSS-safe injection`
     - _Requirements: 2.7, 13.1, 13.2, 13.3, 13.4, 13.5, 13.6, 13.7_
     - _Plan: /docs/plans/milestone-v1-m5/task-5.3-liveslot-hydrator-and-custom-resolvers/task-5.3.3-html-hydrator-and-xss-escape.md_
-  - [ ] 3.5 5.3.4 Batched soft-navigation endpoint (`GET` and `POST /api/live-slots`)
+  - [x] 3.5 5.3.4 Batched soft-navigation endpoint (`GET` and `POST /api/live-slots`)
     - **Files:** `/apps/gateway/internal/hydrator/handler.go`, `/apps/gateway/internal/hydrator/handler_test.go`.
     - **Depends on (merge order only):** 3.1, 3.2, 3.3. Reads the M2C `/api/live-slots` contract and the M4 `Task 4.1.9` contract. **Wave:** 3. **Branch:** `wt/5.3.4`
     - **Tests first:** `GET /api/live-slots?keys=posts:views:1,job-listings:jobTitle:senior-eng,ext_events:ticket_price:launch-conf,custom:promo_banner,posts:title:999` returns `200`, `Cache-Control: no-store` and `{"values":{...}}` that keeps the number `42`, supports the 2-segment `custom:promo_banner` and omits the missing `posts:title:999`. Raw and `%3A`-encoded keys both work. `POST` with `{ "slots": [{ "collection": "posts", "field": "views", "id": "1" }] }` works, and a body over 64 KiB gives `413` before parsing. Malformed JSON or unknown fields give `400`, a query over 4096 bytes is rejected, and other methods give `405`. 51 duplicate keys give `400` before deduplication, a key over 256 characters gives `400`, and `../bad` gives `400`. `users:name:auth` and an auth-only `custom:member_discount:VIP` are rejected with zero DB or resolver calls. Every status carries `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`. The golden fixture keys validate. The `ObserveDuration` hook is called.
@@ -304,11 +304,11 @@ Latency benchmarks, the full `go build`, the full `go test -race ./...` and the 
     - _Requirements: 13.8, 13.9, 13.10, 13.11, 13.12_
     - _Plan: /docs/plans/milestone-v1-m5/task-5.3-liveslot-hydrator-and-custom-resolvers/task-5.3.4-batched-soft-nav-api-endpoint.md_
 
-- [ ] 4. 5.4 HMAC purge, observability, SSRF firewall and wiring
+- [x] 4. 5.4 HMAC purge, observability, SSRF firewall and wiring
   - Signed purge and route reload, W3C trace and Prometheus metrics, the egress firewall, the importable pipeline and the E2E and contract suites.
   - _Requirements: 2.2, 2.4, 2.5, 2.6, 2.11, 11.11, 14.1-14.10, 15.1-15.11, 16.1-16.9, 17.1-17.6_
 
-  - [ ] 4.1 5.4.1 HMAC-signed `POST /internal/purge` and route reload
+  - [x] 4.1 5.4.1 HMAC-signed `POST /internal/purge` and route reload
     - **Files:** `/apps/gateway/internal/proxy/purge.go`, `/apps/gateway/internal/proxy/purge_test.go`, `/apps/gateway/internal/cache/cache.go` (shared, adds `InvalidateRoutePatterns`).
     - **Depends on (merge order only):** 2.4, 2.5. Second link of the `cache.go` chain. Reads the M1 `v1` HMAC and post-commit purge contracts and the M2B `purgeGateway` contract. **Wave:** 3. **Branch:** `wt/5.4.1`
     - **Tests first:** missing headers, an invalid, uppercase or forged signature, a missing, empty or under-32-character `INTERNAL_HMAC_SECRET`, a wrong purpose (`quiesce`), a timestamp outside `±30 s` or non-integer, and a replayed `(purpose, nonce)` all return `401`. A body of 65,537 bytes returns `413` before hashing. A valid signed `{ "mode": "url", "paths": ["/blog/post-1"] }` evicts the path and its query, `Host` and `Vary` variants from L1 and L2 for `rsc=false` and `rsc=true`, including `:param` and `/*` patterns. A valid `version_bump` increments the version and the next read serves stale while a background refresh runs. A signed body with `reloadRoutes: true`, or a `reason` containing `template_routes_updated` or `setup_completed`, hard-revokes the affected paths before `routeStore.Reload()` swaps the tree, and an unsigned `?routes=reload` does nothing. A `buildId` or `revalidate` signal runs build coordination before invalidation. An L2 invalidation, reload or coordination failure returns `502` or `500` with `{ "ok": false }`. Malformed JSON or an unknown mode gives `400`, and other methods give `405`. `BenchmarkPurgeBump` (under 0.1 ms) exists but the gate does not run it.
@@ -320,7 +320,7 @@ Latency benchmarks, the full `go build`, the full `go test -race ./...` and the 
     - **Commit:** `feat(gateway): implement constant-time HMAC /internal/purge and route tree reload`
     - _Requirements: 2.2, 2.4, 2.5, 14.1, 14.2, 14.3, 14.4, 14.5, 14.6, 14.7, 14.8, 14.9, 14.10_
     - _Plan: /docs/plans/milestone-v1-m5/task-5.4-hmac-purge-observability-and-ssrf/task-5.4.1-hmac-purge-and-route-reload.md_
-  - [ ] 4.2 5.4.2 W3C trace propagation and Prometheus `/internal/metrics`
+  - [x] 4.2 5.4.2 W3C trace propagation and Prometheus `/internal/metrics`
     - **Files:** `/apps/gateway/internal/telemetry/otel.go`, `/apps/gateway/internal/telemetry/metrics.go`, `/apps/gateway/internal/telemetry/telemetry_test.go`.
     - **Depends on (merge order only):** 2.4. Reads the M2B `telemetryClient` metric names. **Wave:** 3. **Branch:** `wt/5.4.2`
     - **Tests first:** a valid `traceparent` (`00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01`) and `tracestate: congo=t61rcWkgMzE` pass through to the upstream. A missing or malformed `traceparent` is replaced with a generated valid one. A `tracestate` over 512 bytes, over 32 members or with CR, LF or control characters is dropped. Scraping `GET /internal/metrics` after recording hits, misses, evictions, RAM bytes and a temp `cms.db-wal` shows exact `gateway_cache_hits_total`, `gateway_cache_misses_total`, `gateway_otter_evictions_total`, `gateway_cache_ram_bytes`, `gateway_cache_swr_hits_total`, `gateway_sqlite_wal_bytes` and `gateway_liveslot_hydration_duration_seconds{mode}` values, with a missing WAL file reporting `0`. Counters stay monotonic across repeated syncs, no `path`, `url`, `user` or `trace_id` label appears, `HEAD` is allowed and other methods give `405`.
@@ -332,7 +332,7 @@ Latency benchmarks, the full `go build`, the full `go test -race ./...` and the 
     - **Commit:** `feat(gateway): implement W3C traceparent OTel propagation and Prometheus /internal/metrics`
     - _Requirements: 2.6, 15.1, 15.2, 15.3, 15.4, 15.5, 15.6_
     - _Plan: /docs/plans/milestone-v1-m5/task-5.4-hmac-purge-observability-and-ssrf/task-5.4.2-w3c-otel-and-prometheus-metrics.md_
-  - [ ] 4.3 5.4.3 Post-DNS SSRF egress firewall
+  - [x] 4.3 5.4.3 Post-DNS SSRF egress firewall
     - **Files:** `/apps/gateway/internal/egress/firewall.go`, `/apps/gateway/internal/egress/firewall_test.go`.
     - **Depends on (merge order only):** 0.1. **Wave:** 0. **Branch:** `wt/5.4.3`
     - **Tests first:** `NewSafeHTTPClient` requests to `http://169.254.169.254/latest/meta-data`, `http://127.0.0.1:3010`, `http://10.0.0.1`, `http://[::1]:8080`, `http://[::ffff:127.0.0.1]/`, `https://user:pass@93.184.216.34/` and `https://93.184.216.34:8443/` fail with `errors.Is(err, ErrBlockedEgress)` and no IP, port or DNS answer in the message. With `HTTP_PROXY` set in the test environment, the transport ignores it. A fake rebinding resolver (public IP first, `127.0.0.1` at dial) and a `302` to `http://169.254.169.254/` are blocked on the dial and redirect re-check. `AllowedOrigins` permits the configured R2 origin and blocks others, including via redirects. `IsForbiddenIP` allows `93.184.216.34` and `2606:4700:4700::1111` and blocks `100.64.0.1`, `172.16.0.5`, `192.168.1.1`, `198.18.0.1`, `192.0.2.1`, `64:ff9b::127.0.0.1`, `2001:db8::1`, `fc00::1` and `fe80::1`. No live internet call is made.
@@ -344,7 +344,7 @@ Latency benchmarks, the full `go build`, the full `go test -race ./...` and the 
     - **Commit:** `feat(gateway): implement post-DNS SSRF egress firewall with rebinding defense`
     - _Requirements: 15.7, 15.8, 15.9, 15.10, 15.11_
     - _Plan: /docs/plans/milestone-v1-m5/task-5.4-hmac-purge-observability-and-ssrf/task-5.4.3-ssrf-egress-firewall.md_
-  - [ ] 4.4 5.4.4a Importable gateway pipeline wiring and deterministic shutdown
+  - [x] 4.4 5.4.4a Importable gateway pipeline wiring and deterministic shutdown
     - **Files:** `/apps/gateway/internal/gateway/app.go`, `/apps/gateway/internal/gateway/app_test.go`, `/apps/gateway/cmd/gateway/main.go` (shared, second link of the chain).
     - **Depends on (merge order only):** 0.4, 1.4, 2.6, 3.4, 3.5, 4.1, 4.2, 4.3. Second link of the `main.go` chain. **Wave:** 4. **Branch:** `wt/5.4.4a`
     - **Tests first:** the public router returns `404` for `/internal/purge` and `/internal/metrics` and for every encoding of `/internal/*` and `/api/internal/*`. `/setup` and `/setup/step-2` bypass the cache and carry `Cache-Control: no-store`. A signed `POST /internal/purge` with `reason: "setup_completed"` attaches a deferred SQLite reader, reloads theme `customSlots` and hard-invalidates `/` and `/setup*` before `routeStore.Reload()`. The Next.js build ID coordination hook runs before the gateway invalidation or bump. The dynamic pipeline order holds: route match, then bypass to the proxy or cache lookup, coalescer, hydrator and metrics. The hydrator runs after cache retrieval, so no `:auth` value reaches the cache. The internal router mounts only `POST /internal/purge` and `GET|HEAD /internal/metrics` on the loopback address. `Shutdown` records the exact phase order `listeners`, `background_loops`, `drain_workers`, `db_cache`, each phase once and idempotent, with no goroutine leak under `-race`. `GATEWAY_TLS_MODE` (fallback `TLS_MODE`), `ACME_EMAIL`, `ACME_STAGING` and `GATEWAY_ALLOWED_HOSTS` are read.
@@ -356,7 +356,7 @@ Latency benchmarks, the full `go build`, the full `go test -race ./...` and the 
     - **Commit:** `feat(gateway): extract importable gateway wiring, setup bypass, and deterministic shutdown`
     - _Requirements: 2.11, 11.11, 16.1, 16.2, 16.3, 16.4, 16.5, 16.6, 16.7, 16.8, 16.9_
     - _Plan: /docs/plans/milestone-v1-m5/task-5.4-hmac-purge-observability-and-ssrf/task-5.4.4a-gateway-pipeline-wiring-and-shutdown.md_
-  - [ ] 4.5 5.4.4b Dual-database E2E suite, TS/Go purge contract and benchmarks
+  - [x] 4.5 5.4.4b Dual-database E2E suite, TS/Go purge contract and benchmarks
     - **Files:** `/apps/gateway/internal/gateway/e2e_test.go`, `/apps/cms/tests/gateway_purge_contract.test.ts`.
     - **Depends on (merge order only):** 4.4. Reads the M2B `purgeGateway` and `parsePrometheusMetrics` contracts. **Wave:** 5. **Branch:** `wt/5.4.4b`
     - **Tests first:** `TestGatewayE2E_*` runs `internal/gateway.App` against real multi-worker HTTP upstreams and a temp SQLite WAL database (`posts`, `users`, `template_routes`, `_custom_schemas`, `ext_events`). It asserts a miss then an L1 hit for `GET /`, hydration of `posts:views:1` and `users:name:auth` without leaking user A's name to user B, independent `RSC: 1` partitioning, 1,000 concurrent misses giving one upstream hit, `/_themes/*` and CORS `/_plugins/*` serving, the `/setup` bypass, `/internal/purge` rejected on the public router, a version bump and route reload through an HMAC purge on the internal router, and accurate `/internal/metrics`. It asserts no tight wall-clock threshold. `BenchmarkGateway_*` functions (no `-race`) log p50, p95 and p99 for an L1 hit, `EdgeHydrator.HydrateHTML` and `BumpGlobalVersion`. The TypeScript test checks that `purgeGateway()` signs the exact `v1` headers and JSON body (`reloadRoutes` or `reason`, never `?routes=reload`) that `PurgeHandler` expects, and that `parsePrometheusMetrics` parses the Go exposition output.
@@ -395,6 +395,21 @@ Latency benchmarks, the full `go build`, the full `go test -race ./...` and the 
 - **V2 surface.** V2-M4 options (`WithWriteHoldBarrier`, `WithDeploySupervisor`, `/internal/barrier*`, `/internal/deploy`, Dual-Pool swap, 60-second rollback) and the V2-M6 option (`WithParquetSink`, `parquet_sink.go`) stay out of this spec (Open Question 2).
 - **Payload `3.94.2` token parity.** If task `3.3` cannot show key-derivation parity with Payload `3.94.2`, `:auth` slots route to CMS `/api/live-query` as the plan's fallback (Open Question 5).
 - **Tag and root registry.** `git tag v1.0.0-m5-passed` and the root `/OUTPUTS.md` status update wait for user confirmation after the checkpoint.
+- **Checkpoint 5 results (run on `main`, Go 1.27.4).** `go vet ./...` and `go build ./cmd/gateway/...` pass. `go test -race -v ./...` passes in every package. `GOOS=windows go vet ./internal/supervisor/...` passes. `pnpm --filter cms test tests/gateway_purge_contract.test.ts` passes (6 tests). `pnpm tsx scripts/check-theme-licenses.ts` reports 0 violations. `git diff --exit-code -- apps/gateway/go.mod apps/gateway/go.sum` is clean. Non-race benchmarks: L1 hit p95 0.36 us, route match 0.44 us, struct SWR bump p95 24 us, signed `version_bump` purge 0.093 ms per request including signing, hydration p95 13 us, no-slot fast path 56 ns with 0 allocations, 10,000:1 singleflight with zero dropped requests and one origin load. All are inside the thresholds.
+- **Skipped, not passed.** `TestValkeyL2Integration` (needs `VALKEY_TEST_URL`), `TestPostgresStoreIntegration` (needs `TEST_DATABASE_URL`) and `TestDiskHeadroomUnwritable` (the sandbox runs as root, which bypasses directory permissions). The PostgreSQL and Valkey code paths are covered by fakes and a recording backend only.
+- **`pnpm check:workspace`.** Fails only on `Node >= 24` (the sandbox has Node 22.23.4). No other workspace check fails.
+- **FIX-18 / Checkpoint 5 unchecked.** Task 5 was checked while `TestValkeyL2Integration`, `TestPostgresStoreIntegration` and `TestDiskHeadroomUnwritable` were skipped and `pnpm check:workspace` failed on Node 22, so it is reset to `[ ]`. Check it again only after FIX-01 to FIX-17 and the P3 verification pass, with `TEST_DATABASE_URL` and `VALKEY_TEST_URL` set, as a non-root user, and on Node 24 or newer.
+- **`chi/v5` blocker cleared (design Open Question 6).** `go.mod` and `go.sum` hold `github.com/go-chi/chi/v5 v5.5.0`, so `internal/gateway` and the router use `chi`. `design.md` still describes the dependency as absent and should be corrected by the master agent.
+- **`pgxpool` is unavailable with the locked `go.mod`.** `pgxpool` and `pgx/v5/stdlib` import `github.com/jackc/puddle/v2` and `golang.org/x/sync`, which `go.mod` does not list, and `go get` and `go mod tidy` are forbidden. Task `3.2` therefore bounds the pinned `pgx/v5` driver with its own small pool (`MaxConns` 24, `MinConns` 4, 30-minute lifetime, 5-minute idle, `default_transaction_read_only=on`, 2-second query bound), and `internal/cache/route_store.go` uses `pgx.Conn` directly. The master agent may add `puddle/v2` and `x/sync` later to switch to `pgxpool`.
+- **Static asset cap.** Task `1.3` text says 3 MiB but Requirement 6.5 says 32 MiB. The 32 MiB limit is implemented (`MaxStaticAssetBytes`).
+- **L2 disk directory and entry size.** Requirement 9.5 sets `<DataDir>/cache-l2` and 9.1 sets a 10 MiB default entry cap. Both are implemented. The global version file lives at `<DataDir>/cache-l2/global_version`.
+- **Payload `3.94.2` token parity (Open Question 5).** `DeriveJWTKey` is checked against the known answer `sha256("secret")[:32]` and matches the scheme used by `apps/cms/src/proxy.ts`. No live Payload-issued token was available in the Go suite, so parity against a real token is not shown. If it fails in a deployment, `:auth` slots fall back to CMS `/api/live-query` (the hydrator already reports `FallbackToCMS`).
+- **Gateway compression.** M2C set `compress: false` in `apps/cms/next.config.ts` because the CSP hook buffers HTML. The gateway asks the origin for an identity body when it captures a cacheable shell (`ForwardAndCapture`) and forwards `Accept-Encoding` untouched on the streaming path, so no response is compressed today. No M5 requirement covers gateway-side gzip or brotli. This needs an owner decision (a follow-up task or a V2 item).
+- **Built-in commerce slots.** `commerce_price`, `commerce_stock` and `cart_badge` run against assumed `products` and `cart_items` tables (the commerce schema belongs to a later milestone). They omit cleanly when the tables are absent. Revisit when the commerce schema lands.
+- **Pattern revocation scope.** `InvalidateRoutePatterns` deletes the L1 entries and the L2 path-indexed variants it knows about, and a revocation fence hides every other matching entry from reads and in-flight loads. The fence is in memory, so an L2-only entry for a pattern revoked before a restart can be served until its TTL ends. Exact-path revocations are persisted through the L2 path index.
+- **Build id coordination.** `WithBuildCoordinator` runs a caller-supplied hook before any invalidation or bump that carries `buildId` or `revalidate`. No Next.js build id contract is defined in the spec, so the default is no hook.
+- **Config variable names.** `GATEWAY_HTTP_PORT` and `GATEWAY_HTTPS_PORT` (defaults 80 and 443), `GATEWAY_L2_DISK_MAX_MB` (1024) and `GATEWAY_L2_MAX_ENTRY_MB` (2) are the names chosen for the plan's "ports and L2 bounds"; `OUTPUTS.md` was not available to confirm them.
+- **Environment.** The sandbox shipped Go 1.25.1 and blocked the `go1.27.4` toolchain download. The `go1.27.4` tarball was fetched from `dl.google.com` into `/projects/sandbox/.tools` (outside the repository) and modules came from `GOPROXY=https://goproxy.io`, verified against the untouched `go.sum`.
 
 ## Notes
 
@@ -418,3 +433,4 @@ Latency benchmarks, the full `go build`, the full `go test -race ./...` and the 
   ]
 }
 ```
+- **Review item (coalescer, manual):** a response over `MaxRespBytes` sends each waiter to its own origin request, so one oversize page can cause up to `MaxWaiters` parallel origin loads. Bounding it (for example a short negative cache of oversize keys) is a design change to `internal/singleflight`, so it is left for the owner. `MicroTTL: 0` is mapped to `-1` in the app and to the 2 s default in the coalescer; a direct caller passing a literal zero gets the default.

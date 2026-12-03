@@ -400,3 +400,12 @@ Resolving the six Open Questions from `requirements.md`, using their stated defa
 | pnpm | plan-era pin | `12.25.1` |
 
 Names such as "Payload 3.94.0" in plan titles and task text stay as written. Tests assert the installed pins from `version-overrides.md` above.
+
+## Implementation deltas (recorded during the V1-M4 run)
+
+- 4.0.2: `CustomSchemaRbacPolicySchema` also accepts `authenticated` (Requirement 13.2). `RESERVED_COLLECTION_SLUGS` lists `payload-jobs` instead of `jobs`, because tasks 2.5 and 2.6 use `jobs` as a custom schema slug.
+- 4.1.3: `capabilities.ts` exports `MOUNTED_ADMIN_ROUTES` and `isAdminRouteMounted`. `schema-builder`, `custom-ext` and `backups` are enabled only when their route is mounted.
+- 4.1.9: `parseCustomEntryLiveSlotKey` also rejects reserved collection slugs as tables.
+- 4.2.4a: the publish body is `{ schema, expectedSchemaVersion? }`; the route sends the single `schema_published` purge itself.
+- 4.4.3: the scheduler exports `BACKUP_JOB_TYPE`, `DEFAULT_BACKUP_LEASE_MS`, `DEFAULT_BACKUP_HEARTBEAT_MS` and accepts a `beforeStage` instrumentation hook.
+- 4.4.3a: the public schedule state adds `credentialSource` and `lastSlotKey`, which the strict SDK `BackupScheduleConfigPublicDtoSchema` does not list. `scheduleStore.ts` also exports `wireBackupScheduleOnInit`, called from `payload.config.ts`.

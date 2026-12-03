@@ -51,3 +51,33 @@ describe('ContactForm hydration wiring (2C.5.4)', () => {
     expect(page).toMatch(/hydratePageBlocks\(\{[\s\S]*?draft:\s*false/);
   });
 });
+
+describe('ContactForm block and endpoint wiring (3.3.4a)', () => {
+  it('the block links an optional forms relationship and defaults to /api/forms/submit', async () => {
+    const { ContactFormBlock } = await import('@/blocks/ContactForm');
+    const form = (ContactFormBlock.fields as any[]).find((f) => f.name === 'form');
+    expect(form).toMatchObject({ type: 'relationship', relationTo: 'forms' });
+    expect(form.required).toBeFalsy();
+    expect((ContactFormBlock.fields as any[]).find((f) => f.name === 'submitEndpoint').defaultValue).toBe('/api/forms/submit');
+  });
+
+  it('hydration attaches a clean FormDefinition without emails', async () => {
+    const { mapPayloadFormToPublicDefinition } = await import('@/features/puck/hydratePageData');
+    const def = mapPayloadFormToPublicDefinition({
+      id: 7,
+      title: 'T',
+      emails: [{ emailTo: 'secret@example.com' }],
+      fields: [{ blockType: 'email', name: 'email', label: 'Email', required: true }],
+      confirmationType: 'message',
+    });
+    expect(def).toMatchObject({ id: '7', fields: [{ name: 'email', type: 'email', required: true }] });
+    expect(JSON.stringify(def)).not.toContain('secret@example.com');
+  });
+
+  it('normalizes legacy and unsafe endpoints', async () => {
+    const { normalizeContactFormEndpoint } = await import('@/components/blocks/ContactForm');
+    expect(normalizeContactFormEndpoint('/api/form-submissions')).toBe('/api/forms/submit');
+    expect(normalizeContactFormEndpoint('')).toBe('/api/forms/submit');
+    expect(normalizeContactFormEndpoint('https://evil.test/x')).toBe('/api/forms/submit');
+  });
+});

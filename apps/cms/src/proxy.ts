@@ -3,10 +3,12 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { extractUserRoles, isTrustedOriginForCookieMutation } from '@/lib/auth/access';
 import { buildThemeCspHeader, type CspPlane } from '@/lib/runtime/importMap';
 import { getCmsMode, isSystemRoute, normalizePathname, shouldBlockPathForMode } from '@/lib/cms-mode';
+import { isSystemInstalledSync } from '@/lib/setup/lockfile';
 
 const AUTH_COOKIE_NAME = 'payload-token';
 const PREVIEW_COOKIE_NAMES = ['__prerender_bypass', '__next_preview_data'] as const;
 const PREVIEW_PREFIX = '/__preview';
+const PARTITIONED_SITEMAP_RE = /^\/sitemap-(\d+)\.xml$/;
 const ADMIN_PATH_HEADER = 'x-sartham-admin-path';
 // Same deterministic non-production fallback as `resolvePayloadSecret` in payload.config.ts.
 const NON_PRODUCTION_FALLBACK_SECRET = 'sartham-local-dev-payload-secret-not-for-production';
@@ -185,6 +187,66 @@ function applyCsp(base: Headers, plane: CspPlane): { headers: Headers; csp: stri
   return { headers, csp };
 }
 
+const NO_STORE_PRIVATE = 'private, no-store';
+
+function setupUnavailable(): NextResponse {
+  return new NextResponse(null, { status: 503, headers: { 'Cache-Control': NO_STORE_PRIVATE } });
+}
+
+function isFirstUserRoute(normalized: string, method: string): 'redirect' | 'block' | null {
+  const lower = normalized.toLowerCase();
+  if (lower === '/admin/create-first-user') {
+    return method === 'GET' || method === 'HEAD' ? 'redirect' : 'block';
+  }
+  if (lower === '/api/users/first-register') return method === 'POST' ? 'block' : null;
+  return null;
+}
+
+/** The synchronous proxy cannot read a body, so every POST to GraphQL is closed while uninstalled. */
+function isGraphqlWrite(request: NextRequest, normalized: string): boolean {
+  if (normalized.toLowerCase() !== '/api/graphql') return false;
+  if (request.method === 'POST') return true;
+  const query = request.nextUrl.searchParams.get('query') ?? '';
+  return /\b(mutation|createFirstUser|registerFirstUser)/i.test(query);
+}
+
+/**
+ * First-boot guard. While `.installed` is absent, Payload's own first-user entry points stay closed so
+ * `/setup` is the only way to create the first user. A lockfile error on `/setup` or a first-user route
+ * fails closed with `503`.
+ */
+function guardUninstalledSetup(request: NextRequest, normalized: string | null): NextResponse | null {
+  if (normalized === null) return null;
+  const isSetupPath = normalized === '/setup' || normalized.startsWith('/setup/');
+  const firstUser = isFirstUserRoute(normalized, request.method);
+  const graphql = isGraphqlWrite(request, normalized);
+  if (!isSetupPath && firstUser === null && !graphql) return null;
+
+  let installed: boolean;
+  try {
+    installed = isSystemInstalledSync();
+  } catch {
+    return setupUnavailable();
+  }
+  if (installed || isSetupPath) return null;
+  if (firstUser === 'redirect') {
+    const url = request.nextUrl.clone();
+    url.pathname = '/setup';
+    url.search = '';
+    return NextResponse.redirect(url, 307);
+  }
+  return new NextResponse(null, { status: 403, headers: { 'Cache-Control': NO_STORE_PRIVATE } });
+}
+
+/** True only on positive proof that `.installed` is absent. Any lockfile error means "unknown". */
+function isProvenUninstalled(): boolean {
+  try {
+    return !isSystemInstalledSync();
+  } catch {
+    return false;
+  }
+}
+
 export function proxy(request: NextRequest): NextResponse {
   if (shouldBlockPathForMode(request.nextUrl.pathname, getCmsMode())) {
     return new NextResponse(null, { status: 404, headers: { 'Cache-Control': 'no-store' } });
@@ -200,9 +262,20 @@ export function proxy(request: NextRequest): NextResponse {
     return new NextResponse(null, { status: 403, headers: { 'Cache-Control': 'no-store' } });
   }
 
+  // Partitioned sitemaps: `/sitemap-<N>.xml` is served by `/sitemap.xml?chunk=<N>`. Preview cookies never matter here.
+  const partition = PARTITIONED_SITEMAP_RE.exec(request.nextUrl.pathname);
+  if (partition && (request.method === 'GET' || request.method === 'HEAD')) {
+    const url = request.nextUrl.clone();
+    url.pathname = '/sitemap.xml';
+    url.search = `?chunk=${partition[1]}`;
+    return NextResponse.rewrite(url);
+  }
+
   // Preview decision. Runs after the mode gate and the cookie CSRF check.
   const rawPathname = request.nextUrl.pathname;
   const normalized = normalizeForPreviewCheck(rawPathname);
+  const setupGuard = guardUninstalledSetup(request, normalized);
+  if (setupGuard) return setupGuard;
   if (normalized !== null && isDirectPreviewPath(normalized)) {
     return new NextResponse(null, { status: 404, headers: { 'Cache-Control': 'no-store' } });
   }
@@ -239,6 +312,10 @@ export function proxy(request: NextRequest): NextResponse {
   const response = NextResponse.next({ request: { headers: cspHeaders } });
   response.headers.set('Content-Security-Policy', csp);
   if (plane === 'preview') response.headers.set('Cache-Control', 'no-store');
+  if (normalized === '/' && (request.method === 'GET' || request.method === 'HEAD') && isProvenUninstalled()) {
+    response.headers.set('X-Render-Mode', 'always_bypass');
+    response.headers.set('Cache-Control', 'no-store');
+  }
   return response;
 }
 

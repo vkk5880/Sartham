@@ -354,5 +354,159 @@
       "key": "",
       "valid": false
     }
-  ]
+  ],
+  "customEntry": {
+    "description": "V1-M4 4.1.9 custom-entry LiveSlot keys <table>:<field>:<id>. jsonb schemas use the hyphenated route slug, table schemas use ext_<sql_slug>. custom:* and *:auth keys are never custom-entry keys.",
+    "parse": [
+      {
+        "key": "job-listings:jobTitle:senior-eng",
+        "valid": true,
+        "table": "job-listings",
+        "schemaSlug": "job-listings",
+        "storageEngine": "jsonb",
+        "field": "jobTitle",
+        "id": "senior-eng"
+      },
+      {
+        "key": "ext_events:ticket_price:launch-conf",
+        "valid": true,
+        "table": "ext_events",
+        "schemaSlug": "events",
+        "storageEngine": "table",
+        "field": "ticket_price",
+        "id": "launch-conf"
+      },
+      {
+        "key": "properties:price:42",
+        "valid": true,
+        "table": "properties",
+        "schemaSlug": "properties",
+        "storageEngine": "jsonb",
+        "field": "price",
+        "id": "42"
+      },
+      {
+        "key": "ext_room_types:max_guests:7",
+        "valid": true,
+        "table": "ext_room_types",
+        "schemaSlug": "room_types",
+        "storageEngine": "table",
+        "field": "max_guests",
+        "id": "7"
+      },
+      {
+        "key": "job-listings:a:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "valid": true,
+        "table": "job-listings",
+        "schemaSlug": "job-listings",
+        "storageEngine": "jsonb",
+        "field": "a",
+        "id": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      {
+        "key": "job-listings:a:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "valid": false
+      },
+      {
+        "key": "job-listings:a:b",
+        "valid": true,
+        "table": "job-listings",
+        "schemaSlug": "job-listings",
+        "storageEngine": "jsonb",
+        "field": "a",
+        "id": "b"
+      },
+      {
+        "key": "custom:member_discount",
+        "valid": false
+      },
+      {
+        "key": "custom:member_discount:VIP",
+        "valid": false
+      },
+      {
+        "key": "job-listings:jobTitle:auth",
+        "valid": false
+      },
+      {
+        "key": "ext_events:ticket_price:auth",
+        "valid": false
+      },
+      {
+        "key": "Jobs:jobTitle:1",
+        "valid": false
+      },
+      {
+        "key": "1jobs:jobTitle:1",
+        "valid": false
+      },
+      {
+        "key": "jobs:1title:1",
+        "valid": false
+      },
+      {
+        "key": "jobs:job-title:1",
+        "valid": false
+      },
+      {
+        "key": "jobs:jobTitle:a b",
+        "valid": false
+      },
+      {
+        "key": "jobs:jobTitle:a/b",
+        "valid": false
+      },
+      {
+        "key": "jobs:jobTitle",
+        "valid": false
+      },
+      {
+        "key": "jobs:jobTitle:1:2",
+        "valid": false
+      },
+      {
+        "key": "ext_Bad-Name:col:1",
+        "valid": false
+      },
+      {
+        "key": "ext_events:col:",
+        "valid": false
+      },
+      {
+        "key": "users:email:1",
+        "valid": false
+      },
+      {
+        "key": "",
+        "valid": false
+      }
+    ],
+    "format": [
+      {
+        "input": {
+          "schemaSlug": "job-listings",
+          "storageEngine": "jsonb",
+          "fieldName": "jobTitle"
+        },
+        "expected": "{{live:job-listings:jobTitle:id}}"
+      },
+      {
+        "input": {
+          "schemaSlug": "events",
+          "storageEngine": "table",
+          "fieldName": "ticket_price"
+        },
+        "expected": "{{live:ext_events:ticket_price:id}}"
+      },
+      {
+        "input": {
+          "schemaSlug": "events",
+          "storageEngine": "table",
+          "fieldName": "ticket_price",
+          "entryId": "launch-conf"
+        },
+        "expected": "{{live:ext_events:ticket_price:launch-conf}}"
+      }
+    ]
+  }
 }

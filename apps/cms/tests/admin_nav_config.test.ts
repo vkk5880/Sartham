@@ -1,17 +1,29 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   BUILTIN_ADMIN_FEATURES,
+  MOUNTED_ADMIN_ROUTES,
   getAdminCapabilities,
   type AdminFeatureFlag,
 } from '@/lib/admin/capabilities';
 import { getAdminNavGroups, type NavBuildContext } from '@/lib/admin/navConfig';
 
 const ORIGINAL_FEATURES = [...BUILTIN_ADMIN_FEATURES];
+const ORIGINAL_MOUNTED = [...MOUNTED_ADMIN_ROUTES];
 const ORIGINAL_MODE = process.env.CMS_MODE;
+
+/** Simulates the `/admin/custom/schema-builder` and `/admin/custom/ext/*` routes being mounted. */
+function mountSchemaRoutes(): void {
+  MOUNTED_ADMIN_ROUTES.add('schema-builder');
+  MOUNTED_ADMIN_ROUTES.add('custom-ext');
+}
+
+beforeEach(() => mountSchemaRoutes());
 
 afterEach(() => {
   BUILTIN_ADMIN_FEATURES.clear();
   for (const f of ORIGINAL_FEATURES) BUILTIN_ADMIN_FEATURES.add(f);
+  MOUNTED_ADMIN_ROUTES.clear();
+  for (const f of ORIGINAL_MOUNTED) MOUNTED_ADMIN_ROUTES.add(f);
   if (ORIGINAL_MODE === undefined) delete process.env.CMS_MODE;
   else process.env.CMS_MODE = ORIGINAL_MODE;
 });
@@ -203,6 +215,64 @@ describe('getAdminNavGroups', () => {
     });
     expect(groups.map((g) => g.id)).toEqual(['dashboard', 'posts']);
     expect(groups[1].items.map((i) => i.href)).toEqual(['/admin/collections/posts']);
+  });
+});
+
+describe('Door 1 route gating (4.1.3)', () => {
+  it('keeps schema-builder and custom-ext off while their routes are not mounted', () => {
+    MOUNTED_ADMIN_ROUTES.delete('schema-builder');
+    MOUNTED_ADMIN_ROUTES.delete('custom-ext');
+    const caps = getAdminCapabilities(fullSource());
+    expect(caps.enabledFeatures.has('schema-builder')).toBe(false);
+    expect(caps.enabledFeatures.has('custom-ext')).toBe(false);
+    const all = hrefs(getAdminNavGroups({
+      roles: ['superadmin'],
+      capabilities: caps,
+      customSchemas: [{ slug: 'properties', label: 'Properties', status: 'published' }],
+    }));
+    expect(all).not.toContain('/admin/custom/schema-builder');
+    expect(all).not.toContain('/admin/custom/ext/properties');
+  });
+
+  it('needs both registration and a mounted route', () => {
+    expect(getAdminCapabilities({ collections: [{ slug: 'posts' }] }).enabledFeatures.has('schema-builder')).toBe(false);
+    expect(getAdminCapabilities({ collections: [{ slug: '_custom_schemas' }] }).enabledFeatures.has('schema-builder')).toBe(true);
+  });
+});
+
+describe('schema builder and Door 3 mounted (4.2.5)', () => {
+  it('ships with the schema-builder and custom-ext routes mounted', () => {
+    expect([...ORIGINAL_MOUNTED].sort()).toEqual(['backups', 'custom-ext', 'schema-builder']);
+  });
+
+  it('enables both only with _custom_schemas registered and links them for a superadmin', () => {
+    expect(getAdminCapabilities({ collections: [{ slug: 'posts' }] }).enabledFeatures.has('custom-ext')).toBe(false);
+    const caps = getAdminCapabilities(fullSource());
+    expect(caps.enabledFeatures.has('schema-builder')).toBe(true);
+    expect(caps.enabledFeatures.has('custom-ext')).toBe(true);
+    const all = hrefs(getAdminNavGroups({ roles: ['superadmin'], capabilities: caps, customSchemas: [{ slug: 'job-listings', label: 'Jobs', status: 'published' }] }));
+    expect(all).toContain('/admin/custom/schema-builder');
+    expect(all).toContain('/admin/custom/ext/job-listings');
+    const editor = hrefs(getAdminNavGroups({ roles: ['editor'], capabilities: caps, customSchemas: [{ slug: 'job-listings', label: 'Jobs', status: 'published' }] }));
+    expect(editor).not.toContain('/admin/custom/schema-builder');
+    expect(editor).toContain('/admin/custom/ext/job-listings');
+  });
+});
+
+describe('backups capability (4.4.5)', () => {
+  it('shows Tools -> Backups to a superadmin only while the route is mounted', () => {
+    const caps = getAdminCapabilities(fullSource());
+    expect(caps.enabledFeatures.has('backups')).toBe(true);
+    const superHrefs = hrefs(getAdminNavGroups({ roles: ['superadmin'], capabilities: caps }));
+    expect(superHrefs).toContain('/admin/custom/backups');
+    const tools = getAdminNavGroups({ roles: ['superadmin'], capabilities: caps }).find((g) => g.id === 'tools')!;
+    expect(tools.items.find((i) => i.href === '/admin/custom/backups')?.label).toBe('Backups');
+    for (const roles of [['editor'], ['member']]) {
+      expect(hrefs(getAdminNavGroups({ roles, capabilities: caps }))).not.toContain('/admin/custom/backups');
+    }
+    MOUNTED_ADMIN_ROUTES.delete('backups');
+    expect(getAdminCapabilities(fullSource()).enabledFeatures.has('backups')).toBe(false);
+    expect(hrefs(getAdminNavGroups({ roles: ['superadmin'], capabilities: caps }))).not.toContain('/admin/custom/backups');
   });
 });
 

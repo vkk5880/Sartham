@@ -4,17 +4,30 @@ import sharp from 'sharp';
 import { buildConfig } from 'payload';
 import type { Config } from 'payload';
 import { AuditLogs } from '@/collections/AuditLogs';
+import { CustomEntries } from '@/collections/CustomEntries';
+import { CustomEntryUniqueKeys } from '@/collections/CustomEntryUniqueKeys';
+import { CustomSchemas } from '@/collections/CustomSchemas';
 import { Jobs } from '@/collections/Jobs';
 import { Media } from '@/collections/Media';
 import { PendingApprovals } from '@/collections/PendingApprovals';
+import { PluginRecords } from '@/collections/PluginRecords';
 import { Pages } from '@/collections/Pages';
 import { Posts } from '@/collections/Posts';
 import { TemplateRoutes } from '@/collections/TemplateRoutes';
 import { Users } from '@/collections/Users';
+import { createCmsFormsPlugin } from '@/features/forms/plugin';
+import { createPayloadEmailAdapter, registerDefaultEmailDrivers } from '@/features/paywalls/emailAdapter';
+import { registerEmailJobHandler } from '@/features/paywalls/emailOutbox';
+import { BillingEvents, BillingSettings, EmailSettings, SubscriptionTiers, Subscriptions } from '@/features/paywalls/collections';
+import { Footer, Header, NavigationMenus } from '@/features/menus/collection';
+import { SeoSettings, createCmsSeoPlugin } from '@/features/seo/plugin';
 import { createInlineVisualEditorPlugin } from '@/features/inline-editor/plugin';
 import { createCmsPuckPlugin } from '@/features/puck/plugin';
 import { createLexicalEditor } from '@/fields/lexicalEditor';
 import { getDatabaseAdapter, runDatabasePreflight } from '@/db';
+import { wireBackupScheduleOnInit } from '@/lib/backups/scheduleStore';
+import { SiteSettings } from '@/globals/SiteSettings';
+import { SystemSettings } from '@/globals/SystemSettings';
 import { ThemeTokens } from '@/globals/ThemeTokens';
 import { registerBuiltInThemeManifest } from '@/lib/themes/scanner';
 import { editorialNewsroomManifest } from '@/themes/editorial-newsroom/theme.manifest';
@@ -69,11 +82,19 @@ export async function onInitLifecycle(args?: { payload?: unknown }): Promise<voi
   if (!process.env.VITEST) registerGracefulShutdownHandlers();
 }
 
-export function getBasePayloadConfig(): Pick<Config, 'db' | 'editor' | 'onInit' | 'secret' | 'sharp' | 'typescript'> {
+export function getBasePayloadConfig(): Pick<Config, 'db' | 'editor' | 'email' | 'onInit' | 'secret' | 'sharp' | 'typescript'> {
   return {
     db: getDatabaseAdapter(),
     editor: createLexicalEditor(),
-    onInit: (payload) => onInitLifecycle({ payload }),
+    email: createPayloadEmailAdapter(),
+    onInit: async (payload) => {
+      await onInitLifecycle({ payload });
+      // Built-in email drivers are lazy and need no credentials at boot. No payment driver is pre-registered.
+      registerDefaultEmailDrivers();
+      registerEmailJobHandler({ payload: payload as never });
+      // V1-M4: fail exhausted backup jobs, enqueue a due schedule slot, start the single schedule timer.
+      if (process.env.NEXT_PHASE !== 'phase-production-build') await wireBackupScheduleOnInit(payload);
+    },
     secret: resolvePayloadSecret(),
     sharp,
     typescript: { outputFile: path.resolve(dirname, 'payload-types.ts') },
@@ -82,6 +103,12 @@ export function getBasePayloadConfig(): Pick<Config, 'db' | 'editor' | 'onInit' 
 
 /** The seven V1-M1 core collections. Later milestones append their own. */
 export const CORE_COLLECTIONS = [Users, Media, Pages, Posts, AuditLogs, PendingApprovals, Jobs, TemplateRoutes];
+
+/** V1-M3 first-party collections. Plugin collections (forms, form-submissions) come from their plugins. */
+export const M3_COLLECTIONS = [NavigationMenus, SubscriptionTiers, Subscriptions, BillingEvents];
+
+/** V1-M4 Door 1 collections. Registration does not mount any admin route (see `MOUNTED_ADMIN_ROUTES`). */
+export const M4_COLLECTIONS = [CustomSchemas, CustomEntries, CustomEntryUniqueKeys, PluginRecords];
 
 export default buildConfig({
   ...getBasePayloadConfig(),
@@ -101,7 +128,7 @@ export default buildConfig({
       },
     },
   },
-  collections: applyPayloadLifecycleHooks(CORE_COLLECTIONS),
-  globals: [ThemeTokens],
-  plugins: [createCmsPuckPlugin(), createInlineVisualEditorPlugin()],
+  collections: applyPayloadLifecycleHooks([...CORE_COLLECTIONS, ...M3_COLLECTIONS, ...M4_COLLECTIONS]),
+  globals: [ThemeTokens, SiteSettings, SystemSettings, Header, Footer, SeoSettings, BillingSettings, EmailSettings],
+  plugins: [createCmsPuckPlugin(), createInlineVisualEditorPlugin(), createCmsFormsPlugin(), createCmsSeoPlugin()],
 });

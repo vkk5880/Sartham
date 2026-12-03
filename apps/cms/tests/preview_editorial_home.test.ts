@@ -142,7 +142,7 @@ describe('authorized editor and superadmin', () => {
       expect(findElements(homeTree, 'DockTargetMeta')[0].type).toBe(DockTargetMeta);
       const h = findElements(homeTree, 'Home')[0];
       expect(h.props).toMatchObject({ inlineEdit: true });
-      const homeTitles = [(h.props as { leadArticle?: { title: string } }).leadArticle?.title];
+      const homeTitles = [(h.props as { articles?: Array<{ title: string }> }).articles?.[0]?.title];
       expect(homeTitles).toContain(DRAFT_TITLE);
 
       const blogTree = (await PreviewBlogIndexPage({ searchParams: Promise.resolve({ page: '2', q: 'x' }) })) as ReactElement<{

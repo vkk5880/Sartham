@@ -207,11 +207,11 @@ function toIsoUtc(value: unknown): string {
 
 function parseTaxonomy(value: unknown): unknown[] {
   let list: unknown = value;
-  if (typeof list === 'string') {
+  if (typeof value === 'string') {
     try {
-      list = JSON.parse(list);
+      list = JSON.parse(value);
     } catch {
-      list = list.trim() === '' ? [] : [list];
+      list = value.trim() === '' ? [] : [value];
     }
   }
   return Array.isArray(list) ? list.slice(0, 50) : [];

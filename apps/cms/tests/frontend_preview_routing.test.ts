@@ -39,9 +39,11 @@ vi.mock('payload', () => ({
     find: async (args: Record<string, unknown>) => {
       state.calls.push('find');
       state.finds.push(args);
-      const slug = (args.where as { slug: { equals: string } }).slug.equals;
-      return { docs: state.docs[`${String(args.collection)}:${slug}`] ?? [] };
+      const slug = (args.where as { slug?: { equals?: string } } | undefined)?.slug?.equals;
+      const key = slug === undefined ? String(args.collection) : `${String(args.collection)}:${slug}`;
+      return { docs: state.docs[key] ?? [] };
     },
+    findGlobal: async () => ({}),
   }),
 }));
 
@@ -76,10 +78,19 @@ describe('preview plane sources', () => {
     expect(src).toContain('{/* slot:dock */}');
   });
 
-  it.each(['page.tsx', '[...slug]/page.tsx'])('%s imports extractUserRoles from @/lib/auth/access and keeps the dock-target marker', (name) => {
+  it.each(['page.tsx', '[...slug]/page.tsx'])('%s imports extractUserRoles from @/lib/auth/access and mounts DockTargetMeta', (name) => {
     const src = read(path.join(previewDir, '__preview', name));
     expect(src).toContain("extractUserRoles } from '@/lib/auth/access'");
-    expect(src).toContain('{/* slot:dock-target */}');
+    expect(src).toContain("DockTargetMeta } from '@/components/admin-shell/AdminFrontendDock'");
+    expect(src).toContain('<DockTargetMeta');
+  });
+
+  it('M2D editorial home page renders the editorial Home template and keeps the slug dock-target marker', () => {
+    const home = read(path.join(previewDir, '__preview', 'page.tsx'));
+    expect(home).toContain("@/themes/editorial-newsroom/templates/Home");
+    expect(home).toContain('data-preview-route="home"');
+    const slug = read(path.join(previewDir, '__preview', '[...slug]/page.tsx'));
+    expect(slug).toContain('{/* slot:dock-target */}');
   });
 
   it.each(canonical)('%5F_preview/%s is a thin re-export with dynamic = force-dynamic', (name) => {
@@ -169,31 +180,44 @@ describe('preview pages', () => {
     state.user = { id: 7, roles: [role] };
     state.draft = true;
     state.docs = {
-      'pages:home': [{ id: 1, title: 'Home draft' }],
+      'pages:home': [{ id: 1, title: 'Home draft', slug: 'home' }],
+      // M2D: the preview home renders the editorial Home template from the latest posts index.
+      posts: [{ id: 3, title: 'Post draft', slug: 'hello' }],
       'pages:about': [{ id: 2, title: 'About draft' }],
       'posts:hello': [{ id: 3, title: 'Post draft' }],
     };
     const home = await import('@/app/(frontend-preview)/__preview/page');
-    expect(renderToStaticMarkup(await home.default())).toContain('Home draft');
+    const homeHtml = renderToStaticMarkup(await home.default());
+    expect(homeHtml).toContain('data-preview-route="home"');
+    expect(homeHtml).toContain('data-slot="newsroom-home-template"');
+    expect(homeHtml).toContain('Post draft');
+    expect(homeHtml).not.toContain('data-slot="home-empty-state"');
+    await expect(home.generateMetadata()).resolves.toMatchObject({ title: 'Home draft' });
     const slug = await import('@/app/(frontend-preview)/__preview/[...slug]/page');
     const render = async (parts: string[]) =>
       renderToStaticMarkup(await slug.default({ params: Promise.resolve({ slug: parts }) }));
-    expect(await render(['about'])).toContain('About draft');
     expect(await render(['blog', 'hello'])).toContain('Post draft');
     expect(await render(['hello'])).toContain('Post draft');
-    expect(state.finds.length).toBeGreaterThan(0);
-    for (const args of state.finds) {
+    await expect(slug.generateMetadata({ params: Promise.resolve({ slug: ['about'] }) })).resolves.toMatchObject({
+      title: 'About draft',
+    });
+    const contentFinds = state.finds.filter((args) => args.collection === 'pages' || args.collection === 'posts');
+    expect(contentFinds.length).toBeGreaterThan(0);
+    for (const args of contentFinds) {
       expect(args.draft).toBe(true);
       expect(args.overrideAccess).toBe(false);
       expect(args.user).toEqual(state.user);
     }
+    for (const args of state.finds) expect(args.overrideAccess).toBe(false);
     expect(state.calls.indexOf('auth')).toBeLessThan(state.calls.indexOf('draftMode'));
   });
 
-  it('home shows an empty state when not seeded', async () => {
+  it('home shows the editorial empty state when not seeded', async () => {
     state.user = { id: 1, roles: ['editor'] };
     const home = await import('@/app/(frontend-preview)/__preview/page');
-    expect(renderToStaticMarkup(await home.default())).toContain('data-preview-empty="true"');
+    const html = renderToStaticMarkup(await home.default());
+    expect(html).toContain('data-preview-route="home"');
+    expect(html).toContain('data-slot="home-empty-state"');
   });
 
   it('missing slugs call notFound', async () => {

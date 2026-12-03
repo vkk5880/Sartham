@@ -20,8 +20,8 @@ vi.mock('@/themes/editorial-newsroom/partials/SearchTrigger', () => ({
   ),
 }))
 vi.mock('@/themes/editorial-newsroom/partials/MobileDrawer', () => ({
-  MobileDrawer: ({ links }: { links: unknown[] }) => (
-    <button type="button" data-slot="mobile-drawer" data-count={links.length} aria-label="Open navigation menu">
+  MobileDrawer: ({ items }: { items: unknown[] }) => (
+    <button type="button" data-slot="mobile-drawer" data-count={items.length} aria-label="Open navigation menu">
       menu
     </button>
   ),
@@ -91,11 +91,11 @@ describe('Header layouts', () => {
     expect(screen.queryByRole('link', { name: 'Bad' })).toBeNull()
   })
 
-  it('attaches no inline-edit attributes by default or when enabled (deferred to task 4.2)', () => {
+  it('attaches inline-edit attributes only when inlineEdit is enabled (task 4.2)', () => {
     const { container, rerender } = render(<Header navigation={navigation} />)
     expect(container.innerHTML).not.toContain('data-pve')
     rerender(<Header navigation={navigation} inlineEdit />)
-    expect(container.innerHTML).not.toContain('data-pve')
+    expect(container.innerHTML).toContain('data-pve')
   })
 })
 

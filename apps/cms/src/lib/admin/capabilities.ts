@@ -48,6 +48,22 @@ export const BUILTIN_ADMIN_FEATURES: Set<AdminFeatureFlag> = new Set<AdminFeatur
   'undo',
 ]);
 
+/**
+ * `/admin/custom/*` route flags whose page files are mounted. Data-layer registration alone never
+ * enables `schema-builder` or `custom-ext`, so the nav never links to an unmounted route.
+ */
+export const MOUNTED_ADMIN_ROUTES: Set<AdminFeatureFlag> = new Set<AdminFeatureFlag>([
+  // `/admin/custom/schema-builder` (V1-M4 4.2.5) and `/admin/custom/ext/[pluginId]` (V1-M4 4.1.8).
+  'schema-builder',
+  'custom-ext',
+  // `/admin/custom/backups` (V1-M4 4.4.5).
+  'backups',
+]);
+
+export function isAdminRouteMounted(flag: AdminFeatureFlag): boolean {
+  return MOUNTED_ADMIN_ROUTES.has(flag);
+}
+
 function slugOf(entry: SlugEntry): string | undefined {
   return entry && typeof entry.slug === 'string' ? entry.slug : undefined;
 }
@@ -99,11 +115,12 @@ export function getAdminCapabilities(payloadOrSource: PayloadCapabilitySource): 
   const builtin = (flag: AdminFeatureFlag): boolean => BUILTIN_ADMIN_FEATURES.has(flag);
   const hasSchemas = registeredCollections.has('_custom_schemas');
 
-  for (const flag of ['theme-customizer', 'themes', 'backups', 'undo', 'migrator'] as const) {
+  for (const flag of ['theme-customizer', 'themes', 'undo', 'migrator'] as const) {
     if (builtin(flag)) enabled.add(flag);
   }
+  if (builtin('backups') && isAdminRouteMounted('backups')) enabled.add('backups');
   for (const flag of ['schema-builder', 'custom-ext'] as const) {
-    if (builtin(flag) && hasSchemas) enabled.add(flag);
+    if (builtin(flag) && hasSchemas && isAdminRouteMounted(flag)) enabled.add(flag);
   }
   if (
     builtin('plugins') &&
