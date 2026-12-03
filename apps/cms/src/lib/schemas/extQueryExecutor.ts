@@ -338,10 +338,12 @@ async function findTarget(payload: Payload, schema: StoredCustomSchema, target: 
 export async function getEntry(payload: Payload, slug: string, target: TargetSelector, actor: ExtActor, select?: string[]): Promise<ExtEntryDto> {
   const schema = await loadCustomSchemaBySlug(payload, slug);
   assertAllowed(schema, 'read', actor);
+  const allowed = select ? allowedFieldNames(schema) : null;
+  const checked = select && allowed ? select.map((s) => checkField(s, allowed)) : undefined;
   const entry = await findTarget(payload, schema, target);
   if (!entry) throw new ExtQueryError(404, 'Not found.');
   if (!isPrivileged(actor) && (schema.status !== 'published' || entry.status !== 'published')) throw new ExtQueryError(404, 'Not found.');
-  return toDto(entry, select);
+  return toDto(entry, checked);
 }
 
 export async function createEntry(payload: Payload, slug: string, body: unknown, actor: ExtActor): Promise<ExtWriteResult> {

@@ -114,7 +114,7 @@ describe('compileCustomSchema', () => {
 
 describe('isSafeRegexPattern', () => {
   it('rejects ReDoS-prone, oversized and malformed patterns', () => {
-    for (const p of ['(a+)+', '([a-zA-Z]+)*', '(a|aa)+', 'a'.repeat(513), '[unclosed', '(abc']) {
+    for (const p of ['(a+)+', '([a-zA-Z]+)*', '(a|aa)+', 'a'.repeat(513), '[unclosed', '(abc', '(?=a)+', '(?!a)*', '.*.*', '[^x]+[^x]*', 'a*a*']) {
       expect(isSafeRegexPattern(p), p).toBe(false);
     }
   });
