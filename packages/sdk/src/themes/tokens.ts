@@ -171,6 +171,23 @@ export type ThemeTypography = z.infer<typeof ThemeTypographySchema>
 export type ThemeLayoutSettings = z.infer<typeof ThemeLayoutSettingsSchema>
 export type ThemeTokensPayload = z.infer<typeof ThemeTokensPayloadSchema>
 
+/**
+ * Parses a stored `theme-tokens` global document. The document also carries bookkeeping fields that are not
+ * tokens (`activeThemeVersion`, `activeThemeRevision`, `approvedThemeBundles`, `id`, timestamps), which the
+ * strict payload schema rejects. Only the schema keys are kept and `null` optionals are dropped; every token
+ * value is still validated strictly. Returns `null` when the document is not a valid token set.
+ */
+export function parseStoredThemeTokens(doc: unknown): ThemeTokensPayload | null {
+  if (typeof doc !== 'object' || doc === null || Array.isArray(doc)) return null
+  const source = doc as Record<string, unknown>
+  const picked: Record<string, unknown> = {}
+  for (const key of Object.keys(ThemeTokensPayloadSchema.shape)) {
+    if (Object.hasOwn(source, key) && source[key] !== null && source[key] !== undefined) picked[key] = source[key]
+  }
+  const parsed = ThemeTokensPayloadSchema.safeParse(picked)
+  return parsed.success ? parsed.data : null
+}
+
 /** One manifest setting declaration; only its default matters to the resolver. */
 export interface ManifestSettingEntry {
   default?: CustomSettingValue

@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { ThemeTokensPayloadSchema, type ThemeTokensPayload } from '@sartham/sdk/themes';
+import { parseStoredThemeTokens, type ThemeTokensPayload } from '@sartham/sdk/themes';
 import { CustomizerShell } from '@/components/theme-customizer/CustomizerShell';
 import { renderAdminCustomView, type RawRouteParams } from '@/lib/admin/renderAdminCustomView';
 import { THEME_PRESETS, DEFAULT_THEME_PRESET_ID } from '@/lib/themes/presets';
@@ -39,8 +39,7 @@ export default async function ThemeCustomizerAdminPage(props: ThemeCustomizerPag
           overrideAccess: false,
           user: user as never,
         });
-        const parsed = ThemeTokensPayloadSchema.safeParse(doc);
-        if (parsed.success) tokens = parsed.data;
+        tokens = parseStoredThemeTokens(doc) ?? tokens;
       } catch {
         // fall back to the default preset
       }
