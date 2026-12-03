@@ -88,7 +88,7 @@ describe('buildDirectoryListingsSeed', () => {
     for (const route of plan.templateRoutes) expect(RoutePolicySchema.safeParse(route.cacheMode).success).toBe(true);
     expect(ThemeTokensPayloadSchema.safeParse(plan.themeTokens).success).toBe(true);
     expect(plan.themeTokens.activeThemeSlug).toBe('editorial-newsroom');
-    expect(plan.themeTokens.presetId).toBe('minimal-saas');
+    expect(plan.themeTokens.presetId).toBe('warm-paper');
   });
 
   it('is deterministic', () => {

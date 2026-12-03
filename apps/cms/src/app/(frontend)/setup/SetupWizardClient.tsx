@@ -6,6 +6,7 @@ import * as React from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
 import {
   ARCHETYPE_METADATA,
@@ -541,26 +542,30 @@ export function SetupWizardClient({ cmsMode = 'visual' }: SetupWizardClientProps
               <Field name="tagline" value={tagline} onChange={setTagline} error={errors.tagline} />
               <Field name="siteUrl" value={siteUrl} onChange={setSiteUrl} error={errors.siteUrl} type="url" autoComplete="url" helper="Optional. For example https://example.com" />
               <div className="flex flex-col gap-1.5">
-                <label htmlFor={fieldId('presetId')} className="text-sm font-medium">
+                <span id={fieldId('presetId')} className="text-sm font-medium">
                   {FIELD_LABELS.presetId}
-                </label>
-                <select
-                  id={fieldId('presetId')}
+                </span>
+                <Select
                   name="presetId"
+                  items={SETUP_PRESET_IDS.map((id) => ({ value: id, label: PRESET_LABELS[id] }))}
                   value={presetId}
-                  aria-describedby="setup-preset-preview"
-                  onChange={(event) => {
+                  onValueChange={(value) => {
+                    if (!value) return
                     setPresetTouched(true)
-                    setPresetId(event.target.value as SetupPresetId)
+                    setPresetId(value as SetupPresetId)
                   }}
-                  className="h-9 rounded-md border border-input bg-background px-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                 >
-                  {SETUP_PRESET_IDS.map((id) => (
-                    <option key={id} value={id}>
-                      {PRESET_LABELS[id]}
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger aria-labelledby={fieldId('presetId')} aria-describedby="setup-preset-preview" data-testid="setup-preset-select" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {SETUP_PRESET_IDS.map((id) => (
+                      <SelectItem key={id} value={id}>
+                        {PRESET_LABELS[id]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
                 <div id="setup-preset-preview" data-testid="setup-preset-preview" className="flex items-center gap-2 text-xs text-muted-foreground">
                   <span>Preview:</span>
                   {(['background', 'foreground', 'primary', 'accent'] as const).map((token) => (

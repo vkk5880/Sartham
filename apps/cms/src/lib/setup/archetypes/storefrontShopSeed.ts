@@ -1,4 +1,5 @@
 import type { CustomSchemaDefinition } from '@sartham/sdk/schemas/customEntryContracts';
+import { ARCHETYPE_METADATA } from '@/lib/setup/contracts';
 import {
   SYMBOLIC_ADMIN_AUTHOR_REF,
   buildSeedThemeTokens,
@@ -138,12 +139,17 @@ const ROWS: readonly SeedTableRow[] = [
 export function buildStorefrontShopSeed(context: SeedBuildContext): ArchetypeSeedPlan {
   const siteName = context.siteName;
   const tagline = context.tagline?.trim() || 'A demo catalog you can make your own';
-  const presetId = context.presetId ?? 'warm-paper';
+  const presetId = context.presetId ?? ARCHETYPE_METADATA['storefront-shop'].defaultPresetId;
 
-  const gridItems = ROWS.map((row) => ({
-    title: `${String(row.data.title)} - ${liveToken('price', row.slug)}`,
-    description: `${String(row.data.description)} In stock: ${liveToken('stock', row.slug)}.`,
-    icon: 'star',
+  const tiers = ROWS.map((row) => ({
+    name: String(row.data.title),
+    price: liveToken('price', row.slug),
+    interval: '',
+    description: String(row.data.description),
+    highlighted: false,
+    features: [{ label: `In stock: ${liveToken('stock', row.slug)}` }],
+    ctaLabel: 'View product',
+    ctaHref: '/shop',
   }));
 
   const cartDrawer = {
@@ -168,12 +174,11 @@ export function buildStorefrontShopSeed(context: SeedBuildContext): ArchetypeSee
         mediaAlt: '',
       },
       {
-        blockType: 'feature-grid',
+        blockType: 'pricing-table',
         variant: 'mist',
         heading: 'Products',
-        description: `Starter price ${liveToken('price')}, ${liveToken('stock')} in stock.`,
-        columns: '3',
-        items: gridItems,
+        subheading: `Starter price ${liveToken('price')}, ${liveToken('stock')} in stock.`,
+        tiers,
       },
     ],
     puckData: seedPuckData(
@@ -188,12 +193,11 @@ export function buildStorefrontShopSeed(context: SeedBuildContext): ArchetypeSee
           mediaUrl: '',
           mediaAlt: '',
         }),
-        seedPuckItem('FeatureGrid', 'shop-grid', {
+        seedPuckItem('PricingTable', 'shop-pricing', {
           variant: 'mist',
           heading: 'Products',
-          description: `Starter price ${liveToken('price')}, ${liveToken('stock')} in stock.`,
-          columns: '3',
-          items: gridItems,
+          subheading: `Starter price ${liveToken('price')}, ${liveToken('stock')} in stock.`,
+          tiers,
         }),
       ],
       {
