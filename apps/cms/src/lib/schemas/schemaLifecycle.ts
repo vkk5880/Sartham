@@ -148,6 +148,7 @@ function toStored(doc: Record<string, unknown>): StoredCustomSchema {
     id: doc.id as string | number,
     slug: String(doc.slug),
     label: doc.label as string | undefined,
+    singularLabel: (doc.singularLabel as string | null | undefined) ?? null,
     description: (doc.description as string | null | undefined) ?? undefined,
     storageEngine: String(doc.storageEngine ?? 'jsonb'),
     ownerKind: doc.ownerKind as string | undefined,
@@ -187,6 +188,7 @@ function definitionData(def: CustomSchemaDefinition): Record<string, unknown> {
   return {
     slug: def.slug,
     label: def.label,
+    singularLabel: def.singularLabel ?? null,
     description: def.description,
     storageEngine: def.storageEngine,
     ownerKind: def.ownerKind,
@@ -210,6 +212,7 @@ function sameDefinition(existing: StoredCustomSchema, def: CustomSchemaDefinitio
     (existing.description ?? '') === (def.description ?? '') &&
     canonical(existing.indexes ?? null) === canonical(def.indexes ?? null) &&
     (existing.label ?? '') === (def.label ?? '') &&
+    (existing.singularLabel ?? '') === (def.singularLabel ?? '') &&
     (existing.puckTemplateSlug ?? null) === (def.puckTemplateSlug ?? null) &&
     (existing.liveSlotTemplate ?? null) === (def.liveSlotTemplate ?? null)
   );

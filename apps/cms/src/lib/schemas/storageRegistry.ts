@@ -42,6 +42,7 @@ export interface StoredCustomSchema {
   id: string | number;
   slug: string;
   label?: string;
+  singularLabel?: string | null;
   description?: string | null;
   storageEngine: string;
   ownerKind?: string;
