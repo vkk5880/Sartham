@@ -229,3 +229,15 @@ func BenchmarkRouteTree(b *testing.B) {
 		tree.Match(r)
 	}
 }
+
+func TestRouteStoreCoalescesNullColumns(t *testing.T) {
+	path, _ := newRoutesDB(t, `INSERT INTO template_routes VALUES (1,'/blog/*',NULL,NULL)`)
+	tree := NewRouteTree()
+	store := NewRouteStore(tree, NewSQLiteRouteSource(path))
+	if err := store.Reload(context.Background()); err != nil {
+		t.Fatalf("NULL cache_mode/ttl_seconds must use defaults: %v", err)
+	}
+	if d := tree.Match(routeReq("GET", "/blog/x", nil)); d.Action != ActionServeFromCache || d.TTLSeconds != 86400 {
+		t.Fatalf("defaults not applied: %+v", d)
+	}
+}
