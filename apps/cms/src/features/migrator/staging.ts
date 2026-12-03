@@ -42,6 +42,8 @@ const CENTRAL_FIXED_LENGTH = 46;
 const LOCAL_FIXED_LENGTH = 30;
 const S_IFMT = 0o170000;
 const S_IFLNK = 0o120000;
+/** Special files (block, char, fifo, socket) have no business in a WXR archive. */
+const REJECTED_SPECIAL_MODES: ReadonlySet<number> = new Set([S_IFLNK, 0o060000, 0o020000, 0o010000, 0o140000]);
 
 // eslint-disable-next-line no-control-regex
 const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
@@ -309,7 +311,6 @@ async function readCentralDirectory(handle: fs.promises.FileHandle, fileSize: nu
     if (cursor + CENTRAL_FIXED_LENGTH > directory.length || directory.readUInt32LE(cursor) !== CENTRAL_SIGNATURE) {
       throw new MigratorStagingError('UNSUPPORTED_ARCHIVE', 'The archive directory is invalid.');
     }
-    const versionMadeBy = directory.readUInt16LE(cursor + 4);
     const flags = directory.readUInt16LE(cursor + 8);
     const method = directory.readUInt16LE(cursor + 10);
     const compressedSize = directory.readUInt32LE(cursor + 20);
@@ -332,9 +333,9 @@ async function readCentralDirectory(handle: fs.promises.FileHandle, fileSize: nu
     if (compressedSize === 0xffffffff || uncompressedSize === 0xffffffff || localHeaderOffset === 0xffffffff) {
       throw new MigratorStagingError('UNSUPPORTED_ARCHIVE', 'Zip64 archives are not supported.');
     }
-    const hostSystem = versionMadeBy >> 8;
-    if (hostSystem === 3 && ((externalAttributes >>> 16) & S_IFMT) === S_IFLNK) {
-      throw new MigratorStagingError('ZIP_SLIP', 'The archive contains a symbolic link.');
+    // The unix mode lives in the high 16 bits whatever the host byte says: a forged host byte must not hide a link.
+    if (REJECTED_SPECIAL_MODES.has((externalAttributes >>> 16) & S_IFMT)) {
+      throw new MigratorStagingError('ZIP_SLIP', 'The archive contains a symbolic link or special file.');
     }
     if (method !== 0 && method !== 8) {
       throw new MigratorStagingError('UNSUPPORTED_ARCHIVE', 'The archive uses an unsupported compression method.');

@@ -71,6 +71,9 @@ async function stage(xml: string, name = `import-${++seq}.xml`): Promise<string>
 
 const stagedExists = async (name: string): Promise<boolean> => fs.existsSync(path.join(await ensureMigratorStagingDir(), name));
 
+/** Public address for every host: the SSRF guard resolves names before `ssrfFetch` is called. */
+const publicDns = async () => [{ address: '93.184.216.34', family: 4 }];
+
 function mediaFetch(log: string[] = []): typeof fetch {
   return (async (input: unknown) => {
     const url = String(input);
@@ -236,14 +239,14 @@ describe('WXR import job', () => {
       { id: 8, type: 'event', slug: 'unmapped' },
       { id: 9, type: 'nav_menu_item', slug: 'menu-1' },
       { id: 10, type: 'attachment', slug: 'photo', attachment: 'https://cdn.example.test/photo.png' },
-      { id: 11, type: 'post', slug: '../evil' }, // dropped by the parser
+      { id: 11, type: 'post', slug: '../evil' }, // the parser normalizes an unsafe slug to `evil` (it never keeps path characters)
     ];
     const name = await stage(wxr(items));
     const config = { sourceType: 'wxr' as const, stagingFilePath: name, cptMappings: { job_listing: 'listings' }, downloadMedia: true, createRedirects: true };
     const { jobId } = await enqueueMigratorJob(h.payload, config);
 
     const before = await schemaSnapshot();
-    const { result, writes } = await recordWrites(() => runMigratorJobAttempt({ payload: h.payload, batchSize: 4, ssrfFetch: mediaFetch(log) }));
+    const { result, writes } = await recordWrites(() => runMigratorJobAttempt({ payload: h.payload, batchSize: 4, ssrfFetch: mediaFetch(log), dnsLookup: publicDns as never }));
     const after = await schemaSnapshot();
 
     expect(result.status).toBe('completed');
@@ -252,7 +255,7 @@ describe('WXR import job', () => {
     expect(after).toBe(before); // zero DDL: no CREATE/ALTER/DROP touched sqlite_master
 
     const postDocs = await docs('posts');
-    expect(postDocs.map((p) => p.slug).sort()).toEqual(['blocked-media', 'draft-post', 'hello']);
+    expect(postDocs.map((p) => p.slug).sort()).toEqual(['blocked-media', 'draft-post', 'evil', 'hello']);
     expect(postDocs.find((p) => p.slug === 'hello')?._status).toBe('published');
     expect(postDocs.find((p) => p.slug === 'draft-post')?._status).toBe('draft');
     expect(postDocs.find((p) => p.slug === 'hello')?.featuredImage).toBeTruthy();
@@ -279,7 +282,7 @@ describe('WXR import job', () => {
 
     const media = await docs('media');
     expect(media.length).toBe(2); // hero.png (post) + photo.png (attachment item); missing and blocked ones are warnings
-    expect(result.checkpoint).toMatchObject({ sourceType: 'wxr', processedCount: 6, redirectCount: 6, mediaCount: 2 });
+    expect(result.checkpoint).toMatchObject({ sourceType: 'wxr', processedCount: 7, redirectCount: 7, mediaCount: 2 });
     expect(result.checkpoint.skippedCount).toBeGreaterThanOrEqual(3); // unmapped CPT, menu item, reserved page
     const warnings = result.checkpoint.warnings ?? [];
     expect(warnings.some((w) => /media/.test(w))).toBe(true);
@@ -298,13 +301,13 @@ describe('WXR import job', () => {
     expect(purge).toHaveBeenCalledWith(expect.objectContaining({ mode: 'version_bump', reason: 'wp_migrator_complete' }));
     const audit = (await docs('audit-logs')).filter((a) => a.entityCollection === 'wp-migrator');
     expect(audit).toHaveLength(1);
-    expect(audit[0]!.diffJson).toMatchObject({ kind: 'wp_migrator_summary', processedCount: 6 });
+    expect(audit[0]!.diffJson).toMatchObject({ kind: 'wp_migrator_summary', processedCount: 7 });
     expect(JSON.stringify(audit[0])).not.toContain('Body of');
     expect(await stagedExists(name)).toBe(false);
 
     const row = await jobRow(jobId);
     expect(row.status).toBe('completed');
-    expect(row.checkpointJson.processedCount).toBe(6);
+    expect(row.checkpointJson.processedCount).toBe(7);
     expect(row.leaseToken ?? null).toBeNull();
   }, 30_000);
 
@@ -313,7 +316,7 @@ describe('WXR import job', () => {
     const name = await stage(wxr([{ id: 1, type: 'post', slug: 'nomedia', content: '<img src="https://cdn.example.test/a.png">' }, { id: 2, type: 'attachment', slug: 'att', attachment: 'https://cdn.example.test/b.png' }]));
     await enqueueMigratorJob(h.payload, { sourceType: 'wxr', stagingFilePath: name, downloadMedia: false, createRedirects: false });
     const mediaBefore = (await docs('media')).length;
-    const result = await runMigratorJobAttempt({ payload: h.payload, ssrfFetch: mediaFetch(log) });
+    const result = await runMigratorJobAttempt({ payload: h.payload, ssrfFetch: mediaFetch(log), dnsLookup: publicDns as never });
     expect(result.status).toBe('completed');
     expect(log).toEqual([]);
     expect((await docs('media')).length).toBe(mediaBefore);
@@ -566,6 +569,7 @@ describe('REST import job', () => {
     const first = await runMigratorJobAttempt({
       payload: h.payload,
       ssrfFetch: rest,
+      dnsLookup: publicDns as never,
       isQuiescing: () => stop,
       onBatchCommitted: () => {
         stop = true;
@@ -577,7 +581,7 @@ describe('REST import job', () => {
     expect((await jobRow(jobId)).checkpointJson).toMatchObject({ wpPostType: 'posts', wpPage: 2 });
     calls.length = 0;
 
-    const second = await runMigratorJobAttempt({ payload: h.payload, ssrfFetch: rest });
+    const second = await runMigratorJobAttempt({ payload: h.payload, ssrfFetch: rest, dnsLookup: publicDns as never });
     expect(second.status).toBe('completed');
     expect(calls.filter((c) => c === 'posts?page=1')).toHaveLength(0);
     expect(calls).toContain('posts?page=2');

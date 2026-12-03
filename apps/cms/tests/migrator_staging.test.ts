@@ -299,6 +299,24 @@ describe('validateZipArchiveEntries', () => {
     await expect(validateZipArchiveEntries(regular)).resolves.toHaveLength(1);
   });
 
+  it('rejects symlinks and special files whatever the host byte says', async () => {
+    const cases: Array<[string, number | undefined, number]> = [
+      ['dos host (0) + symlink', 0, 0o120777],
+      ['unix host (3) + symlink', 3, 0o120777],
+      ['other host (19) + symlink', 19, 0o120644],
+      ['dos host + block device', 0, 0o060644],
+      ['unix host + char device', 3, 0o020644],
+      ['dos host + fifo', 0, 0o010644],
+      ['unix host + socket', 3, 0o140644],
+    ];
+    for (const [label, hostSystem, unixMode] of cases) {
+      const file = writeZip(buildZip([{ name: 'ok.xml', data: WXR }, { name: 'odd.xml', data: Buffer.from('/etc/passwd'), hostSystem, unixMode }]), 'special.zip');
+      expect(await code(validateZipArchiveEntries(file)), label).toBe('ZIP_SLIP');
+    }
+    const dosRegular = writeZip(buildZip([{ name: 'ok.xml', data: WXR, hostSystem: 0, unixMode: 0o100644 }]), 'dosregular.zip');
+    await expect(validateZipArchiveEntries(dosRegular)).resolves.toHaveLength(1);
+  });
+
   it('rejects encrypted entries', async () => {
     const file = writeZip(buildZip([{ name: 'secret.xml', data: WXR, flags: 0x1 }]));
     expect(await code(validateZipArchiveEntries(file))).toBe('UNSUPPORTED_ARCHIVE');
