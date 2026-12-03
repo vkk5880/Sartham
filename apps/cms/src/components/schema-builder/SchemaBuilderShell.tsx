@@ -28,7 +28,7 @@ export interface SchemaBuilderShellProps {
 type Conflict = { currentSchemaVersion?: number; message: string }
 type Published = { door2Url: string; door3Url: string; slug: string }
 
-const DEFINITION_KEYS = ['slug', 'label', 'description', 'storageEngine', 'ownerKind', 'ownerId', 'fields', 'rbacRules', 'indexes', 'puckTemplateSlug', 'liveSlotTemplate'] as const
+const DEFINITION_KEYS = ['slug', 'label', 'singularLabel', 'description', 'storageEngine', 'ownerKind', 'ownerId', 'fields', 'rbacRules', 'indexes', 'puckTemplateSlug', 'liveSlotTemplate'] as const
 
 function toDefinition(s: Partial<SchemaBuilderSchema>): CustomSchemaDefinition {
   const out: Record<string, unknown> = {}
@@ -37,6 +37,20 @@ function toDefinition(s: Partial<SchemaBuilderSchema>): CustomSchemaDefinition {
     if (value !== undefined && value !== null && value !== '') out[key] = value
   }
   return { ...createDefaultSchemaDefinition(), ...out } as CustomSchemaDefinition
+}
+
+/** Derives a blank singularLabel from the plural label (trailing "ies" -> "y", then a single trailing "s"). */
+export function deriveSingularLabel(label: string): string {
+  const t = label.trim()
+  if (/[^aeiou]ies$/i.test(t)) return t.slice(0, -3) + (t.endsWith('S') ? 'Y' : 'y')
+  if (/[^s]s$/i.test(t)) return t.slice(0, -1)
+  return t
+}
+
+function withSingularLabel(d: CustomSchemaDefinition): CustomSchemaDefinition {
+  if (d.singularLabel?.trim()) return d
+  const derived = deriveSingularLabel(d.label ?? '')
+  return derived ? { ...d, singularLabel: derived } : d
 }
 
 export function SchemaBuilderShell({ schemas: initialSchemas, publishUrl = '/api/admin/schemas/publish', schemasApiUrl = '/api/_custom_schemas', fetchImpl }: SchemaBuilderShellProps) {
@@ -71,7 +85,7 @@ export function SchemaBuilderShell({ schemas: initialSchemas, publishUrl = '/api
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ schema: draft, ...(editing && version !== undefined ? { expectedSchemaVersion: version } : {}) }),
+        body: JSON.stringify({ schema: withSingularLabel(draft), ...(editing && version !== undefined ? { expectedSchemaVersion: version } : {}) }),
       })
       const body = (await res.json().catch(() => ({}))) as {
         error?: string
@@ -162,7 +176,7 @@ export function SchemaBuilderShell({ schemas: initialSchemas, publishUrl = '/api
           storageEngine={draft.storageEngine}
           availableSchemaSlugs={publishedSlugs.filter((s) => s !== draft.slug)}
           onChange={(fields) => setDraft((d) => ({ ...d, fields }))}
-          renderValidation={(field: CustomFieldDefinition, update) => <ValidationRules field={field} onChange={(validation) => update({ validation })} />}
+          renderValidation={(field: CustomFieldDefinition, update) => <ValidationRules key={field.name} field={field} onChange={(validation) => update({ validation })} />}
         />
         {errors.length > 0 ? (
           <ul role="alert" className="text-sm text-destructive">

@@ -25,6 +25,7 @@ const IMMUTABLE_FIELDS = ['slug', 'storageEngine', 'ownerKind', 'ownerId'] as co
 const DEFINITION_KEYS = [
   'slug',
   'label',
+  'singularLabel',
   'description',
   'storageEngine',
   'ownerKind',
@@ -258,6 +259,7 @@ export const CustomSchemas: CollectionConfig = {
   fields: [
     { name: 'slug', type: 'text', required: true, unique: true, index: true },
     { name: 'label', type: 'text', required: true },
+    { name: 'singularLabel', type: 'text' },
     { name: 'description', type: 'textarea' },
     { name: 'storageEngine', type: 'text', required: true, defaultValue: 'jsonb', validate: validateStorageEngineField },
     {

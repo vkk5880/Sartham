@@ -146,6 +146,13 @@ const IdControl: DynamicFieldControl = ({ id, field, value, onChange }) => {
 const JsonControl: DynamicFieldControl = ({ id, value, onChange, invalid }) => {
   const [text, setText] = React.useState(() => (value === undefined ? '' : JSON.stringify(value, null, 2)))
   const [bad, setBad] = React.useState(false)
+  const lastEmitted = React.useRef<unknown>(value)
+  React.useEffect(() => {
+    if (Object.is(value, lastEmitted.current)) return
+    lastEmitted.current = value
+    setText(value === undefined || value === null ? '' : JSON.stringify(value, null, 2))
+    setBad(false)
+  }, [value])
   return (
     <textarea
       id={id}
@@ -156,11 +163,14 @@ const JsonControl: DynamicFieldControl = ({ id, value, onChange, invalid }) => {
         setText(e.target.value)
         if (e.target.value.trim() === '') {
           setBad(false)
+          lastEmitted.current = null
           onChange(null)
           return
         }
         try {
-          onChange(JSON.parse(e.target.value))
+          const parsed = JSON.parse(e.target.value)
+          lastEmitted.current = parsed
+          onChange(parsed)
           setBad(false)
         } catch {
           setBad(true)
@@ -391,6 +401,7 @@ export function DynamicEntryManager({ schema, initialEntries, apiBase = '/api/ex
             <DialogDescription>Fields are validated by the schema on save.</DialogDescription>
           </DialogHeader>
           <form
+            key={mode?.kind === 'edit' ? mode.entry.id : 'new'}
             className="flex flex-col gap-3"
             onSubmit={(e) => {
               e.preventDefault()

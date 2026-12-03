@@ -178,6 +178,7 @@ export interface CustomFieldDefinition {
   type: string
   label?: string
   description?: string
+  placeholder?: string
   required?: boolean
   defaultValue?: unknown
   options?: CustomFieldOption[]
@@ -217,6 +218,7 @@ export const CustomFieldDefinitionSchema: z.ZodType<CustomFieldDefinition> = z.l
       type: CustomFieldTypeIdSchema,
       label: z.string().max(200).optional(),
       description: z.string().max(1000).optional(),
+      placeholder: z.string().max(200).optional(),
       required: z.boolean().optional(),
       defaultValue: z.unknown().optional(),
       options: z.array(CustomFieldOptionSchema).max(MAX_CUSTOM_FIELD_OPTIONS).optional(),
@@ -264,6 +266,7 @@ export const CustomFieldDefinitionSchema: z.ZodType<CustomFieldDefinition> = z.l
 export interface CustomSchemaDefinition {
   slug: string
   label: string
+  singularLabel?: string
   description?: string
   storageEngine: string
   ownerKind: 'user' | 'plugin' | 'system'
@@ -280,6 +283,7 @@ export const CustomSchemaDefinitionSchema: z.ZodType<CustomSchemaDefinition> = z
   .strictObject({
     slug: CustomSchemaSlugSchema,
     label: z.string().min(1).max(200),
+    singularLabel: z.string().max(200).optional(),
     description: z.string().max(2000).optional(),
     storageEngine: StorageEngineSchema,
     ownerKind: CustomSchemaOwnerKindSchema.default('user'),

@@ -286,6 +286,20 @@ export function FieldEditor({ fields, onChange, storageEngine = 'jsonb', availab
               </div>
 
               <div className="flex flex-col gap-1">
+                <label htmlFor={`${ids}-description`} className="text-sm font-medium">
+                  Help text
+                </label>
+                <Input id={`${ids}-description`} value={selected.description ?? ''} onChange={(e) => update(selected._uiKey, { description: e.target.value || undefined })} />
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <label htmlFor={`${ids}-placeholder`} className="text-sm font-medium">
+                  Placeholder
+                </label>
+                <Input id={`${ids}-placeholder`} value={selected.placeholder ?? ''} onChange={(e) => update(selected._uiKey, { placeholder: e.target.value || undefined })} />
+              </div>
+
+              <div className="flex flex-col gap-1">
                 <span id={`${ids}-type`} className="text-sm font-medium">
                   Field type
                 </span>
