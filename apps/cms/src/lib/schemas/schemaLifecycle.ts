@@ -440,8 +440,41 @@ async function runLocked<T>(slug: string, payload: Payload, options: LifecycleOp
 // Public API
 // ---------------------------------------------------------------------------
 
-/** Creates or updates a schema and forces `status: 'published'`. */
-export async function publishSchema(payload: Payload, input: PublishSchemaInput): Promise<SchemaLifecycleResult> {
+/** Single-object input documented in m4/OUTPUTS.md (Task 4.1.6). `schema` is the definition. */
+export interface PublishSchemaObjectInput extends LifecycleOptions {
+  payload: Payload;
+  schema: unknown;
+  expectedSchemaVersion?: number;
+}
+export type EvolveSchemaObjectInput = PublishSchemaObjectInput;
+
+/** Result documented in m4/OUTPUTS.md (Task 4.1.6). `purged` is `null` because purges are scheduled after commit. */
+export interface SchemaLifecycleOutput {
+  operation: 'created' | 'updated' | 'archived';
+  schema: StoredCustomSchema;
+  storage: { executedStatements: number; storageEngine: string; tableName: string | null; statements: string[] };
+  purged: null;
+}
+
+function toLifecycleOutput(result: SchemaLifecycleResult): SchemaLifecycleOutput {
+  return {
+    operation: result.created ? 'created' : 'updated',
+    schema: result.schema,
+    storage: {
+      executedStatements: result.storage.statements.length,
+      storageEngine: result.storage.engine,
+      tableName: result.storage.engine === 'table' ? getDynamicTableName(result.schema.slug) : null,
+      statements: result.storage.statements,
+    },
+    purged: null,
+  };
+}
+
+function isObjectInput(value: unknown): value is PublishSchemaObjectInput {
+  return typeof value === 'object' && value !== null && 'payload' in value && 'schema' in value && !('definition' in value);
+}
+
+async function publishWithPayload(payload: Payload, input: PublishSchemaInput): Promise<SchemaLifecycleResult> {
   const def = parseDefinition(input.definition);
   getStorageEngineDriver(def.storageEngine);
   const result = await runLocked(def.slug, payload, input, () => applyRevision(payload, def, input));
@@ -449,13 +482,47 @@ export async function publishSchema(payload: Payload, input: PublishSchemaInput)
   return result;
 }
 
-/** Updates an existing schema. Only non-destructive storage changes are allowed. */
-export async function evolveSchema(payload: Payload, input: PublishSchemaInput): Promise<SchemaLifecycleResult> {
+async function evolveWithPayload(payload: Payload, input: PublishSchemaInput): Promise<SchemaLifecycleResult> {
   const def = parseDefinition(input.definition);
   getStorageEngineDriver(def.storageEngine);
   const result = await runLocked(def.slug, payload, input, () => applyRevision(payload, def, { ...input, requireExisting: true }));
   if (!result.unchanged) afterCommit(payload, result.schema, input.purgeReason ?? 'schema_evolved', input);
   return result;
+}
+
+/**
+ * Creates or updates a schema and forces `status: 'published'`.
+ * Call as `publishSchema({ payload, schema, ... })` for the documented `SchemaLifecycleOutput`,
+ * or as `publishSchema(payload, { definition, ... })` for the internal `SchemaLifecycleResult`.
+ */
+export function publishSchema(input: PublishSchemaObjectInput): Promise<SchemaLifecycleOutput>;
+export function publishSchema(payload: Payload, input: PublishSchemaInput): Promise<SchemaLifecycleResult>;
+export async function publishSchema(
+  first: Payload | PublishSchemaObjectInput,
+  second?: PublishSchemaInput,
+): Promise<SchemaLifecycleResult | SchemaLifecycleOutput> {
+  if (second === undefined && isObjectInput(first)) {
+    const { payload, schema, ...rest } = first;
+    return toLifecycleOutput(await publishWithPayload(payload, { ...rest, definition: schema }));
+  }
+  return publishWithPayload(first as Payload, second as PublishSchemaInput);
+}
+
+/**
+ * Updates an existing schema. Only non-destructive storage changes are allowed.
+ * Accepts the same two call forms as `publishSchema`.
+ */
+export function evolveSchema(input: EvolveSchemaObjectInput): Promise<SchemaLifecycleOutput>;
+export function evolveSchema(payload: Payload, input: PublishSchemaInput): Promise<SchemaLifecycleResult>;
+export async function evolveSchema(
+  first: Payload | EvolveSchemaObjectInput,
+  second?: PublishSchemaInput,
+): Promise<SchemaLifecycleResult | SchemaLifecycleOutput> {
+  if (second === undefined && isObjectInput(first)) {
+    const { payload, schema, ...rest } = first;
+    return toLifecycleOutput(await evolveWithPayload(payload, { ...rest, definition: schema }));
+  }
+  return evolveWithPayload(first as Payload, second as PublishSchemaInput);
 }
 
 /** Sets `archived` and renames `ext_<slug>` aside. Never drops a table. */

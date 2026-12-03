@@ -2,14 +2,14 @@ import { MigrateUpArgs, MigrateDownArgs, sql } from '@payloadcms/db-postgres'
 
 export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   await db.execute(sql`
-  CREATE TYPE "public"."enum_template_routes_cache_mode" AS ENUM('public_cached', 'complete_ssr', 'always_bypass');
-  CREATE TYPE "public"."enum_theme_tokens_typography_typeset_size" AS ENUM('sm', 'base', 'lg');
-  CREATE TYPE "public"."enum_theme_tokens_typography_typeset_leading" AS ENUM('snug', 'normal', 'relaxed');
-  CREATE TYPE "public"."enum_theme_tokens_layout_settings_color_scheme" AS ENUM('auto', 'light', 'dark');
-  CREATE TYPE "public"."enum_theme_tokens_layout_settings_navigation_layout" AS ENUM('inline', 'stacked', 'centered');
-  CREATE TYPE "public"."enum_theme_tokens_layout_settings_feed_layout" AS ENUM('magazine', 'grid', 'list');
-  CREATE TYPE "public"."enum_theme_tokens_layout_settings_post_layout" AS ENUM('post-banner', 'post-classic', 'post-simple');
-  CREATE TYPE "public"."enum_theme_tokens_layout_settings_layout_width" AS ENUM('boxed', 'wide', 'full');
+  CREATE TYPE "enum_template_routes_cache_mode" AS ENUM('public_cached', 'complete_ssr', 'always_bypass');
+  CREATE TYPE "enum_theme_tokens_typography_typeset_size" AS ENUM('sm', 'base', 'lg');
+  CREATE TYPE "enum_theme_tokens_typography_typeset_leading" AS ENUM('snug', 'normal', 'relaxed');
+  CREATE TYPE "enum_theme_tokens_layout_settings_color_scheme" AS ENUM('auto', 'light', 'dark');
+  CREATE TYPE "enum_theme_tokens_layout_settings_navigation_layout" AS ENUM('inline', 'stacked', 'centered');
+  CREATE TYPE "enum_theme_tokens_layout_settings_feed_layout" AS ENUM('magazine', 'grid', 'list');
+  CREATE TYPE "enum_theme_tokens_layout_settings_post_layout" AS ENUM('post-banner', 'post-classic', 'post-simple');
+  CREATE TYPE "enum_theme_tokens_layout_settings_layout_width" AS ENUM('boxed', 'wide', 'full');
   CREATE TABLE "template_routes" (
   	"id" serial PRIMARY KEY NOT NULL,
   	"route_pattern" varchar NOT NULL,
@@ -62,8 +62,8 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   CREATE INDEX "template_routes_created_at_idx" ON "template_routes" USING btree ("created_at");
   CREATE INDEX "puck_templates_updated_at_idx" ON "puck_templates" USING btree ("updated_at");
   CREATE INDEX "puck_templates_created_at_idx" ON "puck_templates" USING btree ("created_at");
-  ALTER TABLE "payload_locked_documents_rels" ADD CONSTRAINT "payload_locked_documents_rels_template_routes_fk" FOREIGN KEY ("template_routes_id") REFERENCES "public"."template_routes"("id") ON DELETE cascade ON UPDATE no action;
-  ALTER TABLE "payload_locked_documents_rels" ADD CONSTRAINT "payload_locked_documents_rels_puck_templates_fk" FOREIGN KEY ("puck_templates_id") REFERENCES "public"."puck_templates"("id") ON DELETE cascade ON UPDATE no action;
+  ALTER TABLE "payload_locked_documents_rels" ADD CONSTRAINT "payload_locked_documents_rels_template_routes_fk" FOREIGN KEY ("template_routes_id") REFERENCES "template_routes"("id") ON DELETE cascade ON UPDATE no action;
+  ALTER TABLE "payload_locked_documents_rels" ADD CONSTRAINT "payload_locked_documents_rels_puck_templates_fk" FOREIGN KEY ("puck_templates_id") REFERENCES "puck_templates"("id") ON DELETE cascade ON UPDATE no action;
   CREATE INDEX "payload_locked_documents_rels_template_routes_id_idx" ON "payload_locked_documents_rels" USING btree ("template_routes_id");
   CREATE INDEX "payload_locked_documents_rels_puck_templates_id_idx" ON "payload_locked_documents_rels" USING btree ("puck_templates_id");`)
 }
@@ -84,12 +84,12 @@ export async function down({ db, payload, req }: MigrateDownArgs): Promise<void>
   DROP INDEX "payload_locked_documents_rels_puck_templates_id_idx";
   ALTER TABLE "payload_locked_documents_rels" DROP COLUMN "template_routes_id";
   ALTER TABLE "payload_locked_documents_rels" DROP COLUMN "puck_templates_id";
-  DROP TYPE "public"."enum_template_routes_cache_mode";
-  DROP TYPE "public"."enum_theme_tokens_typography_typeset_size";
-  DROP TYPE "public"."enum_theme_tokens_typography_typeset_leading";
-  DROP TYPE "public"."enum_theme_tokens_layout_settings_color_scheme";
-  DROP TYPE "public"."enum_theme_tokens_layout_settings_navigation_layout";
-  DROP TYPE "public"."enum_theme_tokens_layout_settings_feed_layout";
-  DROP TYPE "public"."enum_theme_tokens_layout_settings_post_layout";
-  DROP TYPE "public"."enum_theme_tokens_layout_settings_layout_width";`)
+  DROP TYPE "enum_template_routes_cache_mode";
+  DROP TYPE "enum_theme_tokens_typography_typeset_size";
+  DROP TYPE "enum_theme_tokens_typography_typeset_leading";
+  DROP TYPE "enum_theme_tokens_layout_settings_color_scheme";
+  DROP TYPE "enum_theme_tokens_layout_settings_navigation_layout";
+  DROP TYPE "enum_theme_tokens_layout_settings_feed_layout";
+  DROP TYPE "enum_theme_tokens_layout_settings_post_layout";
+  DROP TYPE "enum_theme_tokens_layout_settings_layout_width";`)
 }

@@ -104,12 +104,16 @@ export function installPublicHtmlCspResponseHook(target: ResponseProto = ServerR
         }
         args = args.slice(0, -1);
         if (typeof args[0] === 'number') this.statusCode = args[0];
+        // `writeHead` normally uses its own message. Keep a custom one on the response so every later
+        // `originalWriteHead(status)` call (unbuffered here, or after a buffered flush) still sends it.
+        if (typeof args[1] === 'string') this.statusMessage = args[1];
         state.buffering = shouldBuffer(this);
         if (!state.buffering) return originalWriteHead.call(this, this.statusCode);
       }
     }
     if (!state.buffering) return originalWriteHead.apply(this, args);
     if (typeof args[0] === 'number') this.statusCode = args[0];
+    if (typeof args[1] === 'string') this.statusMessage = args[1];
     state.status = this.statusCode;
     return this;
   };

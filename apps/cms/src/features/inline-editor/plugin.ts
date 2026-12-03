@@ -36,8 +36,8 @@ export interface CreateInlineVisualEditorPluginOptions {
 }
 
 /** `true` when the user may use the inline editor (`superadmin` or `editor`). */
-export function canAccessInlineEditor(user: unknown): boolean {
-  return extractUserRoles(user).some((role) => role === 'superadmin' || role === 'editor')
+export function canAccessInlineEditor({ req }: { req: { user?: unknown } }): boolean {
+  return extractUserRoles(req?.user).some((role) => role === 'superadmin' || role === 'editor')
 }
 
 const json = (status: number, body: Record<string, unknown>): Response =>
@@ -119,7 +119,7 @@ export function createInlineEditHandler(options: CreateInlineVisualEditorPluginO
 
   return async (req: PayloadRequest): Promise<Response> => {
     if (!req.user) return json(401, { error: 'Authentication required.' })
-    if (!canAccessInlineEditor(req.user)) return json(403, { error: 'Forbidden.' })
+    if (!canAccessInlineEditor({ req })) return json(403, { error: 'Forbidden.' })
     if (!isTrustedOrigin(req, extraOrigins)) return json(403, { error: 'Untrusted origin.' })
 
     const params = (req.routeParams ?? {}) as { collection?: unknown; id?: unknown }

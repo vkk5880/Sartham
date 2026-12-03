@@ -12,6 +12,7 @@ import {
   purgePostsAfterDelete,
   sanitizeAndGuardPostAfterRead,
   validatePostSlug,
+  canReadPublished,
   canReadPublishedVersions,
 } from '@/collections/Posts';
 import { canReadPaidPostContent } from '@/features/paywalls/paywallGate';
@@ -61,11 +62,27 @@ describe('Posts access', () => {
     expect(access.delete(reqFor(['editor']))).toBe(false);
     expect(access.delete(reqFor(['superadmin']))).toBe(true);
     const published = { _status: { equals: 'published' } };
-    for (const fn of [access.read, access.readVersions, canReadPublishedVersions]) {
+    for (const fn of [access.read, canReadPublished]) {
       expect(fn(reqFor())).toEqual(published);
       expect(fn(reqFor(['member']))).toEqual(published);
       expect(fn(reqFor(['editor']))).toBe(true);
+      expect(fn(reqFor(['superadmin']))).toBe(true);
     }
+    expect(access.readVersions).toBe(canReadPublishedVersions);
+  });
+
+  it('readVersions follows site-settings.visibility.allowPublicPublishedVersions', async () => {
+    const withSetting = (allow: boolean, roles?: string[]) => ({
+      req: {
+        user: roles ? { id: 1, roles } : undefined,
+        payload: { findGlobal: async () => ({ visibility: { allowPublicPublishedVersions: allow } }) },
+      },
+    });
+    expect(await canReadPublishedVersions(withSetting(false) as any)).toBe(false);
+    expect(await canReadPublishedVersions(withSetting(true) as any)).toEqual({
+      'version._status': { equals: 'published' },
+    });
+    expect(await canReadPublishedVersions(withSetting(false, ['editor']) as any)).toBe(true);
   });
 });
 
@@ -105,50 +122,62 @@ describe('paywall guard (afterRead)', () => {
     views: 5,
     author: { id: 9, name: 'Ann', avatarUrl: '/a.png', email: 'a@x.test', roles: ['superadmin'], hash: 'h', salt: 's' },
   });
-  const read = (user: any, d: any) => {
-    const req: any = { user, context: {} };
-    const out = (sanitizeAndGuardPostAfterRead as any)({ doc: d, req, context: req.context });
+  const read = async (user: any, d: any, visibility?: Record<string, boolean>) => {
+    const req: any = { user, context: {}, payload: { findGlobal: async () => ({ visibility }) } };
+    const out = await (sanitizeAndGuardPostAfterRead as any)({ doc: d, req, context: req.context });
     return { out, req };
   };
 
-  it.each([undefined, { id: 1, roles: ['member'] }])('strips content for %j and keeps teaser fields', (user) => {
-    const { out } = read(user, doc());
+  it.each([undefined, { id: 1, roles: ['member'] }])('strips content for %j and keeps teaser fields', async (user) => {
+    const { out } = await read(user, doc());
     expect(out).not.toHaveProperty('content');
     expect(out).toMatchObject({ id: '12', slug: 's', title: 'T', excerpt: 'E', isPaid: true, categories: ['c'], tags: ['t'] });
     expect(out.featuredImage).toMatchObject({ url: '/m.webp' });
     expect(out.publishedAt).toBe('2026-01-02T01:04:05.000Z');
   });
 
-  it('strips content when isPaid cannot be verified', () => {
+  it('strips content when isPaid cannot be verified', async () => {
     const d: any = doc();
     delete d.isPaid;
-    expect(read(undefined, d).out).not.toHaveProperty('content');
+    expect((await read(undefined, d)).out).not.toHaveProperty('content');
   });
 
-  it('keeps free post content for everyone', () => {
+  it('keeps free post content for everyone', async () => {
     const d: any = doc();
     d.isPaid = false;
-    expect(read(undefined, d).out).toHaveProperty('content');
+    expect((await read(undefined, d)).out).toHaveProperty('content');
   });
 
-  it('keeps content for editors and marks the response private', () => {
-    const { out, req } = read({ id: 1, roles: ['editor'] }, doc());
+  it('keeps content for editors and marks the response private', async () => {
+    const { out, req } = await read({ id: 1, roles: ['editor'] }, doc());
     expect(out).toHaveProperty('content');
     expect(req.context.cacheControl).toBe('private, no-store');
   });
 
-  it('does not mark free or stripped responses private', () => {
-    expect(read(undefined, doc()).req.context.cacheControl).toBeUndefined();
+  it('does not mark free or stripped responses private', async () => {
+    expect((await read(undefined, doc())).req.context.cacheControl).toBeUndefined();
   });
 
-  it('exposes only id, name, avatarUrl on author for non-editors', () => {
-    const { out } = read(undefined, doc());
+  it('exposes only id, name, avatarUrl on author for non-editors', async () => {
+    const { out } = await read(undefined, doc());
     expect(out.author).toEqual({ id: '9', name: 'Ann', avatarUrl: '/a.png' });
   });
 
-  it('normalizes a bare author id to a string', () => {
+  it('normalizes a bare author id to a string', async () => {
     const d: any = { ...doc(), author: 9 };
-    expect(read(undefined, d).out.author).toBe('9');
+    expect((await read(undefined, d)).out.author).toBe('9');
+  });
+
+  it('hides publish date and author fields for non-editors per site visibility settings', async () => {
+    const off = { showPublishDate: false, showAuthorName: true, showAuthorAvatar: false };
+    const { out } = await read(undefined, doc(), off);
+    expect(out).not.toHaveProperty('publishedAt');
+    expect(out.author).toEqual({ id: '9', name: 'Ann' });
+    const hidden = await read(undefined, doc(), { showAuthorName: false });
+    expect(hidden.out.author).toBeNull();
+    const editor = await read({ id: 1, roles: ['editor'] }, doc(), { ...off, showAuthorName: false });
+    expect(editor.out).toHaveProperty('publishedAt');
+    expect(editor.out.author).toMatchObject({ name: 'Ann' });
   });
 
   it('canReadPostContent fails closed', () => {

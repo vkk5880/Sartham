@@ -515,15 +515,16 @@ func (c *TwoTierCache) InvalidateURLs(ctx context.Context, paths []string) error
 // from in-flight loads. An L2 failure is returned.
 func (c *TwoTierCache) InvalidateRoutePatterns(ctx context.Context, patterns []string) error {
 	var errs []error
+	recorded := false
+	// Fences are recorded in memory first and persisted once after the loop.
+	// Deletes below do not depend on the persisted copy.
 	for _, pat := range patterns {
 		if _, err := splitPattern(pat); err != nil {
 			errs = append(errs, err)
 			continue
 		}
 		c.recordRevocation(pat, true)
-		if err := c.persistPatternRevocations(ctx); err != nil {
-			errs = append(errs, err)
-		}
+		recorded = true
 		c.idxMu.Lock()
 		type hit struct {
 			path string
@@ -550,6 +551,11 @@ func (c *TwoTierCache) InvalidateRoutePatterns(ctx context.Context, patterns []s
 					errs = append(errs, err)
 				}
 			}
+		}
+	}
+	if recorded {
+		if err := c.persistPatternRevocations(ctx); err != nil {
+			errs = append(errs, err)
 		}
 	}
 	return errors.Join(errs...)

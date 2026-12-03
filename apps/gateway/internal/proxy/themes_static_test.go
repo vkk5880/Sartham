@@ -240,3 +240,53 @@ func TestStaticR2HeadAndVersionedImmutable(t *testing.T) {
 		t.Fatal("unversioned R2 asset must revalidate")
 	}
 }
+
+type r2EtagDoer struct{ etag string }
+
+func (d *r2EtagDoer) RoundTrip(r *http.Request) (*http.Response, error) {
+	h := http.Header{"Content-Type": {"text/css"}}
+	if d.etag != "" {
+		h.Set("ETag", d.etag)
+	}
+	body := "remote-bytes"
+	if r.Method == http.MethodHead {
+		body = ""
+	}
+	return &http.Response{StatusCode: 200, Request: r, Header: h, ContentLength: int64(len("remote-bytes")), Body: io.NopCloser(strings.NewReader(body))}, nil
+}
+
+func TestStaticR2HeadAndGetShareETag(t *testing.T) {
+	h, err := NewStaticAssetsHandler(StaticAssetsConfig{DataDir: t.TempDir(), R2PublicURL: "https://r2.example.com", HTTPClient: &http.Client{Transport: &r2EtagDoer{etag: `"r2-origin-etag"`}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer h.Close()
+	head := httptest.NewRecorder()
+	h.ServeThemes(head, httptest.NewRequest("HEAD", "/_themes/acme/dist/app.css", nil))
+	get := httptest.NewRecorder()
+	h.ServeThemes(get, httptest.NewRequest("GET", "/_themes/acme/dist/app.css", nil))
+	if head.Header().Get("ETag") != `"r2-origin-etag"` || head.Header().Get("ETag") != get.Header().Get("ETag") {
+		t.Fatalf("HEAD %q and GET %q must carry the same ETag", head.Header().Get("ETag"), get.Header().Get("ETag"))
+	}
+	// A validator taken from HEAD must revalidate the GET.
+	r := httptest.NewRequest("GET", "/_themes/acme/dist/app.css", nil)
+	r.Header.Set("If-None-Match", head.Header().Get("ETag"))
+	rec := httptest.NewRecorder()
+	h.ServeThemes(rec, r)
+	if rec.Code != http.StatusNotModified {
+		t.Fatalf("expected 304, got %d", rec.Code)
+	}
+}
+
+func TestStaticR2GetSynthesizesETagOnlyWhenR2SendsNone(t *testing.T) {
+	h, err := NewStaticAssetsHandler(StaticAssetsConfig{DataDir: t.TempDir(), R2PublicURL: "https://r2.example.com", HTTPClient: &http.Client{Transport: &r2EtagDoer{}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer h.Close()
+	rec := httptest.NewRecorder()
+	h.ServeThemes(rec, httptest.NewRequest("GET", "/_themes/acme/dist/app.css", nil))
+	if !strings.HasPrefix(rec.Header().Get("ETag"), `"r2-`) {
+		t.Fatalf("expected a synthesized ETag, got %q", rec.Header().Get("ETag"))
+	}
+}
