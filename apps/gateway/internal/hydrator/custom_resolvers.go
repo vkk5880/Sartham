@@ -274,8 +274,12 @@ func (r *CustomSlotRegistry) runSlot(ctx context.Context, slot CustomSlot, encod
 	qctx, cancel := context.WithTimeout(ctx, customSlotTimeout)
 	defer cancel()
 	rows, err := r.queryTemplate(qctx, slot.SQLTemplate, userArgs, authUserID)
-	if slot.FallbackSQL != "" && (err != nil || len(rows) == 0) {
-		if frows, ferr := r.queryTemplate(qctx, slot.FallbackSQL, userArgs, authUserID); ferr == nil && len(frows) > 0 {
+	// Fall back to the legacy table only when the first query found nothing or
+	// the table is missing. Timeouts and other failures surface as errors.
+	if slot.FallbackSQL != "" && ((err == nil && len(rows) == 0) || isMissingTableErr(err)) {
+		fctx, fcancel := context.WithTimeout(ctx, customSlotTimeout)
+		defer fcancel()
+		if frows, ferr := r.queryTemplate(fctx, slot.FallbackSQL, userArgs, authUserID); ferr == nil {
 			rows, err = frows, nil
 		}
 	}
@@ -365,4 +369,15 @@ func bindTemplate(tpl, dialect string, userArgs []string, authUserID string) (st
 		return "", nil, bindErr
 	}
 	return out, args, nil
+}
+
+// isMissingTableErr reports a Postgres undefined_table (42P01) or SQLite
+// "no such table" failure.
+func isMissingTableErr(err error) bool {
+	if err == nil {
+		return false
+	}
+	m := strings.ToLower(err.Error())
+	return strings.Contains(m, "42p01") || strings.Contains(m, "no such table") ||
+		(strings.Contains(m, "relation") && strings.Contains(m, "does not exist"))
 }

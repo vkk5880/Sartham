@@ -418,3 +418,14 @@ func TestPurgeURLWithoutPathsMeansAllAndReasonTriggersCoordinator(t *testing.T) 
 		}
 	}
 }
+
+func TestPurgeFreeTextReasonDoesNotTriggerCoordinator(t *testing.T) {
+	calls := 0
+	f := newPurgeFixture(t, func(c *PurgeConfig, _ *purgeFixture) {
+		c.Coordinator = func(context.Context, string, bool) error { calls++; return nil }
+	})
+	servePurge(f, signedPurge(`{"mode":"version_bump","reason":"note: template_routes_updated maybe"}`, nil))
+	if calls != 0 {
+		t.Fatalf("coordinator calls %d", calls)
+	}
+}
