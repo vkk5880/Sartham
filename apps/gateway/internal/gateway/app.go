@@ -349,11 +349,9 @@ func (a *App) buildSupervisor() error {
 
 func (a *App) buildPipelineLayer() {
 	cfg := a.cfg
+	// An explicit 0 disables the micro-TTL.
 	microTTL := time.Duration(cfg.DynamicMicroTTLS) * time.Second
-	if microTTL == 0 {
-		microTTL = -1 // an explicit 0 disables the micro-TTL; Config zero means the 2s default
-	}
-	a.coal = singleflight.NewRequestCoalescer(a.cache, singleflight.Config{MicroTTL: microTTL})
+	a.coal = singleflight.NewRequestCoalescer(a.cache, singleflight.Config{MicroTTL: singleflight.Duration(microTTL)})
 	a.custom = hydrator.NewCustomSlotRegistry(a.reader, cfg.DataDir)
 	a.metrics = telemetry.NewGatewayMetrics(a.cache.Stats, filepath.Join(cfg.DataDir, "cms.db-wal"))
 	a.hydr = hydrator.NewEdgeHydrator(hydrator.HydratorConfig{

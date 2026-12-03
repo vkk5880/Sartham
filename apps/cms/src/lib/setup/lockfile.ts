@@ -77,7 +77,7 @@ export async function assertSafeDataDirIfPresent(dir: string = getCmsDataDir()):
     if (errCode(error) === 'ENOENT') return;
     throw new SetupLockfileError('Setup data directory is not accessible.', { cause: error });
   }
-  if (stat.isSymbolicLink()) throw new SetupLockfileError('Setup data directory must not be a symlink.');
+  if (stat.isSymbolicLink()) throw new SetupLockfileError('Setup data directory must not be a symlink. Set CMS_DATA_DIR to the resolved path (for example the output of `realpath /var/cms/shared`).');
   if (!stat.isDirectory()) throw new SetupLockfileError('Setup data directory is not a directory.');
 }
 
@@ -193,7 +193,7 @@ function assertSafeDataDirIfPresentSync(dir: string): void {
     if (errCode(error) === 'ENOENT') return;
     throw new SetupLockfileError('Setup data directory is not accessible.', { cause: error });
   }
-  if (stat.isSymbolicLink()) throw new SetupLockfileError('Setup data directory must not be a symlink.');
+  if (stat.isSymbolicLink()) throw new SetupLockfileError('Setup data directory must not be a symlink. Set CMS_DATA_DIR to the resolved path (for example the output of `realpath /var/cms/shared`).');
   if (!stat.isDirectory()) throw new SetupLockfileError('Setup data directory is not a directory.');
 }
 

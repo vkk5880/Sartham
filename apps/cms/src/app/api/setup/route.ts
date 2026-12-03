@@ -39,7 +39,14 @@ function cleanIp(value: string | null | undefined): string {
   return (value ?? '').replace(CONTROL_CHARS, '').trim().slice(0, 64);
 }
 
+let warnedUntrustedProxy = false;
+
 function clientIp(request: NextRequest): string {
+  if (!trustProxy() && !warnedUntrustedProxy && request.headers.get('x-forwarded-for')) {
+    // Behind a proxy without TRUST_PROXY=true, every client falls into the same rate-limit bucket.
+    warnedUntrustedProxy = true;
+    console.warn('[setup] x-forwarded-for is present but TRUST_PROXY is not "true": clients may share one rate-limit bucket.');
+  }
   if (trustProxy()) {
     const forwarded = cleanIp(request.headers.get('x-forwarded-for')?.split(',')[0]);
     if (forwarded) return forwarded;

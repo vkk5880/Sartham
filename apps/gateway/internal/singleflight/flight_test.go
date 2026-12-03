@@ -21,7 +21,7 @@ func newCoalescer(t *testing.T, mutate func(*Config)) (*RequestCoalescer, *cache
 		t.Fatal(err)
 	}
 	t.Cleanup(c.Close)
-	cfg := Config{MicroTTL: 2 * time.Second}
+	cfg := Config{MicroTTL: Duration(2 * time.Second)}
 	if mutate != nil {
 		mutate(&cfg)
 	}
@@ -360,7 +360,7 @@ func TestSingleflightQueryMicroTTLAndOriginTTL(t *testing.T) {
 	if got := rc.ResolveRequestTTL(0, nil, false); got != DefaultFallbackTTL {
 		t.Fatalf("fallback: %v", got)
 	}
-	zero, _ := newCoalescer(t, func(c *Config) { c.MicroTTL = -1 })
+	zero, _ := newCoalescer(t, func(c *Config) { c.MicroTTL = Duration(0) })
 	if got := zero.ResolveRequestTTL(60*time.Second, h, true); got != 0 {
 		t.Fatalf("a zero micro-TTL means query paths bypass: %v", got)
 	}
@@ -408,7 +408,7 @@ func TestSingleflightStaleHitRefreshesThroughLoader(t *testing.T) {
 func BenchmarkSingleflightHerd(b *testing.B) {
 	for i := 0; i < b.N; i++ {
 		c, _ := cache.NewTwoTierCache(cache.TwoTierConfig{CacheMaxMB: 16})
-		rc := NewRequestCoalescer(c, Config{MicroTTL: 2 * time.Second})
+		rc := NewRequestCoalescer(c, Config{MicroTTL: Duration(2 * time.Second)})
 		var loads, dropped atomic.Int64
 		release := make(chan struct{})
 		loader := func(context.Context) (*cache.CachedResponse, error) {
@@ -433,5 +433,88 @@ func BenchmarkSingleflightHerd(b *testing.B) {
 			b.Fatalf("dropped=%d loads=%d", dropped.Load(), loads.Load())
 		}
 		c.Close()
+	}
+}
+
+func TestOversizeKeySkipsCoalescingAndBoundsOriginLoads(t *testing.T) {
+	rc, _ := newCoalescer(t, func(c *Config) { c.MaxRespBytes = 10; c.MaxBypass = 2; c.OversizeTTL = time.Minute })
+	big := okResp("this body is longer than ten bytes", http.Header{"Cache-Control": {"public, max-age=60"}})
+	var loads, inFlight, peak atomic.Int64
+	release := make(chan struct{})
+	loader := func(ctx context.Context) (*cache.CachedResponse, error) {
+		loads.Add(1)
+		n := inFlight.Add(1)
+		for {
+			p := peak.Load()
+			if n <= p || peak.CompareAndSwap(p, n) {
+				break
+			}
+		}
+		defer inFlight.Add(-1)
+		select {
+		case <-release:
+		case <-ctx.Done():
+		}
+		return big, nil
+	}
+	// First herd: the leader sees the oversize response, waiters must run bounded bypass loads.
+	const n = 8
+	var wg sync.WaitGroup
+	for i := 0; i < n; i++ {
+		wg.Add(1)
+		go func() { defer wg.Done(); _, _ = rc.Execute(context.Background(), "huge", "/huge", loader) }()
+	}
+	time.Sleep(50 * time.Millisecond)
+	close(release)
+	wg.Wait()
+	if p := peak.Load(); p > 3 { // one leader load plus at most MaxBypass bypass loads
+		t.Fatalf("oversize bypass loads must be bounded, peak concurrent origin loads = %d", p)
+	}
+	// The key is now on the bypass list: no flight is created.
+	if !rc.isOversize("huge") {
+		t.Fatal("the oversize key must be remembered")
+	}
+	out, err := rc.Execute(context.Background(), "huge", "/huge", func(context.Context) (*cache.CachedResponse, error) {
+		return big, nil
+	})
+	if err != nil || out.Source != SourceBypass || rc.InFlight() != 0 {
+		t.Fatalf("a remembered oversize key must bypass the flight, got %v %+v", err, out)
+	}
+}
+
+func TestOversizeBypassListExpiresAndIsBounded(t *testing.T) {
+	rc, _ := newCoalescer(t, func(c *Config) { c.MaxKeys = 2; c.OversizeTTL = 20 * time.Millisecond })
+	rc.markOversize("a")
+	rc.markOversize("b")
+	rc.markOversize("c") // over the cap while a and b are live: dropped
+	if rc.isOversize("c") {
+		t.Fatal("the bypass list must not grow past MaxKeys")
+	}
+	time.Sleep(40 * time.Millisecond)
+	if rc.isOversize("a") {
+		t.Fatal("entries must expire after OversizeTTL")
+	}
+	rc.markOversize("c")
+	if !rc.isOversize("c") {
+		t.Fatal("expired entries make room for new keys")
+	}
+}
+
+func TestMicroTTLZeroDisablesAndNilUsesDefault(t *testing.T) {
+	c, err := cache.NewTwoTierCache(cache.TwoTierConfig{CacheMaxMB: 16})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(c.Close)
+	unset := NewRequestCoalescer(c, Config{})
+	if got := unset.ResolveRequestTTL(time.Minute, nil, true); got != DefaultMicroTTL {
+		t.Fatalf("unset MicroTTL must use the default, got %v", got)
+	}
+	zero := NewRequestCoalescer(c, Config{MicroTTL: Duration(0)})
+	if got := zero.ResolveRequestTTL(time.Minute, nil, true); got != 0 {
+		t.Fatalf("MicroTTL of 0 must bypass query paths, got %v", got)
+	}
+	if got := zero.ResolveRequestTTL(time.Minute, nil, false); got != time.Minute {
+		t.Fatalf("non-query paths are unaffected, got %v", got)
 	}
 }
