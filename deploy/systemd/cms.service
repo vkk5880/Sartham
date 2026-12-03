@@ -1,0 +1,30 @@
+[Unit]
+Description=Sartham CMS gateway
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=sartham
+Group=sartham
+WorkingDirectory=/var/cms/current
+Environment=CMS_DATA_DIR=/var/cms/shared
+Environment=CMS_WORKERS=auto
+Environment=CMS_ENV=production
+Environment="CMS_WORKER_CMD=node apps/cms/server.js"
+# Secrets (PAYLOAD_SECRET, GATEWAY_HMAC_SECRET, ...) live in this file, never in the unit.
+EnvironmentFile=-/etc/sartham/cms.env
+ExecStart=/usr/local/bin/gateway
+Restart=always
+RestartSec=2
+TimeoutStopSec=15
+KillSignal=SIGTERM
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/cms
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+
+[Install]
+WantedBy=multi-user.target
