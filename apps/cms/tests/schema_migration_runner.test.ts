@@ -137,6 +137,25 @@ describe('table lifecycle', () => {
     expect(await statusOf(publishSchema(h.payload, { definition: { slug: 'venues', label: 'Venues', storageEngine: 'table', rbacRules: rbac, fields: [f('city', 'number')] } }))).toBe(409);
   });
 
+  it('rejects a plugin-owned slug with 409 before any DDL and leaves no orphan table or staging marker', async () => {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    const { getCmsDataDir } = await import('@/lib/paths');
+    const dir = path.join(getCmsDataDir(), 'plugins', 'owned_plugin');
+    fs.mkdirSync(dir, { recursive: true });
+    try {
+      const status = await statusOf(
+        publishSchema(h.payload, { definition: { slug: 'owned_plugin', label: 'Owned', storageEngine: 'table', rbacRules: rbac, fields: [f('name_col', 'text')] } }),
+      );
+      expect(status).toBe(409);
+      expect(await introspectTableExists(h.payload, 'ext_owned_plugin')).toBe(false);
+      expect(await h.payload.kv.get('schema_staging:owned_plugin')).toBeFalsy();
+      expect(executed.filter((q) => /ext_owned_plugin/.test(q))).toEqual([]);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('serializes concurrent evolutions without a DDL race', async () => {
     const base = await publishSchema(h.payload, { definition: { slug: 'rooms', label: 'Rooms', storageEngine: 'table', rbacRules: rbac, fields: [f('beds', 'number')] } });
     const results = await Promise.allSettled(

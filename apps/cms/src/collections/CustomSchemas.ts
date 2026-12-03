@@ -130,7 +130,7 @@ function inspectPluginDir(pluginId: string): { exists: boolean; manifestId?: str
   }
 }
 
-function assertPluginBoundary(def: { slug: string; ownerKind?: string; ownerId?: string }): void {
+export function assertPluginBoundary(def: { slug: string; ownerKind?: string; ownerId?: string }): void {
   const collision = inspectPluginDir(def.slug);
   if (collision.exists) {
     const owner = collision.manifestId ?? def.slug;

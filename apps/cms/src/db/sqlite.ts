@@ -117,6 +117,17 @@ async function hasCommittedMigrations(client: SqliteClient): Promise<boolean> {
   }
 }
 
+/** Drizzle push would drop dynamic `ext_*` tables it does not know about, so their presence disables push. */
+async function hasDynamicExtTables(client: SqliteClient): Promise<boolean> {
+  try {
+    const result = await client.execute("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name LIKE 'ext\\_%' ESCAPE '\\';");
+    return Number(result.rows[0]?.[0] ?? 0) > 0;
+  } catch (error) {
+    if (/no such table/i.test((error as Error).message)) return false;
+    throw error;
+  }
+}
+
 /** Serialize `BEGIN IMMEDIATE` handles inside this process. Released when the transaction commits or rolls back. */
 function installTransactionSerialization(adapter: MutableSqliteAdapter): void {
   const originalBegin = adapter.beginTransaction;
@@ -196,7 +207,7 @@ export function createSqliteAdapter(options: CreateSqliteAdapterOptions = {}): S
           adapter.push !== false &&
           process.env.PAYLOAD_MIGRATING !== 'true' &&
           process.env.PAYLOAD_DROP_DATABASE !== 'true' &&
-          (await hasCommittedMigrations(adapter.client))
+          ((await hasCommittedMigrations(adapter.client)) || (await hasDynamicExtTables(adapter.client)))
         ) {
           adapter.push = false;
         }
