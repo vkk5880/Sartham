@@ -28,7 +28,7 @@ Plan files are authoritative per task. This spec restates them in `_Plan:_` link
 | Task | Files |
 | :--- | :--- |
 | 6.5.1 | `src/lib/ai/providers.ts`, `src/globals/AISettings.ts`, `tests/ai_providers_crypto.test.ts` |
-| 6.5.2 | `src/payload.config.ts`, `src/app/(payload)/api/admin/ai/models/route.ts`, `src/components/ai/DynamicModelDropdown.tsx`, `migrations/sqlite/20261203_100000_v2_ai_settings.ts`, `migrations/postgres/20261203_100001_v2_ai_settings.ts`, `migrations/sqlite/index.ts`, `migrations/postgres/index.ts`, `tests/ai_settings.test.ts` |
+| 6.5.2 | `src/payload.config.ts`, `src/app/(payload)/api/admin/ai/models/route.ts`, `src/components/ai/DynamicModelDropdown.tsx`, `migrations/sqlite/20261203_100000_v2_ai_settings.ts`, `migrations/postgres/20261203_100001_v2_ai_settings.ts`, `migrations/sqlite/index.ts`, `migrations/postgres/index.ts`, `tests/door1_static_migrations.test.ts`, `tests/ai_settings.test.ts` |
 | 6.6.1 | `src/mastra/index.ts`, `src/mastra/llmClient.ts`, `tests/license_guard.test.ts`, `src/mastra/mastra_runtime.test.ts` (`package.json`: check only) |
 | 6.6.2 | `src/mastra/workflows/wpLexicalCleaner.ts`, `src/mastra/workflows/seoNewsroom.ts`, `src/mastra/mastra_content_dags.test.ts` |
 | 6.6.3 | `src/mastra/workflows/aiLiveDesigner.ts`, `src/mastra/mastra.test.ts` |
@@ -49,6 +49,7 @@ Every file has exactly one owner. A non-owner never edits it. It reports the exa
 | :--- | :--- | :--- |
 | `src/payload.config.ts` | 6.5.2 | Registers the `AISettings` global (append to `globals`). Nothing else changes in 6.5.2. |
 | `migrations/{sqlite,postgres}/*_v2_ai_settings.ts` and both `index.ts` barrels | 6.5.2 | Hand-written, no `.json` snapshot (same as `20261129_080407_users_admin_skin.ts`). |
+| `tests/door1_static_migrations.test.ts` | 6.5.2 | Pins the latest migration name and the position of the M4 migration. Adding the V2-M2 migration changes both, so 6.5.2 updates those constants and the `length - 2` position check and keeps the test's intent. |
 | `src/mastra/index.ts` | 6.6.1 | Owns helpers, the id registry and the lazy workflow runner map. 6.6.2 and 6.6.3 only create workflow files. |
 | `src/lib/admin/capabilities.ts` | 6.8.3 | Adds `'undo'` to `MOUNTED_ADMIN_ROUTES`. `'undo'` is already in `BUILTIN_ADMIN_FEATURES`. |
 | `tests/admin_nav_config.test.ts` | 6.8.3 | Updates the "ships with ... routes mounted" expectation to include `'undo'`. |

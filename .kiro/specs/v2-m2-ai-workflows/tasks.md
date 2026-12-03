@@ -16,7 +16,7 @@ Merge order is free because tasks code against `OUTPUTS.md` contracts only. The 
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 2.1, 2.2, 2.3, 2.4, 2.5_
     - _Plan: /docs/plans/milestone-v2-m2/task-6.5-ai-settings-and-providers/task-6.5.1-ai-providers-crypto-and-discovery.md_
   - [ ] 1.2 6.5.2 Register `AISettings`, `/api/admin/ai/models` and `DynamicModelDropdown`
-    - Files: `src/payload.config.ts`, `src/app/(payload)/api/admin/ai/models/route.ts`, `src/components/ai/DynamicModelDropdown.tsx`, `migrations/sqlite/20261203_100000_v2_ai_settings.ts`, `migrations/postgres/20261203_100001_v2_ai_settings.ts`, both migration `index.ts` barrels, `tests/ai_settings.test.ts`
+    - Files: `src/payload.config.ts`, `src/app/(payload)/api/admin/ai/models/route.ts`, `src/components/ai/DynamicModelDropdown.tsx`, `migrations/sqlite/20261203_100000_v2_ai_settings.ts`, `migrations/postgres/20261203_100001_v2_ai_settings.ts`, both migration `index.ts` barrels, `tests/door1_static_migrations.test.ts` (latest-migration constants only), `tests/ai_settings.test.ts`
     - Owner notes: owner of `payload.config.ts` and the migrations. Appends only `AISettings` to `globals`.
     - Test: cross-worker `settingsVersion` sync with two independent config readers, route RBAC and CSRF matrix, no key in any response, private `baseUrl` rejected, dropdown reload on provider change.
     - Verify: `pnpm --filter cms test tests/ai_settings.test.ts`
