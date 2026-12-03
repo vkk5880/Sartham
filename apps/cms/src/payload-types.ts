@@ -75,7 +75,17 @@ export interface Config {
     'pending-approvals': PendingApproval;
     jobs: Job;
     'template-routes': TemplateRoute;
+    'navigation-menus': NavigationMenu;
+    'subscription-tiers': SubscriptionTier;
+    subscriptions: Subscription;
+    'billing-events': BillingEvent;
+    _custom_schemas: _CustomSchema;
+    custom_entries: CustomEntry;
+    custom_entry_unique_keys: CustomEntryUniqueKey;
+    plugin_records: PluginRecord;
     'puck-templates': PuckTemplate;
+    forms: Form;
+    'form-submissions': FormSubmission;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -91,7 +101,17 @@ export interface Config {
     'pending-approvals': PendingApprovalsSelect<false> | PendingApprovalsSelect<true>;
     jobs: JobsSelect<false> | JobsSelect<true>;
     'template-routes': TemplateRoutesSelect<false> | TemplateRoutesSelect<true>;
+    'navigation-menus': NavigationMenusSelect<false> | NavigationMenusSelect<true>;
+    'subscription-tiers': SubscriptionTiersSelect<false> | SubscriptionTiersSelect<true>;
+    subscriptions: SubscriptionsSelect<false> | SubscriptionsSelect<true>;
+    'billing-events': BillingEventsSelect<false> | BillingEventsSelect<true>;
+    _custom_schemas: _CustomSchemasSelect<false> | _CustomSchemasSelect<true>;
+    custom_entries: CustomEntriesSelect<false> | CustomEntriesSelect<true>;
+    custom_entry_unique_keys: CustomEntryUniqueKeysSelect<false> | CustomEntryUniqueKeysSelect<true>;
+    plugin_records: PluginRecordsSelect<false> | PluginRecordsSelect<true>;
     'puck-templates': PuckTemplatesSelect<false> | PuckTemplatesSelect<true>;
+    forms: FormsSelect<false> | FormsSelect<true>;
+    'form-submissions': FormSubmissionsSelect<false> | FormSubmissionsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -103,9 +123,23 @@ export interface Config {
   fallbackLocale: null;
   globals: {
     'theme-tokens': ThemeToken;
+    'site-settings': SiteSetting;
+    'system-settings': SystemSetting;
+    header: Header;
+    footer: Footer;
+    'seo-settings': SeoSetting;
+    'billing-settings': BillingSetting;
+    'email-settings': EmailSetting;
   };
   globalsSelect: {
     'theme-tokens': ThemeTokensSelect<false> | ThemeTokensSelect<true>;
+    'site-settings': SiteSettingsSelect<false> | SiteSettingsSelect<true>;
+    'system-settings': SystemSettingsSelect<false> | SystemSettingsSelect<true>;
+    header: HeaderSelect<false> | HeaderSelect<true>;
+    footer: FooterSelect<false> | FooterSelect<true>;
+    'seo-settings': SeoSettingsSelect<false> | SeoSettingsSelect<true>;
+    'billing-settings': BillingSettingsSelect<false> | BillingSettingsSelect<true>;
+    'email-settings': EmailSettingsSelect<false> | EmailSettingsSelect<true>;
   };
   locale: null;
   widgets: {
@@ -145,6 +179,22 @@ export interface User {
   avatarUrl?: string | null;
   roles: ('superadmin' | 'editor' | 'member')[];
   adminSkin?: ('default' | 'midnight' | 'paper' | 'contrast') | null;
+  billingProvider?: string | null;
+  providerCustomerId?: string | null;
+  providerCustomerKey?: string | null;
+  subscriptionStatus?:
+    | (
+        | 'active'
+        | 'trialing'
+        | 'past_due'
+        | 'canceled'
+        | 'unpaid'
+        | 'incomplete'
+        | 'incomplete_expired'
+        | 'paused'
+        | 'none'
+      )
+    | null;
   updatedAt: string;
   createdAt: string;
   email: string;
@@ -258,6 +308,20 @@ export interface Page {
     | boolean
     | null;
   aiBatchId?: string | null;
+  meta?: {
+    title?: string | null;
+    description?: string | null;
+    /**
+     * Maximum upload file size: 12MB. Recommended file size for images is <500KB.
+     */
+    image?: (number | null) | Media;
+    /**
+     * Leave blank to use the page URL.
+     */
+    canonicalUrl?: string | null;
+    noIndex?: boolean | null;
+    focusKeyword?: string | null;
+  };
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
@@ -426,7 +490,7 @@ export interface FAQAccordionBlock {
  */
 export interface ContactFormBlock {
   variant?: ('mist' | 'dusk' | 'veil') | null;
-  form?: number | null;
+  form?: (number | null) | Form;
   heading?: string | null;
   description?: string | null;
   submitLabel?: string | null;
@@ -435,6 +499,154 @@ export interface ContactFormBlock {
   id?: string | null;
   blockName?: string | null;
   blockType: 'contact-form';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "forms".
+ */
+export interface Form {
+  id: number;
+  title: string;
+  fields?:
+    | (
+        | {
+            name: string;
+            label?: string | null;
+            width?: number | null;
+            required?: boolean | null;
+            defaultValue?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'checkbox';
+          }
+        | {
+            name: string;
+            label?: string | null;
+            width?: number | null;
+            required?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'email';
+          }
+        | {
+            name: string;
+            label?: string | null;
+            width?: number | null;
+            defaultValue?: number | null;
+            required?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'number';
+          }
+        | {
+            name: string;
+            label?: string | null;
+            width?: number | null;
+            defaultValue?: string | null;
+            placeholder?: string | null;
+            options?:
+              | {
+                  label: string;
+                  value: string;
+                  id?: string | null;
+                }[]
+              | null;
+            required?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'select';
+          }
+        | {
+            name: string;
+            label?: string | null;
+            width?: number | null;
+            defaultValue?: string | null;
+            required?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'text';
+          }
+        | {
+            name: string;
+            label?: string | null;
+            width?: number | null;
+            defaultValue?: string | null;
+            required?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'textarea';
+          }
+        | MultiSelectField
+      )[]
+    | null;
+  submitButtonLabel?: string | null;
+  confirmationType?: ('message' | 'redirect') | null;
+  confirmationMessage?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  redirect?: {
+    url: string;
+  };
+  emails?:
+    | {
+        emailTo?: string | null;
+        cc?: string | null;
+        bcc?: string | null;
+        replyTo?: string | null;
+        emailFrom?: string | null;
+        subject: string;
+        message?: {
+          root: {
+            type: string;
+            children: {
+              type: any;
+              version: number;
+              [k: string]: unknown;
+            }[];
+            direction: ('ltr' | 'rtl') | null;
+            format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+            indent: number;
+            version: number;
+          };
+          [k: string]: unknown;
+        } | null;
+        id?: string | null;
+      }[]
+    | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "MultiSelectField".
+ */
+export interface MultiSelectField {
+  name: string;
+  label?: string | null;
+  width?: number | null;
+  required?: boolean | null;
+  options?:
+    | {
+        label: string;
+        value: string;
+        id?: string | null;
+      }[]
+    | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'multiselect';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -499,6 +711,20 @@ export interface Post {
   isPaid?: boolean | null;
   views?: number | null;
   aiBatchId?: string | null;
+  meta?: {
+    title?: string | null;
+    description?: string | null;
+    /**
+     * Maximum upload file size: 12MB. Recommended file size for images is <500KB.
+     */
+    image?: (number | null) | Media;
+    /**
+     * Leave blank to use the page URL.
+     */
+    canonicalUrl?: string | null;
+    noIndex?: boolean | null;
+    focusKeyword?: string | null;
+  };
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
@@ -607,6 +833,244 @@ export interface TemplateRoute {
   createdAt: string;
 }
 /**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "navigation-menus".
+ */
+export interface NavigationMenu {
+  id: number;
+  title: string;
+  slug: string;
+  items?:
+    | {
+        label: string;
+        type: 'internal' | 'external';
+        doc?:
+          | ({
+              relationTo: 'pages';
+              value: number | Page;
+            } | null)
+          | ({
+              relationTo: 'posts';
+              value: number | Post;
+            } | null);
+        url?: string | null;
+        newTab?: boolean | null;
+        children?:
+          | {
+              label: string;
+              type: 'internal' | 'external';
+              doc?:
+                | ({
+                    relationTo: 'pages';
+                    value: number | Page;
+                  } | null)
+                | ({
+                    relationTo: 'posts';
+                    value: number | Post;
+                  } | null);
+              url?: string | null;
+              newTab?: boolean | null;
+              subItems?:
+                | {
+                    label: string;
+                    type: 'internal' | 'external';
+                    doc?:
+                      | ({
+                          relationTo: 'pages';
+                          value: number | Page;
+                        } | null)
+                      | ({
+                          relationTo: 'posts';
+                          value: number | Post;
+                        } | null);
+                    url?: string | null;
+                    newTab?: boolean | null;
+                    id?: string | null;
+                  }[]
+                | null;
+              id?: string | null;
+            }[]
+          | null;
+        id?: string | null;
+      }[]
+    | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "subscription-tiers".
+ */
+export interface SubscriptionTier {
+  id: number;
+  name: string;
+  slug: string;
+  provider: string;
+  providerPriceId: string;
+  providerPriceKey?: string | null;
+  amount: number;
+  currency: string;
+  interval: 'month' | 'year' | 'week' | 'day' | 'one_time';
+  description?: string | null;
+  features?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  active?: boolean | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "subscriptions".
+ */
+export interface Subscription {
+  id: number;
+  user: number | User;
+  tier?: (number | null) | SubscriptionTier;
+  provider: string;
+  providerSubscriptionId: string;
+  providerSubscriptionKey?: string | null;
+  status:
+    | 'active'
+    | 'trialing'
+    | 'past_due'
+    | 'canceled'
+    | 'unpaid'
+    | 'incomplete'
+    | 'incomplete_expired'
+    | 'paused'
+    | 'none';
+  currentPeriodEnd?: string | null;
+  cancelAtPeriodEnd?: boolean | null;
+  lastEventCreated?: number | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "billing-events".
+ */
+export interface BillingEvent {
+  id: number;
+  provider: string;
+  providerEventId: string;
+  dedupKey: string;
+  type: string;
+  processedAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "_custom_schemas".
+ */
+export interface _CustomSchema {
+  id: number;
+  slug: string;
+  label: string;
+  singularLabel?: string | null;
+  description?: string | null;
+  storageEngine: string;
+  ownerKind: 'user' | 'plugin' | 'system';
+  ownerId?: string | null;
+  fields:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  rbacRules:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  indexes?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  puckTemplateSlug?: string | null;
+  liveSlotTemplate?: string | null;
+  isSystem?: boolean | null;
+  schemaVersion?: number | null;
+  status: 'draft' | 'published' | 'archived';
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "custom_entries".
+ */
+export interface CustomEntry {
+  id: number;
+  schemaSlug: string;
+  slug: string;
+  status: 'draft' | 'published' | 'archived';
+  data:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  aiBatchId?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "custom_entry_unique_keys".
+ */
+export interface CustomEntryUniqueKey {
+  id: number;
+  schemaSlug: string;
+  fieldName: string;
+  valueHash: string;
+  entryId: string;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "plugin_records".
+ */
+export interface PluginRecord {
+  id: number;
+  pluginId: string;
+  namespace: string;
+  recordKey: string;
+  payload:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * Reusable component templates for the visual editor
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -642,6 +1106,25 @@ export interface PuckTemplate {
    * Optional thumbnail URL for template preview
    */
   thumbnail?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "form-submissions".
+ */
+export interface FormSubmission {
+  id: number;
+  form: number | Form;
+  submissionData?:
+    | {
+        field: string;
+        value: string;
+        id?: string | null;
+      }[]
+    | null;
+  requestId?: string | null;
+  payloadDigest?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -702,8 +1185,48 @@ export interface PayloadLockedDocument {
         value: number | TemplateRoute;
       } | null)
     | ({
+        relationTo: 'navigation-menus';
+        value: number | NavigationMenu;
+      } | null)
+    | ({
+        relationTo: 'subscription-tiers';
+        value: number | SubscriptionTier;
+      } | null)
+    | ({
+        relationTo: 'subscriptions';
+        value: number | Subscription;
+      } | null)
+    | ({
+        relationTo: 'billing-events';
+        value: number | BillingEvent;
+      } | null)
+    | ({
+        relationTo: '_custom_schemas';
+        value: number | _CustomSchema;
+      } | null)
+    | ({
+        relationTo: 'custom_entries';
+        value: number | CustomEntry;
+      } | null)
+    | ({
+        relationTo: 'custom_entry_unique_keys';
+        value: number | CustomEntryUniqueKey;
+      } | null)
+    | ({
+        relationTo: 'plugin_records';
+        value: number | PluginRecord;
+      } | null)
+    | ({
         relationTo: 'puck-templates';
         value: number | PuckTemplate;
+      } | null)
+    | ({
+        relationTo: 'forms';
+        value: number | Form;
+      } | null)
+    | ({
+        relationTo: 'form-submissions';
+        value: number | FormSubmission;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -756,6 +1279,10 @@ export interface UsersSelect<T extends boolean = true> {
   avatarUrl?: T;
   roles?: T;
   adminSkin?: T;
+  billingProvider?: T;
+  providerCustomerId?: T;
+  providerCustomerKey?: T;
+  subscriptionStatus?: T;
   updatedAt?: T;
   createdAt?: T;
   email?: T;
@@ -869,6 +1396,16 @@ export interface PagesSelect<T extends boolean = true> {
       };
   puckData?: T;
   aiBatchId?: T;
+  meta?:
+    | T
+    | {
+        title?: T;
+        description?: T;
+        image?: T;
+        canonicalUrl?: T;
+        noIndex?: T;
+        focusKeyword?: T;
+      };
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
@@ -1075,6 +1612,16 @@ export interface PostsSelect<T extends boolean = true> {
   isPaid?: T;
   views?: T;
   aiBatchId?: T;
+  meta?:
+    | T
+    | {
+        title?: T;
+        description?: T;
+        image?: T;
+        canonicalUrl?: T;
+        noIndex?: T;
+        focusKeyword?: T;
+      };
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
@@ -1148,6 +1695,155 @@ export interface TemplateRoutesSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "navigation-menus_select".
+ */
+export interface NavigationMenusSelect<T extends boolean = true> {
+  title?: T;
+  slug?: T;
+  items?:
+    | T
+    | {
+        label?: T;
+        type?: T;
+        doc?: T;
+        url?: T;
+        newTab?: T;
+        children?:
+          | T
+          | {
+              label?: T;
+              type?: T;
+              doc?: T;
+              url?: T;
+              newTab?: T;
+              subItems?:
+                | T
+                | {
+                    label?: T;
+                    type?: T;
+                    doc?: T;
+                    url?: T;
+                    newTab?: T;
+                    id?: T;
+                  };
+              id?: T;
+            };
+        id?: T;
+      };
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "subscription-tiers_select".
+ */
+export interface SubscriptionTiersSelect<T extends boolean = true> {
+  name?: T;
+  slug?: T;
+  provider?: T;
+  providerPriceId?: T;
+  providerPriceKey?: T;
+  amount?: T;
+  currency?: T;
+  interval?: T;
+  description?: T;
+  features?: T;
+  active?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "subscriptions_select".
+ */
+export interface SubscriptionsSelect<T extends boolean = true> {
+  user?: T;
+  tier?: T;
+  provider?: T;
+  providerSubscriptionId?: T;
+  providerSubscriptionKey?: T;
+  status?: T;
+  currentPeriodEnd?: T;
+  cancelAtPeriodEnd?: T;
+  lastEventCreated?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "billing-events_select".
+ */
+export interface BillingEventsSelect<T extends boolean = true> {
+  provider?: T;
+  providerEventId?: T;
+  dedupKey?: T;
+  type?: T;
+  processedAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "_custom_schemas_select".
+ */
+export interface _CustomSchemasSelect<T extends boolean = true> {
+  slug?: T;
+  label?: T;
+  singularLabel?: T;
+  description?: T;
+  storageEngine?: T;
+  ownerKind?: T;
+  ownerId?: T;
+  fields?: T;
+  rbacRules?: T;
+  indexes?: T;
+  puckTemplateSlug?: T;
+  liveSlotTemplate?: T;
+  isSystem?: T;
+  schemaVersion?: T;
+  status?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "custom_entries_select".
+ */
+export interface CustomEntriesSelect<T extends boolean = true> {
+  schemaSlug?: T;
+  slug?: T;
+  status?: T;
+  data?: T;
+  aiBatchId?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "custom_entry_unique_keys_select".
+ */
+export interface CustomEntryUniqueKeysSelect<T extends boolean = true> {
+  schemaSlug?: T;
+  fieldName?: T;
+  valueHash?: T;
+  entryId?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "plugin_records_select".
+ */
+export interface PluginRecordsSelect<T extends boolean = true> {
+  pluginId?: T;
+  namespace?: T;
+  recordKey?: T;
+  payload?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "puck-templates_select".
  */
 export interface PuckTemplatesSelect<T extends boolean = true> {
@@ -1156,6 +1852,150 @@ export interface PuckTemplatesSelect<T extends boolean = true> {
   category?: T;
   content?: T;
   thumbnail?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "forms_select".
+ */
+export interface FormsSelect<T extends boolean = true> {
+  title?: T;
+  fields?:
+    | T
+    | {
+        checkbox?:
+          | T
+          | {
+              name?: T;
+              label?: T;
+              width?: T;
+              required?: T;
+              defaultValue?: T;
+              id?: T;
+              blockName?: T;
+            };
+        email?:
+          | T
+          | {
+              name?: T;
+              label?: T;
+              width?: T;
+              required?: T;
+              id?: T;
+              blockName?: T;
+            };
+        number?:
+          | T
+          | {
+              name?: T;
+              label?: T;
+              width?: T;
+              defaultValue?: T;
+              required?: T;
+              id?: T;
+              blockName?: T;
+            };
+        select?:
+          | T
+          | {
+              name?: T;
+              label?: T;
+              width?: T;
+              defaultValue?: T;
+              placeholder?: T;
+              options?:
+                | T
+                | {
+                    label?: T;
+                    value?: T;
+                    id?: T;
+                  };
+              required?: T;
+              id?: T;
+              blockName?: T;
+            };
+        text?:
+          | T
+          | {
+              name?: T;
+              label?: T;
+              width?: T;
+              defaultValue?: T;
+              required?: T;
+              id?: T;
+              blockName?: T;
+            };
+        textarea?:
+          | T
+          | {
+              name?: T;
+              label?: T;
+              width?: T;
+              defaultValue?: T;
+              required?: T;
+              id?: T;
+              blockName?: T;
+            };
+        multiselect?: T | MultiSelectFieldSelect<T>;
+      };
+  submitButtonLabel?: T;
+  confirmationType?: T;
+  confirmationMessage?: T;
+  redirect?:
+    | T
+    | {
+        url?: T;
+      };
+  emails?:
+    | T
+    | {
+        emailTo?: T;
+        cc?: T;
+        bcc?: T;
+        replyTo?: T;
+        emailFrom?: T;
+        subject?: T;
+        message?: T;
+        id?: T;
+      };
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "MultiSelectField_select".
+ */
+export interface MultiSelectFieldSelect<T extends boolean = true> {
+  name?: T;
+  label?: T;
+  width?: T;
+  required?: T;
+  options?:
+    | T
+    | {
+        label?: T;
+        value?: T;
+        id?: T;
+      };
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "form-submissions_select".
+ */
+export interface FormSubmissionsSelect<T extends boolean = true> {
+  form?: T;
+  submissionData?:
+    | T
+    | {
+        field?: T;
+        value?: T;
+        id?: T;
+      };
+  requestId?: T;
+  payloadDigest?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -1265,6 +2105,135 @@ export interface ThemeToken {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "site-settings".
+ */
+export interface SiteSetting {
+  id: number;
+  siteName?: string | null;
+  tagline?: string | null;
+  siteUrl?: string | null;
+  seo?: {
+    titleTemplate?: string | null;
+    defaultDescription?: string | null;
+    defaultShareImage?: (number | null) | Media;
+    robotsDisallowPaths?:
+      | {
+          [k: string]: unknown;
+        }
+      | unknown[]
+      | string
+      | number
+      | boolean
+      | null;
+  };
+  visibility?: {
+    showAuthorName?: boolean | null;
+    showAuthorAvatar?: boolean | null;
+    showPublishDate?: boolean | null;
+    allowPublicPublishedVersions?: boolean | null;
+  };
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "system-settings".
+ */
+export interface SystemSetting {
+  id: number;
+  workerMemoryLimitMb?: number | null;
+  maxWorkerCountOverride?: number | null;
+  healthProbeIntervalMs?: number | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "header".
+ */
+export interface Header {
+  id: number;
+  siteTitle?: string | null;
+  menu?: (number | null) | NavigationMenu;
+  cta?: {
+    label?: string | null;
+    href?: string | null;
+  };
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "footer".
+ */
+export interface Footer {
+  id: number;
+  primaryMenu?: (number | null) | NavigationMenu;
+  secondaryMenu?: (number | null) | NavigationMenu;
+  copyright?: string | null;
+  socialLinks?:
+    | {
+        label: string;
+        url: string;
+        id?: string | null;
+      }[]
+    | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "seo-settings".
+ */
+export interface SeoSetting {
+  id: number;
+  titleSuffix?: string | null;
+  defaultDescription?: string | null;
+  defaultOgImage?: (number | null) | Media;
+  sitemapChunkSize?: number | null;
+  robotsDisallow?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "billing-settings".
+ */
+export interface BillingSetting {
+  id: number;
+  defaultProvider?: string | null;
+  successPath?: string | null;
+  cancelPath?: string | null;
+  portalReturnPath?: string | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "email-settings".
+ */
+export interface EmailSetting {
+  id: number;
+  /**
+   * brevo, resend, smtp or a plugin driver id. Falls back to EMAIL_DRIVER, then smtp.
+   */
+  driver?: string | null;
+  fromName?: string | null;
+  fromAddress?: string | null;
+  replyTo?: string | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "theme-tokens_select".
  */
 export interface ThemeTokensSelect<T extends boolean = true> {
@@ -1295,6 +2264,122 @@ export interface ThemeTokensSelect<T extends boolean = true> {
       };
   customSettings?: T;
   approvedThemeBundles?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "site-settings_select".
+ */
+export interface SiteSettingsSelect<T extends boolean = true> {
+  siteName?: T;
+  tagline?: T;
+  siteUrl?: T;
+  seo?:
+    | T
+    | {
+        titleTemplate?: T;
+        defaultDescription?: T;
+        defaultShareImage?: T;
+        robotsDisallowPaths?: T;
+      };
+  visibility?:
+    | T
+    | {
+        showAuthorName?: T;
+        showAuthorAvatar?: T;
+        showPublishDate?: T;
+        allowPublicPublishedVersions?: T;
+      };
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "system-settings_select".
+ */
+export interface SystemSettingsSelect<T extends boolean = true> {
+  workerMemoryLimitMb?: T;
+  maxWorkerCountOverride?: T;
+  healthProbeIntervalMs?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "header_select".
+ */
+export interface HeaderSelect<T extends boolean = true> {
+  siteTitle?: T;
+  menu?: T;
+  cta?:
+    | T
+    | {
+        label?: T;
+        href?: T;
+      };
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "footer_select".
+ */
+export interface FooterSelect<T extends boolean = true> {
+  primaryMenu?: T;
+  secondaryMenu?: T;
+  copyright?: T;
+  socialLinks?:
+    | T
+    | {
+        label?: T;
+        url?: T;
+        id?: T;
+      };
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "seo-settings_select".
+ */
+export interface SeoSettingsSelect<T extends boolean = true> {
+  titleSuffix?: T;
+  defaultDescription?: T;
+  defaultOgImage?: T;
+  sitemapChunkSize?: T;
+  robotsDisallow?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "billing-settings_select".
+ */
+export interface BillingSettingsSelect<T extends boolean = true> {
+  defaultProvider?: T;
+  successPath?: T;
+  cancelPath?: T;
+  portalReturnPath?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "email-settings_select".
+ */
+export interface EmailSettingsSelect<T extends boolean = true> {
+  driver?: T;
+  fromName?: T;
+  fromAddress?: T;
+  replyTo?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;

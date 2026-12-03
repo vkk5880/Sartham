@@ -6,6 +6,7 @@
  */
 import { createHash, createHmac } from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ESLint } from 'eslint';
@@ -554,13 +555,27 @@ describe('signed draft state token flow', () => {
 
 describe('anonymous (frontend) cache purity', () => {
   it('proxy() passes anonymous public requests through with zero Set-Cookie and no private or no-store directive', () => {
-    for (const p of ['/', '/about', '/blog/post-1']) {
-      const res = proxy(proxyReq(p));
-      expect(isRewrite(res)).toBe(false);
-      expect(res.status).toBe(200);
-      expect(res.headers.get('set-cookie')).toBeNull();
-      expect(res.headers.getSetCookie()).toHaveLength(0);
-      expect(res.headers.get('cache-control') ?? '').not.toMatch(/private|no-store/i);
+    // An installed site is cache-pure. An uninstalled `/` is deliberately `no-store` (V1-M6 Requirement 4.8).
+    const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sartham-installed-'));
+    const previousDataDir = process.env.CMS_DATA_DIR;
+    process.env.CMS_DATA_DIR = dataDir;
+    fs.writeFileSync(
+      path.join(dataDir, '.installed'),
+      JSON.stringify({ version: 1, installedAt: '2026-01-01T00:00:00.000Z', archetype: 'editorial-newsroom', siteName: 'Acme' }),
+    );
+    try {
+      for (const p of ['/', '/about', '/blog/post-1']) {
+        const res = proxy(proxyReq(p));
+        expect(isRewrite(res)).toBe(false);
+        expect(res.status).toBe(200);
+        expect(res.headers.get('set-cookie')).toBeNull();
+        expect(res.headers.getSetCookie()).toHaveLength(0);
+        expect(res.headers.get('cache-control') ?? '').not.toMatch(/private|no-store/i);
+      }
+    } finally {
+      if (previousDataDir === undefined) delete process.env.CMS_DATA_DIR;
+      else process.env.CMS_DATA_DIR = previousDataDir;
+      fs.rmSync(dataDir, { recursive: true, force: true });
     }
   });
 

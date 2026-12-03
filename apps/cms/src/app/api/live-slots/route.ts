@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getPayload } from 'payload';
 import config from '@/payload.config';
+import { parseCustomEntryLiveSlotKey, resolveCustomEntryLiveSlots } from '@/lib/schemas/liveSlotResolver';
 
 export const dynamic = 'force-dynamic';
 
@@ -75,18 +76,31 @@ async function resolve(parsed: ParsedKey[]): Promise<Record<string, unknown>> {
   const values: Record<string, unknown> = {};
   // Group allowlisted, non-auth standard keys per collection. `:auth`, custom and unknown keys are skipped.
   const byCollection = new Map<string, StandardKey[]>();
+  // Keys outside `posts` and `pages` are custom-entry keys, resolved by the V1-M4 four-gate resolver.
+  const customEntryKeys: string[] = [];
   for (const p of parsed) {
     if (p.kind !== 'standard') continue;
     const { collection, field, id } = p.value;
     if (id === 'auth') continue;
+    if (!PUBLIC_ALLOWLIST[collection]) {
+      if (parseCustomEntryLiveSlotKey(p.value.key)) customEntryKeys.push(p.value.key);
+      continue;
+    }
     if (!PUBLIC_ALLOWLIST[collection]?.includes(field)) continue;
     const list = byCollection.get(collection) ?? [];
     list.push(p.value);
     byCollection.set(collection, list);
   }
-  if (byCollection.size === 0) return values;
+  if (byCollection.size === 0 && customEntryKeys.length === 0) return values;
 
   const payload = await getPayload({ config });
+  if (customEntryKeys.length > 0) {
+    try {
+      Object.assign(values, await resolveCustomEntryLiveSlots(payload, customEntryKeys));
+    } catch {
+      // A failing read leaks nothing; the slots are simply omitted.
+    }
+  }
   for (const [collection, keys] of byCollection) {
     const ids = [...new Set(keys.map((k) => k.id))].map(toDocId);
     const select: Record<string, true> = {};

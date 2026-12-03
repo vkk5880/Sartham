@@ -1,4 +1,5 @@
 import { APIError } from 'payload';
+import { SUBSCRIPTION_STATUSES } from '@sartham/sdk/features/paywalls';
 import type { Access, CollectionBeforeChangeHook, CollectionConfig, Field, FieldAccess } from 'payload';
 import {
   getHardenedAuthCookieOptions,
@@ -42,6 +43,45 @@ export const preventRoleEscalationHook: CollectionBeforeChangeHook = ({ data, re
     if (same) return data;
   }
   throw new APIError('Only a superadmin can change user roles.', 403, undefined, true);
+};
+
+const BILLING_FIELD_NAMES = ['billingProvider', 'providerCustomerId', 'providerCustomerKey', 'subscriptionStatus'] as const;
+
+/**
+ * Billing fields are system-owned. Any authenticated non-superadmin actor is refused on create and update.
+ * Server code that writes them sets `req.context.trustedBillingWrite`, which a client request cannot do.
+ */
+export const preventBillingFieldWritesHook: CollectionBeforeChangeHook = ({ data, req, operation, originalDoc }) => {
+  const user = req?.user;
+  if (!user || isAdmin({ req }) || (req?.context as { trustedBillingWrite?: unknown } | undefined)?.trustedBillingWrite === true) {
+    return data;
+  }
+  for (const name of BILLING_FIELD_NAMES) {
+    const incoming = (data as Record<string, unknown> | undefined)?.[name];
+    if (incoming === undefined) continue;
+    if (operation === 'update' && incoming === (originalDoc as Record<string, unknown> | undefined)?.[name]) continue;
+    throw new APIError('Billing fields can only be changed by the billing system.', 403, undefined, true);
+  }
+  return data;
+};
+
+/** Empty customer ids become unset, and the nullable unique key is rebuilt from provider and customer id. */
+export const normalizeBillingKeysHook: CollectionBeforeChangeHook = ({ data, originalDoc }) => {
+  if (!data) return data;
+  const record = data as Record<string, unknown>;
+  for (const name of ['billingProvider', 'providerCustomerId'] as const) {
+    if (record[name] === '') record[name] = null;
+  }
+  if ('billingProvider' in record || 'providerCustomerId' in record) {
+    const before = (originalDoc ?? {}) as Record<string, unknown>;
+    const provider = 'billingProvider' in record ? record.billingProvider : before.billingProvider;
+    const customer = 'providerCustomerId' in record ? record.providerCustomerId : before.providerCustomerId;
+    record.providerCustomerKey =
+      typeof provider === 'string' && provider !== '' && typeof customer === 'string' && customer !== ''
+        ? `${provider}:${customer}`
+        : null;
+  }
+  return data;
 };
 
 export const ADMIN_SKINS = ['default', 'midnight', 'paper', 'contrast'] as const;
@@ -103,6 +143,8 @@ export const isSelfOrAdminUpdateAccess: Access = ({ req }) => {
   return false;
 };
 
+const billingFieldAccess = { read: isAdminOrSelfField, create: isAdminField, update: isAdminField };
+
 const lockedAuthField = (field: Field): Field =>
   ({
     ...field,
@@ -137,7 +179,9 @@ export const Users: CollectionConfig = {
     update: isSelfOrAdminUpdateAccess,
     delete: isAdmin,
   },
-  hooks: { beforeChange: [preventRoleEscalationHook, preventUnauthorizedAdminSkinHook] },
+  hooks: {
+    beforeChange: [preventRoleEscalationHook, preventUnauthorizedAdminSkinHook, preventBillingFieldWritesHook, normalizeBillingKeysHook],
+  },
   fields: [
     { name: 'email', type: 'email', required: true, unique: true, access: { read: isAdminOrSelfField } },
     { name: 'name', type: 'text', hooks: { beforeValidate: [({ value }) => (typeof value === 'string' ? value.trim() : value)] } },
@@ -167,6 +211,17 @@ export const Users: CollectionConfig = {
       defaultValue: 'default',
       options: ADMIN_SKIN_OPTIONS.map((o) => ({ ...o })),
       access: { read: adminSkinFieldAccess, create: isAdminField, update: adminSkinFieldAccess },
+    },
+    { name: 'billingProvider', type: 'text', index: true, access: billingFieldAccess },
+    { name: 'providerCustomerId', type: 'text', access: billingFieldAccess },
+    { name: 'providerCustomerKey', type: 'text', unique: true, index: true, access: billingFieldAccess },
+    {
+      name: 'subscriptionStatus',
+      type: 'select',
+      defaultValue: 'none',
+      saveToJWT: false,
+      options: [...SUBSCRIPTION_STATUSES],
+      access: billingFieldAccess,
     },
     lockedAuthField({ name: 'loginAttempts', type: 'number', defaultValue: 0 }),
     lockedAuthField({ name: 'lockUntil', type: 'date' }),

@@ -85,9 +85,11 @@ describe('ArticleCard', () => {
     expect(hrefs.every((h) => !h.startsWith('/blog/a/b'))).toBe(true)
   })
 
-  it('attaches no inline-edit attributes', () => {
-    const { container } = render(<ArticleCard article={article} inlineEdit />)
+  it('attaches inline-edit attributes only when inlineEdit is enabled (task 4.2)', () => {
+    const { container, rerender } = render(<ArticleCard article={article} />)
     expect(container.innerHTML).not.toContain('data-pve')
+    rerender(<ArticleCard article={article} inlineEdit />)
+    expect(container.innerHTML).toContain('data-pve')
   })
 })
 

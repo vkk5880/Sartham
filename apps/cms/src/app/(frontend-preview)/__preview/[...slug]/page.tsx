@@ -7,6 +7,7 @@ import config from '@/payload.config';
 import { extractUserRoles } from '@/lib/auth/access';
 import { DockTargetMeta } from '@/components/admin-shell/AdminFrontendDock';
 import { LivePreviewWrapper, type LivePreviewPageData } from '@/components/LivePreviewWrapper';
+import { ExtQueryError, actorFromUser, extQueryExecutor } from '@/lib/schemas/extQueryExecutor';
 import { hydratePageBlocks } from '@/features/puck/hydratePageData';
 
 export const dynamic = 'force-dynamic';
@@ -66,29 +67,26 @@ async function resolveCustomEntry(
 ): Promise<PreviewResolution | null> {
   if (segments.length !== 2) return null;
   const collections = payload.collections as unknown as Record<string, unknown>;
-  if (!collections['_custom_schemas'] || !collections['custom_entries']) return null;
+  if (!collections['_custom_schemas']) return null;
   const [schemaSlug, entrySlug] = segments;
-  const find = payload.find as unknown as (args: Record<string, unknown>) => Promise<{ docs: Record<string, unknown>[] }>;
-  const access = { limit: 1, depth: 0, user, overrideAccess: false } as const;
-  const schemas = await find.call(payload, { collection: '_custom_schemas', where: { slug: { equals: schemaSlug } }, ...access });
-  const schema = schemas.docs[0] as
-    | { puckTemplateSlug?: unknown; rbacRules?: { read?: unknown }; storageEngine?: unknown }
-    | undefined;
-  if (!schema || typeof schema.puckTemplateSlug !== 'string' || schema.puckTemplateSlug.length === 0) return null;
-  // `ext_<slug>` table storage is owned by the schema-builder milestone; only JSONB entries resolve here.
-  if (schema.storageEngine === 'table') return null;
-  const roles = extractUserRoles(user);
-  if (schema.rbacRules?.read === 'superadmin' && !roles.includes('superadmin')) return null;
-  const entries = await find.call(payload, {
-    collection: 'custom_entries',
-    where: { and: [{ schemaSlug: { equals: schemaSlug } }, { slug: { equals: entrySlug } }, { status: { equals: isDraft ? 'draft' : 'published' } }] },
-    ...access,
-  });
-  const entry = entries.docs[0] as PreviewDoc | undefined;
-  if (!entry) return null;
+  let entry: PreviewDoc;
+  let templateSlug: string;
+  try {
+    // Role-checked through the ext executor so jsonb and table (ext_<slug>) engines both resolve.
+    const schema = await extQueryExecutor.loadCustomSchemaBySlug(payload, schemaSlug);
+    templateSlug = typeof schema.puckTemplateSlug === 'string' ? schema.puckTemplateSlug : '';
+    if (templateSlug.length === 0) return null;
+    const target = extQueryExecutor.resolveTargetSelector(entrySlug, 'slug');
+    const dto = await extQueryExecutor.getEntry(payload, schemaSlug, target, actorFromUser(user));
+    if (dto.status !== (isDraft ? 'draft' : 'published')) return null;
+    entry = { id: dto.id, slug: dto.slug, status: dto.status, title: dto.slug };
+  } catch (error) {
+    if (error instanceof ExtQueryError) return null;
+    throw error;
+  }
   const templates = await payload.find({
     collection: 'pages',
-    where: { slug: { equals: schema.puckTemplateSlug } },
+    where: { slug: { equals: templateSlug } },
     limit: 1,
     depth: 1,
     draft: isDraft,
@@ -143,9 +141,15 @@ export default async function PreviewSlugPage({ params }: PreviewSlugRouteProps)
   const pageDoc = resolved.template ?? (collection === 'pages' ? doc : null);
   let body: React.ReactNode = <h1>{doc.title}</h1>;
   if (pageDoc) {
-    const { payload } = await requirePreviewEditorContext();
-    const { preloadedArticles } = await hydratePageBlocks({ payload, page: pageDoc as never, draft: isDraft });
-    body = <LivePreviewWrapper initialData={pageDoc as LivePreviewPageData} preloadedArticles={preloadedArticles} />;
+    const { payload, user } = await requirePreviewEditorContext();
+    const { hydratedPuckData, preloadedArticles, preloadedForms } = await hydratePageBlocks({ payload, page: pageDoc as never, draft: isDraft, user });
+    body = (
+      <LivePreviewWrapper
+        initialData={{ ...(pageDoc as LivePreviewPageData), puckData: hydratedPuckData }}
+        preloadedArticles={preloadedArticles}
+        preloadedForms={preloadedForms}
+      />
+    );
   }
   const dockIsDraft = collection === 'custom_entries' ? doc.status === 'draft' : collection === 'pages' ? doc._status === 'draft' : isDraft;
   return (

@@ -18,8 +18,12 @@ vi.mock('next/navigation', () => ({
   },
 }));
 
-const template = (slot: string) => (props: Record<string, any>) =>
-  createElement('div', { 'data-slot': slot }, props.paywallSlot ?? null, props.children ?? null);
+const template = (slot: string) => {
+  const Template = (props: Record<string, any>) =>
+    createElement('div', { 'data-slot': slot }, props.paywallSlot ?? null, props.children ?? null);
+  Template.displayName = `Template(${slot})`;
+  return Template;
+};
 vi.mock('@/themes/editorial-newsroom/templates/PostLayout', () => ({ PostLayout: template('classic') }));
 vi.mock('@/themes/editorial-newsroom/templates/PostBanner', () => ({ PostBanner: template('banner') }));
 vi.mock('@/themes/editorial-newsroom/templates/PostSimple', () => ({ PostSimple: template('simple') }));
@@ -121,7 +125,7 @@ describe('blog post SEO (temp SQLite)', () => {
     expect(src).not.toMatch(/\b(cookies|headers|draftMode)\s*\(/);
     expect(src).not.toMatch(/from 'next\/headers'/);
     expect(src.match(/dangerouslySetInnerHTML/g)?.length).toBe(1);
-    const exported = [...src.matchAll(/^export (?:async )?(?:function|const|interface|type) (\w+)/gm)].map((m) => m[1]);
+    const exported = [...src.matchAll(/^export (?:default )?(?:async )?(?:function|const|interface|type) (\w+)/gm)].map((m) => m[1]);
     expect(exported.sort()).toEqual(['BlogPostPageProps', 'BlogPostPage', 'generateMetadata'].sort());
   });
 
@@ -143,7 +147,7 @@ describe('blog post SEO (temp SQLite)', () => {
     expect(html).toContain('typeset');
     expect(html).toContain('Rich Heading');
     expect(html).toContain('Rich paragraph body');
-    expect(html).toContain('const a = 1');
+    expect(html.replace(/<[^>]+>/g, '')).toContain('const a = 1');
     const m = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
     expect(m).not.toBeNull();
     const raw = m![1];

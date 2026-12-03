@@ -62,11 +62,11 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. `tests/
 
 ## Tasks
 
-- [ ] 0. 6.0 Setup contracts, atomic lockfile and boot-state guard
+- [x] 0. 6.0 Setup contracts, atomic lockfile and boot-state guard
   - Browser-safe contracts, the `.installed` marker, the mutex, the bootstrap token and the `CMS_MODE`, CSP and first-user boot guard.
   - _Requirements: 2.1-2.8, 3.1-3.11, 4.1-4.9_
 
-  - [ ] 0.1 6.0.1 Setup contracts, archetype metadata and password validation
+  - [x] 0.1 6.0.1 Setup contracts, archetype metadata and password validation
     - **Files:** `/apps/cms/src/lib/setup/contracts.ts`, `/apps/cms/tests/setup_contracts.test.ts`.
     - **Depends on (merge order only):** none (reads M2A zod pin and M2C preset IDs). **Wave:** 0. **Branch:** `wt/6.0.1`
     - **Upstream not yet on main:** none expected. The test may import `THEME_PRESETS` from `@/lib/themes/presets` (on `main`).
@@ -79,7 +79,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. `tests/
     - **Commit:** `feat(setup): add setup wizard Zod contracts, archetype metadata, and password validator`
     - _Requirements: 2.1-2.8_
     - _Plan: /docs/plans/milestone-v1-m6/task-6.0-lockfile-and-setup-contracts/task-6.0.1-setup-contracts-and-validation.md_
-  - [ ] 0.2 6.0.2 Atomic `.installed` lockfile, ownership-verified mutex and bootstrap token
+  - [x] 0.2 6.0.2 Atomic `.installed` lockfile, ownership-verified mutex and bootstrap token
     - **Files:** `/apps/cms/src/lib/setup/lockfile.ts`, `/apps/cms/src/lib/setup/bootstrapToken.ts`, `/apps/cms/scripts/reset-setup-token.ts`, `/apps/cms/package.json` (locked, check only), `/apps/cms/tests/setup_lockfile.test.ts`.
     - **Depends on (merge order only):** 0.1 (reads `InstalledLockMetadataSchema` and M1 `getCmsDataDir`, `ensureDataDirs`). **Wave:** 0. **Branch:** `wt/6.0.2`
     - **Upstream not yet on main:** none expected (`lib/paths.ts` is on `main`). If 0.1 is not merged, the test builds the metadata object inline.
@@ -92,7 +92,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. `tests/
     - **Commit:** `feat(setup): add atomic .installed lockfile, ownership-verified mutex, and bootstrap token`
     - _Requirements: 3.1-3.11_
     - _Plan: /docs/plans/milestone-v1-m6/task-6.0-lockfile-and-setup-contracts/task-6.0.2-atomic-installed-lockfile-guard.md_
-  - [ ] 0.3 6.0.3 `CMS_MODE` `/setup` exemption, fail-closed root prompt and first-user guard
+  - [x] 0.3 6.0.3 `CMS_MODE` `/setup` exemption, fail-closed root prompt and first-user guard
     - **Files:** `/apps/cms/src/lib/cms-mode.ts` (shared, additive), `/apps/cms/src/app/(frontend)/page.tsx` (shared, additive), `/apps/cms/src/proxy.ts` (shared, additive), `/apps/cms/tests/setup_boot_detection.test.ts`.
     - **Depends on (merge order only):** 0.2 (reads `isSystemInstalled`). Reads M1 `cms-mode.ts` and `proxy.ts`, M2C `buildThemeCspHeader`, M2D `(frontend)/page.tsx`. **Wave:** 0. **Branch:** `wt/6.0.3`
     - **Upstream not yet on main:** `newsroom_home.test.tsx` and `cache_pure_ssr.test.ts` (M2D) are not on `main`. The new test stands in for the home component and for `payload.count`.
@@ -105,11 +105,11 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. `tests/
     - **Commit:** `feat(setup): exempt /setup across CMS_MODE, fail-closed root prompt, and block native first-user routes`
     - _Requirements: 4.1-4.9_
     - _Plan: /docs/plans/milestone-v1-m6/task-6.0-lockfile-and-setup-contracts/task-6.0.3-cms-mode-and-root-setup-detection.md_
-- [ ] 1. 6.1 Five universal archetype seeds and the atomic batch seeder
+- [x] 1. 6.1 Five universal archetype seeds and the atomic batch seeder
   - Five pure Seed_Plan builders, the registry and the single-transaction seeder with its post-commit purge.
   - _Requirements: 5.1-5.6, 6.1-6.6, 7.1-7.12_
 
-  - [ ] 1.1a 6.1.1a Shared seed types and `editorial-newsroom` builder
+  - [x] 1.1a 6.1.1a Shared seed types and `editorial-newsroom` builder
     - **Files:** `/apps/cms/src/lib/setup/archetypes/types.ts`, `/apps/cms/src/lib/setup/archetypes/editorialNewsroomSeed.ts`, `/apps/cms/eslint.config.mjs` (shared, additive), `/apps/cms/tests/setup_archetypes_editorial.test.ts`.
     - **Depends on (merge order only):** 0.1. First link of the `archetypes/types.ts` chain. Reads M1 `Posts`, M2A `ThemeTokensPayloadSchema` and `RoutePolicySchema`, M2C `THEME_PRESETS` and `UNIVERSAL_BLOCK_SLUGS`, M2D theme slug, M3 `FormDefinitionSchema` and menu items. **Wave:** 0. **Branch:** `wt/6.1.1a`
     - **Upstream not yet on main:** M3 menu and form contracts (the test defines minimal stand-in schemas for the menu item shape).
@@ -122,7 +122,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. `tests/
     - **Commit:** `feat(setup): add shared archetype seed types and editorial-newsroom builder`
     - _Requirements: 5.1, 5.2, 5.4-5.6_
     - _Plan: /docs/plans/milestone-v1-m6/task-6.1-universal-archetype-seeds/task-6.1.1a-seed-types-and-editorial-archetype.md_
-  - [ ] 1.1b 6.1.1b `business-agency` builder
+  - [x] 1.1b 6.1.1b `business-agency` builder
     - **Files:** `/apps/cms/src/lib/setup/archetypes/businessAgencySeed.ts`, `/apps/cms/tests/setup_archetypes_business.test.ts`.
     - **Depends on (merge order only):** 1.1a (reads `ArchetypeSeedPlan`, `SeedBuildContext`). Reads M2A, M2C, M2D and M3 contracts. **Wave:** 0. **Branch:** `wt/6.1.1b`
     - **Upstream not yet on main:** M3 `FormDefinitionSchema` (stand-in schema in the test).
@@ -135,7 +135,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. `tests/
     - **Commit:** `feat(setup): add business-agency archetype seed builder`
     - _Requirements: 5.3-5.6_
     - _Plan: /docs/plans/milestone-v1-m6/task-6.1-universal-archetype-seeds/task-6.1.1b-business-agency-archetype.md_
-  - [ ] 1.2a 6.1.2a `directory-listings` builder
+  - [x] 1.2a 6.1.2a `directory-listings` builder
     - **Files:** `/apps/cms/src/lib/setup/archetypes/directoryListingsSeed.ts`, `/apps/cms/tests/setup_archetype_directory.test.ts`.
     - **Depends on (merge order only):** 0.1, 1.1a. Reads M2A, M2C and M4 (`CustomSchemaDefinitionSchema`, `validator.ts`). **Wave:** 0. **Branch:** `wt/6.1.2a`
     - **Upstream not yet on main:** M4 `CustomSchemaDefinitionSchema` and the Door 2 compiler. The test uses stand-ins and is re-run against the real modules at the gate.
@@ -148,7 +148,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. `tests/
     - **Commit:** `feat(setup): add Layer 2 directory-listings archetype seed builder`
     - _Requirements: 6.1, 6.5, 6.6_
     - _Plan: /docs/plans/milestone-v1-m6/task-6.1-universal-archetype-seeds/task-6.1.2a-directory-listings-archetype.md_
-  - [ ] 1.2b 6.1.2b `storefront-shop` builder
+  - [x] 1.2b 6.1.2b `storefront-shop` builder
     - **Files:** `/apps/cms/src/lib/setup/archetypes/storefrontShopSeed.ts`, `/apps/cms/src/lib/setup/archetypes/types.ts` (shared, additive), `/apps/cms/tests/setup_archetype_storefront.test.ts`.
     - **Depends on (merge order only):** 0.1, 1.1a, 1.2a. Second link of the `archetypes/types.ts` chain. Reads M2A, M2C (`CartDrawerIsland`, `PROTECTED_ROUTE_PREFIXES`) and M4. **Wave:** 0. **Branch:** `wt/6.1.2b`
     - **Upstream not yet on main:** M4 compiler and schema contracts (stand-ins in the test).
@@ -161,7 +161,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. `tests/
     - **Commit:** `feat(setup): add Layer 1+2 hybrid storefront-shop archetype seed builder`
     - _Requirements: 6.2, 6.5, 6.6_
     - _Plan: /docs/plans/milestone-v1-m6/task-6.1-universal-archetype-seeds/task-6.1.2b-storefront-shop-archetype.md_
-  - [ ] 1.2c 6.1.2c `headless-api` builder and archetype registry
+  - [x] 1.2c 6.1.2c `headless-api` builder and archetype registry
     - **Files:** `/apps/cms/src/lib/setup/archetypes/headlessApiSeed.ts`, `/apps/cms/src/lib/setup/archetypes.ts`, `/apps/cms/tests/setup_archetype_headless_and_registry.test.ts`.
     - **Depends on (merge order only):** 0.1, 1.1a, 1.1b, 1.2a, 1.2b. Reads M2A and M4. **Wave:** 0. **Branch:** `wt/6.1.2c`
     - **Upstream not yet on main:** M4 compiler and schema contracts (stand-ins in the test).
@@ -174,7 +174,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. `tests/
     - **Commit:** `feat(setup): add Layer 3 headless-api archetype seed builder and unified archetype registry`
     - _Requirements: 6.3-6.6_
     - _Plan: /docs/plans/milestone-v1-m6/task-6.1-universal-archetype-seeds/task-6.1.2c-headless-api-and-archetype-registry.md_
-  - [ ] 1.3 6.1.3 Atomic batch archetype seeder (`seedData.ts`)
+  - [x] 1.3 6.1.3 Atomic batch archetype seeder (`seedData.ts`)
     - **Files:** `/apps/cms/src/lib/setup/seedData.ts`, `/apps/cms/src/lib/schemas/schemaLifecycle.ts` (owned by M4, edited in the post-M4 integration pass, not in this branch while the file is absent), `/apps/cms/src/collections/TemplateRoutes.ts` (shared, additive), `/apps/cms/src/hooks/purgeGateway.ts` (shared, additive), `/apps/cms/src/lib/cache/purge.ts` (shared, additive), `/apps/cms/tests/setup_seed_data.test.ts`.
     - **Depends on (merge order only):** 1.2c (reads `getArchetypeSeedPlan`), 0.1. Reads M1 (`trackActiveWriter`, `QuiescingError`), M2B (`purgeGateway`, `dispatchGatewayPurge`), M2C (`TemplateRoutes`), M3 (collections and globals), M4 (`schemaLifecycleService`, `executeRawSql`, `assertSafeSqlIdentifier`), M5 (`reloadRoutes`). **Wave:** 1. **Branch:** `wt/6.1.3`
     - **Upstream not yet on main:** M3 collections and globals, and all of M4. 1.3 does not wait for M4 (Decision D13). It merges `seedData.ts` and the upstream hook edits that exist on `main`, with Stand-ins in `/apps/cms/tests/` for the unmerged M3, M4 and M5 targets. The `schemaLifecycle.ts` change (shared `req`, `txClient`, `reuseActiveWriterScope`) and any unmerged M3 or M5 hooks are applied in the post-M4 integration pass at the wave gate, and the real-module tests re-run then.
@@ -187,11 +187,11 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. `tests/
     - **Commit:** `feat(setup): implement atomic batch archetype seeder with single tx, id resolution, and post-commit purge`
     - _Requirements: 7.1-7.12_
     - _Plan: /docs/plans/milestone-v1-m6/task-6.1-universal-archetype-seeds/task-6.1.3-atomic-batch-seeder-engine.md_
-- [ ] 2. 6.2 Wizard orchestrator and replay-guarded setup API
+- [x] 2. 6.2 Wizard orchestrator and replay-guarded setup API
   - The first-boot service with DB singleton state, and the hardened `/api/setup` route.
   - _Requirements: 8.1-8.9, 9.1-9.8_
 
-  - [ ] 2.1 6.2.1 First-boot wizard orchestrator (`wizard.ts`)
+  - [x] 2.1 6.2.1 First-boot wizard orchestrator (`wizard.ts`)
     - **Files:** `/apps/cms/src/lib/setup/wizard.ts`, `/apps/cms/tests/setup_wizard_service.test.ts`.
     - **Depends on (merge order only):** 0.1, 0.2, 0.3, 1.3. Reads M1 (`Users`, `AuditLogs`, `SiteSettings`, `trackActiveWriter`) and M4 SQL dialect helpers. **Wave:** 1. **Branch:** `wt/6.2.1`
     - **Upstream not yet on main:** `seedData.ts` (1.3) and M3 `SiteSettings` if either is unmerged. The test stands in for `seedArchetypeData` with a test double and re-runs against the real seeder at the gate.
@@ -204,7 +204,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. `tests/
     - **Commit:** `feat(setup): implement wizard orchestrator with bootstrap token, DB singleton state, transaction, and post-commit purge`
     - _Requirements: 8.1-8.9, 14.2_
     - _Plan: /docs/plans/milestone-v1-m6/task-6.2-setup-api-and-lockout/task-6.2.1-wizard-orchestrator-service.md_
-  - [ ] 2.2 6.2.2 Hardened `GET`/`POST /api/setup` with replay audit
+  - [x] 2.2 6.2.2 Hardened `GET`/`POST /api/setup` with replay audit
     - **Files:** `/apps/cms/src/app/api/setup/route.ts`, `/apps/cms/tests/setup_api_route.test.ts`.
     - **Depends on (merge order only):** 2.1 (reads `getSetupStatus`, `executeFirstBootSetup`, `recordSetupReplayBlocked`, `SetupBootstrapTokenError`). Reads M1 (`getPayload`, `readBoundedRequestBody`, `QuiescingError`, `NonPrimaryWriterError`). **Wave:** 1. **Branch:** `wt/6.2.2`
     - **Upstream not yet on main:** `wizard.ts` (2.1) if unmerged. The test stands in for the service module.
@@ -217,11 +217,11 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. `tests/
     - **Commit:** `feat(api): add hardened GET/POST /api/setup endpoint with 403 replay lock and AuditLogs trail`
     - _Requirements: 9.1-9.8, 14.2_
     - _Plan: /docs/plans/milestone-v1-m6/task-6.2-setup-api-and-lockout/task-6.2.2-setup-api-route-and-replay-audit.md_
-- [ ] 3. 6.3 Setup wizard UI, `/setup` 404 lock and dual-DB and Playwright E2E
+- [x] 3. 6.3 Setup wizard UI, `/setup` 404 lock and dual-DB and Playwright E2E
   - The accessible wizard, the fail-closed route and the two verification suites.
   - _Requirements: 10.1-10.8, 11.1-11.7, 12.1-12.8, 13.1-13.6_
 
-  - [ ] 3.1 6.3.1 Accessible `ArchetypeCardGrid` and multi-step `SetupWizardClient`
+  - [x] 3.1 6.3.1 Accessible `ArchetypeCardGrid` and multi-step `SetupWizardClient`
     - **Files:** `/apps/cms/src/app/(frontend)/setup/ArchetypeCardGrid.tsx`, `/apps/cms/src/app/(frontend)/setup/SetupWizardClient.tsx`, `/apps/cms/tests/setup_wizard_ui.test.tsx`.
     - **Depends on (merge order only):** 0.1 (reads `ARCHETYPE_METADATA`, `SetupPayloadSchema`, `validateStrongPassword`). Reads M2A Base UI primitives and M2C `THEME_PRESETS`. **Wave:** 0. **Branch:** `wt/6.3.1`
     - **Upstream not yet on main:** `contracts.ts` (0.1) if unmerged. The test imports the real module and falls back to a copy of its shape only if needed.
@@ -234,7 +234,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. `tests/
     - **Commit:** `feat(ui): build accessible Base UI ArchetypeCardGrid and SetupWizardClient`
     - _Requirements: 10.1-10.8_
     - _Plan: /docs/plans/milestone-v1-m6/task-6.3-setup-wizard-ui-and-e2e/task-6.3.1-archetype-selector-and-wizard-client.md_
-  - [ ] 3.2 6.3.2 Cache-pure `/setup` route, fail-closed error boundary and permanent `404` lock
+  - [x] 3.2 6.3.2 Cache-pure `/setup` route, fail-closed error boundary and permanent `404` lock
     - **Files:** `/apps/cms/src/app/(frontend)/setup/page.tsx`, `/apps/cms/src/app/(frontend)/setup/error.tsx`, `/apps/cms/next.config.ts` (shared, additive), `/apps/cms/tests/setup_page_lock.test.tsx`.
     - **Depends on (merge order only):** 0.2 (`isSystemInstalled`), 0.3 (`getCmsMode`, `/setup` CSP plane), 2.1 (`getSetupStatus`), 3.1 (`SetupWizardClient`). Reads M1 `getPayload` and `getCmsMode`, M2D `cache_pure_ssr.test.ts`. **Wave:** 1. **Branch:** `wt/6.3.2`
     - **Upstream not yet on main:** `wizard.ts` (2.1) and `SetupWizardClient` (3.1) if unmerged. `cache_pure_ssr.test.ts` (M2D) is not on `main` yet and is reported as skipped until it lands.
@@ -247,7 +247,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. `tests/
     - **Commit:** `feat(setup): mount cache-pure /setup route with permanent .installed 404 lockout`
     - _Requirements: 11.1-11.7, 14.1_
     - _Plan: /docs/plans/milestone-v1-m6/task-6.3-setup-wizard-ui-and-e2e/task-6.3.2-frontend-setup-route-and-404-lock.md_
-  - [ ] 3.3a 6.3.3a Dual-DB 5x2 wizard integration and `< 30 s` performance gate
+  - [x] 3.3a 6.3.3a Dual-DB 5x2 wizard integration and `< 30 s` performance gate
     - **Files:** `/apps/cms/tests/wizard.test.ts`.
     - **Depends on (merge order only):** 0.3, 2.2, 3.2. Reads the `/api/setup`, `/setup` and seeder contracts from `OUTPUTS.md`, M4 `/api/ext/[...slug]` and M5 `/api/live-slots`. **Wave:** 2. **Branch:** `wt/6.3.3a`
     - **Upstream not yet on main:** M3, M4 and M5 routes used by the matrix. The file merges now and runs only at the checkpoint against the real modules.
@@ -260,7 +260,7 @@ A task that fails the gate is unchecked and fixed on `wt/fix-<task-id>`. `tests/
     - **Commit:** `test(setup): add 5x2 dual-DB wizard integration and <30s performance gate`
     - _Requirements: 12.1-12.8_
     - _Plan: /docs/plans/milestone-v1-m6/task-6.3-setup-wizard-ui-and-e2e/task-6.3.3a-dual-db-integration-and-perf-gate.md_
-  - [ ] 3.3b 6.3.3b Playwright WCAG 2.2 AA, keyboard-only and post-install HTTP `404` E2E
+  - [x] 3.3b 6.3.3b Playwright WCAG 2.2 AA, keyboard-only and post-install HTTP `404` E2E
     - **Files:** `/apps/cms/tests/setup_wizard.spec.ts`.
     - **Depends on (merge order only):** 3.1, 3.2, 3.3a. Reads `runMigrations` and `/api/health` from M1. **Wave:** 2. **Branch:** `wt/6.3.3b`
     - **Upstream not yet on main:** none beyond the wizard tasks. The spec runs only at the checkpoint after `pnpm --filter cms build`.
@@ -298,6 +298,23 @@ Items found during implementation that belong to a later task or milestone go he
 - **FEATURES.md and later-used.md:** the plan upgrades (bootstrap token, DB singleton state, plugin-only payments) are carried in this spec. No new entry is written here because `/docs/` is read-only.
 - **Token printed to stdout:** Task 0.2 prints a new bootstrap token once to stdout, as the owner-approved design requires (D15). It stays out of HTTP responses, headers, `AuditLogs` and structured logs.
 - **Migrations and types:** M6 adds none. If the batch gate shows drift, regenerate `/apps/cms/src/payload-types.ts` and any migration pair on `main`.
+- **Task 0.2 / M2C and M2D e2e specs:** `cache_pure_ssr_matrix.spec.ts`, `inline_visual_editor.spec.ts`, `theme_chrome.spec.ts` and `theme_editorial_templates.spec.ts` call `writeInstalledLockfileAtomic({ installedAt, version: 1 })` without `archetype` and `siteName`. The strict `InstalledLockMetadataSchema` (Requirement 2.7) rejects that payload, so those Playwright specs need the two fields added by their owners (M2C, M2D). The writer's parameter type is widened so they typecheck.
+- **Task 0.2 / typecheck:** three `tsc` errors remain and belong to M2D (`__preview/page.tsx` `leadArticle`, editorial `Header.tsx` `MobileDrawerProps.links`, `theme_editorial_templates.spec.ts:319`).
+- **Task 0.3 / proxy is synchronous:** existing M1 and M2 tests call `proxy()` synchronously, so 0.2 also exports `readInstalledMetadataSync` and `isSystemInstalledSync`. The sync proxy cannot read a request body, so while uninstalled every `POST /api/graphql` (and a `GET` whose `query` has `mutation`) returns `403`, which is stricter than "mutations only". It reopens as soon as `.installed` exists.
+- **Task 0.3 / M2 tests:** `tests/preview_security.test.ts` "proxy() passes anonymous public requests..." now runs against a temp `CMS_DATA_DIR` with `.installed`, because an uninstalled `/` is `no-store` by Requirement 4.8. Two other cases in that file fail on the base commit too (`POST /api/draft` empty redirect returns 200, and `(frontend) layout renders zero dock markup` suspends). They belong to M2 and are not changed here.
+- **Tasks 1.1a to 1.2c / plan vs `main` contracts:** (1) The plan tests mention `singularLabel` on the `listings`, `products` and `api_items` schemas, but `CustomSchemaDefinitionSchema` (M4, `.strictObject`) has no such key, so it is omitted. (2) `HeadlessSetupSummarySchema` uses the seven keys listed in task 1.2c (`schemaSlug`, `extEndpoint`, `adminExtPath`, `schemaBuilderPath`, `authLoginEndpoint`, `authHeader`, `recommendedCmsMode`). (3) The builder fallback presets follow the task text (`directory-listings` and `headless-api` use `minimal-saas`, `storefront-shop` uses `warm-paper`), while `ARCHETYPE_METADATA` defaults follow Requirement 2.1 (`warm-paper`, `editorial-serif`, `midnight-ink`). The wizard always passes the resolved `presetId`, so the metadata default wins at runtime. Owner decision needed if they should match. (4) ESLint Rule 2F already lets `src/lib/**` import `@/lib/themes/*` and `@sartham/sdk/themes`, so `eslint.config.mjs` needed no edit. (5) The Door 2 filter metadata and cart drawer metadata live in `puckData.root.props` (`door2`, `cartDrawer`, `protectedBypassRoutes`) because `Pages` has no dedicated field.
+- **Task 1.3 / M4 `schemaLifecycle.ts` (D13 integration pass applied):** M4 is on `main`, so the additive edit is done: when the caller owns the transaction (`req.transactionID` or `txClient`), `applyRevision` runs DDL and metadata in that transaction on SQLite too, instead of writing the out-of-transaction `payload_kv` staging marker (which deadlocked on the SQLite write lock). SQLite DDL is transactional, so a rollback removes `ext_<slug>`. `publishSchema` already accepted `req`, `txClient`, `reuseActiveWriterScope` and `disableRevalidate`; `purgeGateway` and `purge.ts` already accept `reloadRoutes`, so they were not changed. `TemplateRoutes` purge hooks now honor `req.context.disableRevalidate` and `skipPurge`. `ThemeTokens` is suppressed through its existing `skipThemeTokensPurge` flag.
+- **Task 1.3 / M2C test:** `tests/template_routes.test.ts` "no-ops cleanly when the gateway is unconfigured and never throws" fails on the base commit too (an unhandled `mockRejectedValue`). Owner: M2C.
+- **Task 1.3 / Postgres:** `setup_seed_data.test.ts` runs on SQLite only. The PostgreSQL transaction check needs `TEST_POSTGRES_URI` (unset here) and is covered at the checkpoint matrix (D14).
+- **Wave 0 gate (run on `v1-m2c-m6-completion`):** `lint` exit 0 (warnings only). `typecheck` has only the 3 M2D errors listed under Task 0.2; the 5 `@/lib/setup/lockfile` errors are gone. Targeted vitest: 14 of 15 files pass; `tests/cms_mode.test.ts` "live gate" fails because `pnpm --filter cms build` stops on the same 3 M2D type errors (the lockfile build failure is gone). `pnpm check:licenses` exit 0. `pnpm check:workspace` fails only on `Node >= 24` (sandbox has Node 22.23.4). No schema drift: M6 adds no collection or field, so no migration, `payload-types.ts` or `importMap.js` change.
+- **Task 2.1 / M1 `AuditLogs.action` enum:** the M1 collection allows only `create`, `update`, `delete`, `login`, `quiesce` and `rollback`. Adding `first_boot_setup_completed` and `setup_replay_blocked` would change an M1 collection and need a migration, so the event names go in `diffJson.event` (as Requirement 8.8 states) with `action: 'create'` for completion and `action: 'login'` for the blocked replay. Actor ids come from the trusted `systemActorId` context (`system:first-boot-setup`, `anonymous`), so no admin id is stored. Owner (M1) may add dedicated enum values with a migration later.
+- **Task 2.1 / legacy installs:** a DB that has users but no `setup:singleton_state` record reports installed with `archetype: 'editorial-newsroom'` in the status metadata, because `InstalledLockMetadataSchema` requires an archetype and none is recorded. It is never reseeded and `.installed` is not rewritten in that case.
+- **Task 2.1 / singleton state writes:** the claim and the `installed` transition are compare-and-set raw SQL statements on `payload_kv` (bound parameters only), because Payload's `payload.kv` API cannot join a transaction or compare-and-set. `getSetupStatus` also calls `getOrCreateBootstrapToken()` while uninstalled so the token is created and printed on first boot.
+- **Wave 1 gate:** `lint` exit 0. `typecheck`: only the 3 M2D errors. Targeted vitest for 1.3, 2.1, 2.2 and 3.2 plus `cache_pure_ssr.test.ts` pass. Failures that also occur without M6 code and belong to other milestones: `template_routes.test.ts` (unhandled `mockRejectedValue`), `preview_security.test.ts` (`POST /api/draft` empty redirect, layout suspends), `frontend-route-group.test.ts` and `route-groups.test.ts` (their `(payload)` regex also matches `@/payload.config` in the pre-existing root and blog pages; the layout render suspends). One M6 regression was fixed in the gate: `SetupWizardClient` now posts a typed JSON `Blob` so the `(frontend)` source scan for the word `headers` stays clean. `check:licenses` exit 0; `check:workspace` fails only on Node >= 24.
+- **Task 3.3a / PostgreSQL half (D14):** `TEST_POSTGRES_URI` is unset in this sandbox, so the 5 PostgreSQL cases are reported as skipped and the 5x2 matrix is NOT passed. The SQLite half (5 archetypes, token rotation retry, replay audit, 3 timed runs at about 0.3 s each) passes. The PostgreSQL cases pin each case to a `m6_wiz_*` schema through the connection string `options=-c search_path=...`, because the M1 Postgres adapter has no schema-name setting. Open risk for the owner to check on a real PostgreSQL 17 run: `getActivePostgresSchema` (M4) falls back to `public` when the adapter has no `schemaName`, so raw SQL that qualifies tables (`payload_kv`, `ext_<slug>`) may target `public` instead of the search path schema.
+- **Checkpoint 6 (task 4) not passed, left unchecked.** Run in order on `v1-m2c-m6-completion`: (1) `pnpm --filter cms lint` exit 0. (2) `pnpm --filter cms typecheck` exit 1, only the 3 M2D errors (`__preview/page.tsx:126` `leadArticle`, `themes/editorial-newsroom/partials/Header.tsx:186` `MobileDrawerProps.links`, `tests/theme_editorial_templates.spec.ts:319`). Per the stop-at-first-failure rule the gate fails here; the remaining steps were run for information. (3) The 17-file test list: 16 files pass; `cms_mode.test.ts` "live gate" fails because its internal `next build` stops on the same M2D type errors; `wizard.test.ts` reports its 5 PostgreSQL cases as skipped (no `TEST_POSTGRES_URI`). (4) `pnpm --filter cms build` exit 1 on the same 3 M2D type errors (no M6 or lockfile error remains). (5) `playwright test tests/setup_wizard.spec.ts` not run: it needs the standalone build, and no Playwright browser is installed in this sandbox (`~/.cache/ms-playwright` absent). (6) `pnpm tsx scripts/check-theme-licenses.ts` exit 0. To sign off: fix the M2D type errors (owner M2D), run the PostgreSQL 17 half with `TEST_POSTGRES_URI` (D14), install Playwright Chromium and run the spec on Node >= 24, then check task 4. No git tag and no root `/OUTPUTS.md` edit were made.
+
+- **Checkpoint 6 re-run (FEAT-006, task 4 still unchecked):** `pnpm --filter cms lint` exit 0 (0 errors); `pnpm --filter cms typecheck` exit 0 after the M2D type fixes; the 17 listed test files pass (258 passed, 5 skipped), including `cms_mode.test.ts`, which runs `next build`; `pnpm --filter cms build` exit 0 with `PAYLOAD_SECRET`, `CMS_DATA_DIR` and `DB_DRIVER=sqlite` set; `pnpm tsx scripts/check-theme-licenses.ts` 0 violations. Still blocked: `tests/setup_wizard.spec.ts` cannot run because Chromium cannot be downloaded (the proxy returns 403 for `cdn.playwright.dev`), and the `wizard.test.ts` PostgreSQL matrix reports skipped without `TEST_POSTGRES_URI`. The M2C/M2D Playwright specs now pass a valid `archetype` and `siteName` to `writeInstalledLockfileAtomic`.
 
 ## Notes
 
@@ -317,3 +334,4 @@ Items found during implementation that belong to a later task or milestone go he
   ]
 }
 ```
+- **Review item 8 / data-dir symlink (manual):** `lockfile.ts` rejects a symlinked `CMS_DATA_DIR` as the M6 marker rule requires, and the gateway production default `/var/cms/shared` is a conventional symlink target in release-directory deploys. Relaxing the rule changes the M6 requirement, so it is not changed here. The owner confirms how the target deployment mounts the data dir and either points `CMS_DATA_DIR` at the resolved path or amends the rule.

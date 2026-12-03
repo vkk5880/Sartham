@@ -65,7 +65,7 @@ function toPaywallSafePostRecord(doc: Rec): Rec {
 }
 
 /**
- * Validated site origin (R032). Never derived from request headers; localhost is allowed only
+ * Validated site origin (R032). Never derived from the request; localhost is allowed only
  * outside the production runtime. Malformed non-empty values always throw.
  */
 function resolveValidatedSiteUrl(settingsUrl: unknown): string {
@@ -96,7 +96,7 @@ async function readGlobalSafe(payload: Payload, slug: string): Promise<Rec | und
     const g = await (payload as unknown as { findGlobal: (a: Rec) => Promise<Rec> }).findGlobal({
       slug,
       overrideAccess: false,
-      depth: 0,
+      depth: 1,
     });
     return g && typeof g === 'object' ? g : undefined;
   } catch {

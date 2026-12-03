@@ -183,7 +183,7 @@ export function Header({
       <div className="md:hidden">
         <MobileDrawer
           siteTitle={navigation?.siteTitle}
-          links={items.map(toNavItem)}
+          items={items.map(toNavItem)}
           cta={ctaHref && ctaLabel ? { label: ctaLabel, href: ctaHref } : undefined}
         />
       </div>

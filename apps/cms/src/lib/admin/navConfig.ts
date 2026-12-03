@@ -1,6 +1,6 @@
 import type { CmsMode } from '@/lib/cms-mode';
 import { getCmsMode } from '@/lib/cms-mode';
-import type { AdminCapabilities, AdminFeatureFlag } from '@/lib/admin/capabilities';
+import { isAdminRouteMounted, type AdminCapabilities, type AdminFeatureFlag } from '@/lib/admin/capabilities';
 
 export type AdminNavGroupId =
   | 'dashboard'
@@ -51,6 +51,9 @@ export interface NavBuildContext {
   cmsMode?: CmsMode;
   customSchemas?: readonly CustomSchemaNavDescriptor[];
 }
+
+/** Flags whose links also need their `/admin/custom/*` route mounted, whatever `enabledFeatures` says. */
+const ROUTE_GATED_FEATURES: ReadonlySet<AdminFeatureFlag> = new Set<AdminFeatureFlag>(['schema-builder', 'custom-ext', 'backups']);
 
 const SAFE_SLUG = /^[a-z0-9][a-z0-9_-]*$/i;
 const VISUAL_MODES: readonly CmsMode[] = ['visual', 'studio'];
@@ -202,7 +205,9 @@ export function getAdminNavGroups(ctx: NavBuildContext): AdminNavGroup[] {
     modeOk(it.requiredCmsModes) &&
     (!it.requiredCollection || collections.has(it.requiredCollection)) &&
     (!it.requiredGlobal || globals.has(it.requiredGlobal)) &&
-    (!it.requiredFeature || features.has(it.requiredFeature));
+    (!it.requiredFeature ||
+      (features.has(it.requiredFeature) &&
+        (!ROUTE_GATED_FEATURES.has(it.requiredFeature) || isAdminRouteMounted(it.requiredFeature))));
 
   const result: AdminNavGroup[] = [];
   for (const group of buildGroups(customSchemaItems(ctx.customSchemas))) {

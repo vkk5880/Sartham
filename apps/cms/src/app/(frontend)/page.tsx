@@ -85,6 +85,8 @@ async function readSiteSettings(payload: PayloadInstance): Promise<Rec> {
 
 /** Fails closed: any error yields `unavailable`, never `fresh`. */
 async function detectFirstBootSetupState(payload: PayloadInstance): Promise<SetupState> {
+  // No DB probe at build time, so no onboarding banner is baked into static output.
+  if (process.env.NEXT_PHASE === 'phase-production-build') return 'installed'
   try {
     if (await isSystemInstalled()) return 'installed'
     // Local API default access: an anonymous read could hide existing users and report zero.
@@ -116,7 +118,7 @@ export async function generateMetadata(): Promise<Metadata> {
         where: { and: [{ slug: { equals: 'home' } }, { _status: { equals: 'published' } }] },
         depth: 0,
         limit: 1,
-        select: { id: true, title: true, slug: true, updatedAt: true },
+        select: { id: true, title: true, slug: true, updatedAt: true, meta: true },
         draft: false,
         overrideAccess: false,
       })
@@ -132,6 +134,7 @@ export async function generateMetadata(): Promise<Metadata> {
     siteUrl,
     siteName,
     doc,
+    siteDefaults: settings,
   } as Parameters<typeof resolveDynamicMetadata>[0])
 }
 
@@ -156,7 +159,7 @@ function groupByCategory(articles: ReturnType<typeof mapPayloadPostToArticle>[])
 export default async function HomePage(_props?: HomePageProps) {
   const payload = await getPayload({ config })
   const setupState = await detectFirstBootSetupState(payload)
-  if (setupState === 'fresh') unstable_noStore()
+  if (setupState !== 'installed') unstable_noStore()
 
   const like = asLike(payload)
   const [navigation, runtime, settings, visibility] = await Promise.all([
@@ -198,7 +201,7 @@ export default async function HomePage(_props?: HomePageProps) {
           data-testid="first-boot-onboarding-prompt"
           data-render-mode="always_bypass"
           role="region"
-          aria-label="First-time setup"
+          aria-label="First-boot setup"
           className="border-b border-border bg-accent px-4 py-3 text-center text-accent-foreground"
         >
           This site has not been set up yet.{' '}

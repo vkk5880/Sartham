@@ -14,6 +14,7 @@ import {
   validatePostSlug,
   canReadPublishedVersions,
 } from '@/collections/Posts';
+import { canReadPaidPostContent } from '@/features/paywalls/paywallGate';
 
 const schedule = vi.mocked(schedulePostCommitPurge);
 const reqFor = (roles?: string[]) => ({ req: { user: roles ? { id: 7, roles } : undefined } }) as any;
@@ -157,7 +158,7 @@ describe('paywall guard (afterRead)', () => {
     expect(canReadPostContent({ ...reqFor(), doc: {} } as any)).toBe(false);
     expect(canReadPostContent({ ...reqFor(), doc: { isPaid: false } } as any)).toBe(true);
     expect(canReadPostContent({ ...reqFor(['editor']), doc: { isPaid: true } } as any)).toBe(true);
-    expect(field('content').access.read).toBe(canReadPostContent);
+    expect(field('content').access.read).toBe(canReadPaidPostContent);
   });
 });
 

@@ -12,6 +12,8 @@ import { createLexicalEditor, findUnsafeLexicalContent } from '@/fields/lexicalE
 import { findUnsafeJsonLdUrl } from '@/lib/seo/jsonLd';
 import { isAdmin, isEditorOrAdmin, sanitizePublicUserRelation } from '@/lib/auth/access';
 import { schedulePostCommitPurge } from '@/lib/cache/purge';
+import { applyOnSaveSeoPipeline } from '@/features/seo/pipeline';
+import { canReadPaidPostContent, isMarkedEntitled, stripGatedPostAfterRead } from '@/features/paywalls/paywallGate';
 import { ensureUniqueDuplicateSlug, forceDuplicateDraftBeforeOperation } from '@/hooks/duplicateSlug';
 
 export { canReadPublishedVersions };
@@ -96,7 +98,7 @@ export const sanitizeAndGuardPostAfterRead: CollectionAfterReadHook = ({ doc, re
     out.author = toStringId(author);
   }
 
-  if (!editor && out.isPaid !== false) {
+  if (!editor && out.isPaid !== false && !isMarkedEntitled(doc)) {
     delete out.content;
   } else if (editor && out.isPaid === true) {
     const ctx = ((req as { context?: Record<string, unknown> }).context ??= {});
@@ -163,7 +165,8 @@ export const Posts: CollectionConfig = {
   },
   hooks: {
     beforeOperation: [forceDuplicateDraftBeforeOperation],
-    afterRead: [sanitizeAndGuardPostAfterRead],
+    beforeChange: [applyOnSaveSeoPipeline('posts')],
+    afterRead: [stripGatedPostAfterRead, sanitizeAndGuardPostAfterRead],
     afterChange: [purgePostsAfterChange],
     afterDelete: [purgePostsAfterDelete],
   },
@@ -186,7 +189,7 @@ export const Posts: CollectionConfig = {
       name: 'content',
       type: 'richText',
       editor: createLexicalEditor(),
-      access: { read: canReadPostContent },
+      access: { read: canReadPaidPostContent },
       hooks: { beforeValidate: [validatePostContentSafety] },
     },
     {
