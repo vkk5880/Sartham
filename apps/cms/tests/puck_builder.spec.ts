@@ -11,8 +11,10 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import { markInstalled } from './helpers/installed';
+import { fileURLToPath } from 'node:url';
 
-const CMS_ROOT = path.resolve(__dirname, '..');
+const CMS_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const STANDALONE_CMS_DIR = path.join(CMS_ROOT, '.next/standalone/apps/cms');
 const PAYLOAD_SECRET = 'e2e-puck-secret-0123456789abcdef0123';
 const PASSWORD = 'PuckE2e-Passw0rd!';
@@ -51,6 +53,7 @@ async function seed(): Promise<void> {
   try {
     const { runMigrations } = await import('../src/db/migrations');
     await runMigrations({ driver: 'sqlite' });
+    await markInstalled();
     env.NODE_ENV = 'production';
     const { getPayload } = await import('payload');
     const { default: config } = await import('../src/payload.config');
@@ -112,7 +115,8 @@ test.beforeAll(async () => {
       ...process.env,
       NODE_ENV: 'production',
       PORT: String(port),
-      HOSTNAME: '127.0.0.1',
+      NEXT_PUBLIC_SERVER_URL: `http://127.0.0.1:${port}`,
+      HOSTNAME: 'localhost', // a loopback IP literal turns Next proxy rewrites into external proxies (NextURL normalizes it to localhost)
       CMS_MODE: 'visual',
       CMS_DATA_DIR: dataDir,
       DB_DRIVER: 'sqlite',
@@ -202,24 +206,32 @@ test('editor canvas iframe carries theme tokens and no admin CSS', async ({ page
   expect(adminLeak.hrefs.some((h) => /custom\.css|\/admin\//.test(h))).toBe(false);
 });
 
-test('editor edits a block and publishes, and the preview route reflects the draft', async ({ page }) => {
+test('editor edits a block and publishes, and the preview route reflects the draft', async ({ page, request }) => {
+  // Editor load, save, preview fetch, publish and the 30 s publish poll do not fit the default 30 s budget.
+  test.setTimeout(120_000);
   await login(page.request, EDITOR_EMAIL);
   await page.goto(editorUrl());
   const frame = page.frameLocator('iframe#preview-frame');
   await frame.getByText('Published Headline').first().click({ timeout: 30_000 });
-  const field = page.getByLabel(/heading/i).first();
+  const field = page.getByLabel(/heading/i).filter({ visible: true }).first();
   await field.fill(DRAFT_TITLE);
   await expect(frame.getByText(DRAFT_TITLE).first()).toBeVisible();
 
-  await page.getByRole('button', { name: /save draft/i }).click();
+  // payload-puck 0.12 labels the draft save button "Save"; it stays disabled until the field change lands.
+  const save = page.getByRole('button', { name: /^save( draft)?$/i });
+  await expect(save).toBeEnabled();
+  await save.click();
+  await expect(save).toBeDisabled({ timeout: 15_000 });
   await enableDraft(page.request);
-  const preview = await page.request.get(`${baseURL}/__preview/${SLUG}`);
+  // Direct `/__preview/*` requests are 404 by design; the proxy rewrites `/<slug>` for an editor in draft mode.
+  const preview = await page.request.get(`${baseURL}/${SLUG}`);
   expect(preview.status()).toBe(200);
   expect(await preview.text()).toContain(DRAFT_TITLE);
 
   await page.getByRole('button', { name: /^publish$/i }).click();
+  // Anonymous context: proves the published page, not the editor's draft preview.
   await expect
-    .poll(async () => (await (await page.request.get(`${baseURL}/${SLUG}`)).text()).includes(DRAFT_TITLE), { timeout: 30_000 })
+    .poll(async () => (await (await request.get(`${baseURL}/${SLUG}`)).text()).includes(DRAFT_TITLE), { timeout: 30_000 })
     .toBe(true);
 });
 
@@ -228,8 +240,10 @@ test('preview route is editor-only and renders the dock target', async ({ page, 
   expect([401, 403, 404, 307, 308]).toContain(anon.status());
 
   await login(page.request, EDITOR_EMAIL);
+  const direct = await page.request.get(`${baseURL}/__preview/${SLUG}`, { maxRedirects: 0 });
+  expect(direct.status()).toBe(404);
   await enableDraft(page.request);
-  await page.goto(`${baseURL}/__preview/${SLUG}`);
+  await page.goto(`${baseURL}/${SLUG}`);
   await expect(page.locator('[data-admin-frontend-dock="true"]')).toBeVisible();
 });
 

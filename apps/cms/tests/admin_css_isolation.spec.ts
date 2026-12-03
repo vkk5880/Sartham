@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import { markInstalled } from './helpers/installed';
 import {
   CMS_ROOT,
   PROBED_STYLE_PROPS,
@@ -74,6 +75,7 @@ async function prepareDatabase(dataDir: string, seedSuperadmin: boolean): Promis
   try {
     const { runMigrations } = await import('../src/db/migrations');
     await runMigrations({ driver: 'sqlite' });
+    await markInstalled();
     if (!seedSuperadmin) return;
     env.NODE_ENV = 'production'; // stops Payload from pushing a dev schema over the migrated database
     const { getPayload } = await import('payload');
@@ -132,7 +134,8 @@ async function startServer(mode: 'visual' | 'studio', seedSuperadmin: boolean): 
       ...process.env,
       NODE_ENV: 'production',
       PORT: String(port),
-      HOSTNAME: '127.0.0.1',
+      NEXT_PUBLIC_SERVER_URL: `http://127.0.0.1:${port}`,
+      HOSTNAME: 'localhost', // a loopback IP literal turns Next proxy rewrites into external proxies (NextURL normalizes it to localhost)
       CMS_MODE: mode,
       CMS_DATA_DIR: dataDir,
       DB_DRIVER: 'sqlite',
@@ -188,6 +191,15 @@ async function paddingOf(page: Page, selector: string, limit = 5): Promise<numbe
 function expectNonZeroPadding(rows: number[][]): void {
   expect(rows.length).toBeGreaterThan(0);
   for (const row of rows) expect(Math.max(...row)).toBeGreaterThan(0);
+}
+
+/**
+ * Payload's own `.toolbar-popup__button` rule sets `padding: 0` on the fixed 30x30 icon buttons, so only
+ * the dropdown triggers carry padding. Isolation is intact when the padded controls keep it.
+ */
+function expectSomeNonZeroPadding(rows: number[][]): void {
+  expect(rows.length).toBeGreaterThan(0);
+  expect(rows.some((row) => Math.max(...row) > 0)).toBe(true);
 }
 
 /** Counts rules in same-origin stylesheets that declare the frontend's unscoped design tokens. */
@@ -261,7 +273,7 @@ test.describe('admin css isolation and portal styling', () => {
     await page.goto(`${visual.baseURL}/admin/collections/posts/create`);
     const toolbarButtons = page.locator('.rich-text-lexical .fixed-toolbar button, .rich-text-lexical .toolbar-popup__button');
     await expect(toolbarButtons.first()).toBeVisible({ timeout: 60_000 });
-    expectNonZeroPadding(await paddingOf(page, '.rich-text-lexical .fixed-toolbar button, .rich-text-lexical .toolbar-popup__button', 8));
+    expectSomeNonZeroPadding(await paddingOf(page, '.rich-text-lexical .fixed-toolbar button, .rich-text-lexical .toolbar-popup__button', 8));
 
     // Intact geometry: every button has a real box and the toolbar row does not collapse or overlap.
     const boxes = await toolbarButtons.evaluateAll((els) =>
@@ -283,11 +295,20 @@ test.describe('admin css isolation and portal styling', () => {
     // Modal drawer: the Lexical link button opens a Payload drawer.
     const linkButton = page.locator('.rich-text-lexical [data-button-key="link"], .rich-text-lexical .toolbar-popup__button-link').first();
     await expect(linkButton, 'Lexical link toolbar button').toBeVisible();
-    await page.locator('.rich-text-lexical [contenteditable="true"]').first().click();
-    await linkButton.click();
+    // Lexical opens the link drawer only for a non-empty selection.
+    const editable = page.locator('.rich-text-lexical [contenteditable="true"]').first();
+    await editable.click();
+    await page.keyboard.type('Isolation link text');
+    await expect(editable).toContainText('Isolation link text');
     const drawer = page.locator('.drawer__content, .drawer');
-    await expect(drawer.first()).toBeVisible({ timeout: 15_000 });
-    expectNonZeroPadding(await paddingOf(page, '.drawer__content, .drawer__header', 4));
+    await expect(async () => {
+      await editable.click();
+      await page.keyboard.press('ControlOrMeta+a');
+      await linkButton.click();
+      await expect(drawer.first()).toBeVisible({ timeout: 3_000 });
+    }).toPass({ timeout: 20_000 });
+    // Payload 3.94 pads drawer content through its gutters; `.drawer__content` and `.drawer__header` carry none.
+    expectNonZeroPadding(await paddingOf(page, '.drawer__content .gutter--left, .drawer__content .gutter--right', 4));
     const drawerBox = await drawer.first().boundingBox();
     expect(drawerBox?.width ?? 0).toBeGreaterThan(200);
     expect(drawerBox?.height ?? 0).toBeGreaterThan(200);
@@ -339,7 +360,7 @@ test.describe('admin css isolation and portal styling', () => {
     await page.locator(`#${PROBE_IDS.dialogTrigger}`).click();
     const dialogPopup = page.locator('body > .cms-admin-surface[role="dialog"], body [data-slot="dialog-content"]').first();
     await expect(dialogPopup).toBeVisible();
-    expect(await dialogPopup.evaluate((el) => el.closest(`#${PROBE_IDS.root}`) === null)).toBe(true);
+    expect(await dialogPopup.evaluate((el, rootId) => el.closest(`#${rootId}`) === null, PROBE_IDS.root)).toBe(true);
     const dialog = await readProbedStyles(page, '[role="dialog"]');
     assertResolved('dialog', dialog);
     expect(dialog.backgroundColor).toBe(expectedBg.background);
@@ -352,7 +373,7 @@ test.describe('admin css isolation and portal styling', () => {
     await page.locator(`#${PROBE_IDS.selectTrigger}`).click();
     const selectPopup = page.locator('[data-slot="select-content"]').first();
     await expect(selectPopup).toBeVisible();
-    expect(await selectPopup.evaluate((el) => el.closest(`#${PROBE_IDS.root}`) === null)).toBe(true);
+    expect(await selectPopup.evaluate((el, rootId) => el.closest(`#${rootId}`) === null, PROBE_IDS.root)).toBe(true);
     const popup = await readProbedStyles(page, '[data-slot="select-content"]');
     assertResolved('select-popup', popup);
     expect(popup.backgroundColor).toBe(expectedBg.popover);
@@ -389,7 +410,8 @@ test.describe('admin css isolation and portal styling', () => {
     expect(studio.dataDir).not.toBe(visual.dataDir);
 
     await page.goto(`${studio.baseURL}/admin/login`);
-    await expect(page.locator('input#field-email')).toBeVisible();
+    // The studio data dir has no users, and Payload renders two `#field-email` inputs on that login view.
+    await expect(page.locator('input#field-email').first()).toBeVisible();
     expect(await countFrontendRules(page)).toBe(0);
 
     // Positive control so a broken scanner cannot make the zero above vacuous.

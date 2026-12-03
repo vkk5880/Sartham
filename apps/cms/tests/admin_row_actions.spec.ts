@@ -11,8 +11,10 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import { markInstalled } from './helpers/installed';
+import { fileURLToPath } from 'node:url';
 
-const CMS_ROOT = path.resolve(__dirname, '..');
+const CMS_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const STANDALONE_CMS_DIR = path.join(CMS_ROOT, '.next/standalone/apps/cms');
 const PAYLOAD_SECRET = 'e2e-row-actions-secret-0123456789abcdef';
 const ADMIN_EMAIL = 'row-actions-superadmin@example.test';
@@ -54,7 +56,24 @@ async function pickPort(): Promise<number> {
   throw new Error(`no free port in ${PORT_MIN}..${PORT_MAX}`);
 }
 
+let seededTemplate: Promise<{ dir: string; seeded: Seeded }> | undefined;
+
+/**
+ * Seeds one template data dir per worker and copies it for every server. `getPayload` caches its instance per
+ * process, so a second in-process seed after `db.destroy()` would reuse the destroyed adapter and hang.
+ */
 async function prepareDatabase(dataDir: string): Promise<Seeded> {
+  seededTemplate ??= (async () => {
+    const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'cms-row-actions-template-')));
+    tempDirs.push(dir);
+    return { dir, seeded: await seedDatabase(dir) };
+  })();
+  const template = await seededTemplate;
+  fs.cpSync(template.dir, dataDir, { recursive: true });
+  return template.seeded;
+}
+
+async function seedDatabase(dataDir: string): Promise<Seeded> {
   const keys = ['CMS_DATA_DIR', 'DB_DRIVER', 'PAYLOAD_SECRET', 'NODE_ENV', 'CMS_MODE'] as const;
   const env = process.env as Record<string, string | undefined>;
   const saved = Object.fromEntries(keys.map((k) => [k, env[k]]));
@@ -62,6 +81,7 @@ async function prepareDatabase(dataDir: string): Promise<Seeded> {
   try {
     const { runMigrations } = await import('../src/db/migrations');
     await runMigrations({ driver: 'sqlite' });
+    await markInstalled();
     env.NODE_ENV = 'production';
     const { getPayload } = await import('payload');
     const { default: config } = await import('../src/payload.config');
@@ -119,7 +139,8 @@ async function startServer(mode: Mode): Promise<RunningServer> {
       ...process.env,
       NODE_ENV: 'production',
       PORT: String(port),
-      HOSTNAME: '127.0.0.1',
+      NEXT_PUBLIC_SERVER_URL: `http://127.0.0.1:${port}`,
+      HOSTNAME: 'localhost', // a loopback IP literal turns Next proxy rewrites into external proxies (NextURL normalizes it to localhost)
       CMS_MODE: mode,
       CMS_DATA_DIR: dataDir,
       DB_DRIVER: 'sqlite',
@@ -179,6 +200,7 @@ async function login(page: Page, baseURL: string): Promise<void> {
   await expect(page).not.toHaveURL(/\/admin\/login/, { timeout: 60_000 });
 }
 
+/** Rows also show Payload's native `_status` column text, so status assertions target the quick-action badge. */
 function rowOf(page: Page, text: string) {
   return page.locator('tbody tr', { hasText: text }).first();
 }
@@ -201,7 +223,7 @@ test.describe('admin row quick actions', () => {
     await page.goto(`${s.baseURL}/admin/collections/pages`);
 
     const published = rowOf(page, 'Row Published Page');
-    await expect(published.getByText('Published', { exact: true })).toBeVisible();
+    await expect(published.locator('[data-slot="badge"]').getByText('Published', { exact: true })).toBeVisible();
     await expect(published.getByRole('link', { name: 'Edit' })).toHaveAttribute(
       'href',
       `/admin/collections/pages/${s.seeded.publishedPageId}`,
@@ -212,7 +234,7 @@ test.describe('admin row quick actions', () => {
     );
 
     const draft = rowOf(page, 'Row Draft Page');
-    await expect(draft.getByText('Draft', { exact: true })).toBeVisible();
+    await expect(draft.locator('[data-slot="badge"]').getByText('Draft', { exact: true })).toBeVisible();
     await expect(draft.getByRole('link', { name: 'Visual Builder' })).toHaveAttribute(
       'href',
       `/admin/puck-editor/pages/${s.seeded.draftPageId}`,
@@ -247,7 +269,7 @@ test.describe('admin row quick actions', () => {
     const studioPage = await page.context().newPage();
     await login(studioPage, studio.baseURL);
     await studioPage.goto(`${studio.baseURL}/admin/collections/pages`);
-    await expect(rowOf(studioPage, 'Row Published Page').getByText('Published', { exact: true })).toBeVisible();
+    await expect(rowOf(studioPage, 'Row Published Page').locator('[data-slot="badge"]').getByText('Published', { exact: true })).toBeVisible();
     await expect(rowOf(studioPage, 'Row Published Page').getByRole('link', { name: 'View' })).toHaveCount(0);
   });
 
@@ -267,7 +289,7 @@ test.describe('admin row quick actions', () => {
     await page.reload();
     const copy = page.locator('tbody tr', { hasText: 'row-published-page-copy' }).first();
     await expect(copy).toBeVisible();
-    await expect(copy.getByText('Draft', { exact: true })).toBeVisible();
+    await expect(copy.locator('[data-slot="badge"]').getByText('Draft', { exact: true })).toBeVisible();
     await expect(page.locator('[aria-live="polite"]', { hasText: /could not duplicate/i })).toHaveCount(0);
   });
 });
