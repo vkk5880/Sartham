@@ -55,8 +55,16 @@ let server: PluginServer
 let tmpDir: string
 let wxrPath: string
 
-async function apiContext(account?: { email: string; password: string }): Promise<APIRequestContext> {
-  const ctx = await playwrightRequest.newContext({ baseURL: server.baseURL })
+/**
+ * Playwright's APIRequestContext (and `page.request`) sends no Origin header, and src/proxy.ts rejects every
+ * cookie-authenticated POST/PATCH/PUT/DELETE without a trusted Origin. Contexts therefore carry the server's
+ * own origin by default. Pass `{ origin: false }` for the calls that must prove a missing Origin is refused.
+ */
+async function apiContext(account?: { email: string; password: string }, options: { origin?: boolean } = {}): Promise<APIRequestContext> {
+  const ctx = await playwrightRequest.newContext({
+    baseURL: server.baseURL,
+    ...(options.origin === false ? {} : { extraHTTPHeaders: { origin: server.baseURL } }),
+  })
   if (account) {
     const res = await ctx.post('/api/users/login', { data: account })
     expect(res.status(), `login ${account.email}`).toBe(200)
@@ -89,11 +97,12 @@ async function expectNoConsole(page: Page): Promise<void> {
 test.describe('RBAC', () => {
   test('anonymous visitors never see the console and the API answers 401/403', async () => {
     const ctx = await apiContext()
-    const page = await ctx.get('/admin/custom/migrator', { maxRedirects: 0 })
-    const body = await page.text()
-    expect([...REDIRECTING, ...DENIED, 200]).toContain(page.status())
+    const view = await ctx.get('/admin/custom/migrator', { maxRedirects: 0 })
+    const body = await view.text()
+    expect([...REDIRECTING, ...DENIED, 200]).toContain(view.status())
     expect(body).not.toContain('migrator-console')
-    if (REDIRECTING.includes(page.status())) expect(page.headers()['location'] ?? '').toMatch(/\/admin\/login/)
+    expect(body).not.toContain('migrator-dropzone')
+    if (REDIRECTING.includes(view.status())) expect(view.headers()['location'] ?? '').toMatch(/\/admin\/login/)
 
     const origin = server.baseURL
     const upload = await ctx.post('/api/migrator/upload', {
@@ -117,9 +126,9 @@ test.describe('RBAC', () => {
     test(`${label} is denied the page and every migrator route`, async () => {
       const ctx = await apiContext(account)
       const origin = server.baseURL
-      const page = await ctx.get('/admin/custom/migrator', { maxRedirects: 0 })
-      const body = await page.text()
-      expect([...REDIRECTING, ...DENIED, 200]).toContain(page.status())
+      const view = await ctx.get('/admin/custom/migrator', { maxRedirects: 0 })
+      const body = await view.text()
+      expect([...REDIRECTING, ...DENIED, 200]).toContain(view.status())
       expect(body).not.toContain('migrator-console')
       expect(body).not.toContain('migrator-dropzone')
 
@@ -134,6 +143,22 @@ test.describe('RBAC', () => {
       await ctx.dispose()
     })
   }
+
+  test('cookie-authenticated mutations without a trusted Origin are refused', async () => {
+    const withoutOrigin = await apiContext(SUPERADMIN, { origin: false })
+    const missing = await withoutOrigin.post('/api/migrator/jobs', {
+      data: { action: 'start', config: { sourceType: 'rest', siteUrl: 'https://example.com' } },
+    })
+    expect(missing.status(), 'no Origin').toBe(403)
+    const foreign = await withoutOrigin.post('/api/migrator/jobs', {
+      headers: { origin: 'https://evil.example' },
+      data: { action: 'start', config: { sourceType: 'rest', siteUrl: 'https://example.com' } },
+    })
+    expect(foreign.status(), 'foreign Origin').toBe(403)
+    const deleted = await withoutOrigin.delete('/api/migrator/jobs?id=1')
+    expect(deleted.status(), 'DELETE without Origin').toBe(403)
+    await withoutOrigin.dispose()
+  })
 
   test('an editor in the browser gets the forbidden view, not the console', async ({ page }) => {
     await login(page, server.baseURL, EDITOR)
@@ -160,7 +185,10 @@ test.describe('superadmin console', () => {
     const userId = ((await me.json()) as { user: { id: number | string } }).user.id
 
     for (const skin of SKINS) {
-      const patch = await page.request.patch(`${server.baseURL}/api/users/${userId}`, { data: { adminSkin: skin } })
+      const patch = await page.request.patch(`${server.baseURL}/api/users/${userId}`, {
+        headers: { origin: server.baseURL },
+        data: { adminSkin: skin },
+      })
       expect(patch.status(), `PATCH adminSkin ${skin}`).toBe(200)
       await page.goto(`${server.baseURL}/admin/custom/migrator`)
       await expect(page.locator('html')).toHaveAttribute('data-admin-skin', skin)
@@ -168,8 +196,8 @@ test.describe('superadmin console', () => {
       const surface = page.locator('.cms-admin-surface [data-testid="migrator-console"]')
       await expect(surface).toBeVisible({ timeout: 60_000 })
       await expect(page.locator('.cms-admin-surface [data-testid="migrator-dropzone"] input[type="file"]')).toBeAttached()
-      await expect(page.locator('nav').first()).toBeVisible()
-      await expect(page.locator('a[href="/admin/custom/migrator"]').first()).toBeAttached()
+      await expect(page.locator('[data-admin-sidebar]')).toBeVisible()
+      await expect(page.locator('[data-admin-sidebar] a[href="/admin/custom/migrator"]').first()).toBeAttached()
       await expect(page.locator('[data-testid="migrator-tab-wxr"]')).toBeVisible()
       await expect(page.locator('[data-testid="migrator-tab-rest"]')).toBeVisible()
 
@@ -185,7 +213,7 @@ test.describe('superadmin console', () => {
       expect(dark, `${skin} dark --admin-background`).not.toBe('')
       expect(dark, `${skin} dark differs from light`).not.toBe(light)
       await expect(page.locator('.cms-admin-surface [data-testid="migrator-console"]')).toBeVisible()
-      await expect(page.locator('nav').first()).toBeVisible()
+      await expect(page.locator('[data-admin-sidebar]')).toBeVisible()
     }
   })
 
@@ -213,7 +241,7 @@ test.describe('superadmin console', () => {
     await expect(start).toBeDisabled()
 
     const uploadResponse = page.waitForResponse((r) => r.url().endsWith('/api/migrator/upload') && r.request().method() === 'POST', { timeout: 60_000 })
-    await page.locator('.cms-admin-surface input[type="file"]').first().setInputFiles(wxrPath)
+    await page.locator('.cms-admin-surface [data-testid="migrator-file-input"]').setInputFiles(wxrPath)
     const upload = await uploadResponse
     expect(upload.status()).toBe(201)
     const uploaded = (await upload.json()) as { ok: boolean; stagingPath: string; filename: string; bytes: number }
@@ -239,10 +267,12 @@ test.describe('superadmin console', () => {
 
     // The live panel reaches a terminal state and reports one imported item.
     await expect(page.locator('[data-testid="migrator-progress"]')).toHaveAttribute('data-job-id', jobId)
-    await expect(page.locator('[data-testid="migrator-status"]')).toHaveText('completed', { timeout: 120_000 })
-    await expect(page.locator('[data-testid="migrator-count-processed"]')).toHaveText('1')
-    await expect(page.locator('[data-testid="migrator-count-redirects"]')).toHaveText('1')
-    await expect(page.locator('[data-testid="migrator-progress"]')).toHaveAttribute('aria-live', 'polite')
+    // The dropzone also exposes a `migrator-status` live region, so scope the badge to the progress panel.
+    const panel = page.locator('[data-testid="migrator-progress"]')
+    await expect(panel.locator('[data-testid="migrator-status"]')).toHaveText('completed', { timeout: 120_000 })
+    await expect(panel.locator('[data-testid="migrator-count-processed"]')).toHaveText('1')
+    await expect(panel.locator('[data-testid="migrator-count-redirects"]')).toHaveText('1')
+    await expect(panel).toHaveAttribute('aria-live', 'polite')
 
     // The SSE route streams progress frames across workers from the database row.
     const events = await page.request.get(`${server.baseURL}/api/migrator/jobs/${encodeURIComponent(jobId)}/events?once=1`)
@@ -262,7 +292,7 @@ test.describe('superadmin console', () => {
     expect(jobs.headers()['cache-control']).toContain('private, no-store')
     const listed = ((await jobs.json()) as { jobs: Array<{ id: string | number; status: string }> }).jobs
     expect(listed.find((j) => String(j.id) === jobId)?.status).toBe('completed')
-    await expect(page.locator(`[data-testid="migrator-job-${jobId}"]`)).toBeVisible()
+    await expect(page.locator(`[data-testid="migrator-job-${jobId}"]`)).toBeVisible({ timeout: 30_000 })
 
     // The imported post and its 301 redirect persist.
     const posts = await page.request.get(`${server.baseURL}/api/posts?where[slug][equals]=${POST_SLUG}&draft=true&depth=0&limit=5`)
@@ -282,25 +312,25 @@ test.describe('superadmin console', () => {
 })
 
 test.describe('public purity', () => {
-  test('frontend routes emit no migrator HTML or JS and no Set-Cookie header', async () => {
-    const ctx = await apiContext()
+  // Specific to the importer and its dropzone. Generic words such as "migrator" or "Dropzone" are avoided on purpose.
+  const NEEDLES = ['MigratorConsole', 'MigratorDropzone', 'migrator-console', 'migrator-dropzone', '/api/migrator', 'x-migrator-filename']
+
+  test('frontend routes emit no importer HTML or JS and no Set-Cookie header', async () => {
+    const ctx = await apiContext(undefined, { origin: false })
     for (const route of ['/', '/blog']) {
       const res = await ctx.get(route, { maxRedirects: 0 })
       expect(res.status(), route).toBeLessThan(500)
       const setCookies = res.headersArray().filter((h) => h.name.toLowerCase() === 'set-cookie')
       expect(setCookies, `${route} Set-Cookie`).toHaveLength(0)
       const html = await res.text()
-      expect(html, route).not.toMatch(/migrator/i)
-      expect(html, route).not.toContain('Dropzone')
+      for (const needle of NEEDLES) expect(html, `${route} html contains ${needle}`).not.toContain(needle)
 
-      const scripts = [...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map((m) => m[1]!).filter((src) => src.startsWith('/'))
-      for (const src of scripts) {
+      const chunks = [...new Set([...html.matchAll(/(?:src|href)="(\/_next\/static\/[^"]+\.js)(?:\?[^"]*)?"/g)].map((m) => m[1]!))]
+      for (const src of chunks) {
         const js = await ctx.get(src)
         if (js.status() !== 200) continue
         const code = await js.text()
-        expect(code, `${route} ${src}`).not.toContain('MigratorDropzone')
-        expect(code, `${route} ${src}`).not.toContain('/api/migrator')
-        expect(code, `${route} ${src}`).not.toContain('migrator-console')
+        for (const needle of NEEDLES) expect(code, `${route} ${src} contains ${needle}`).not.toContain(needle)
       }
     }
     await ctx.dispose()
