@@ -12,6 +12,7 @@ import {
   serializeJsonLd,
   type ProductJsonLdInput,
 } from '@/lib/seo/jsonLd'
+import { ExtQueryError, anonymousActor, extQueryExecutor } from '@/lib/schemas/extQueryExecutor'
 import { resolveDynamicMetadata } from '@/features/seo/onRequest'
 
 export interface DynamicSlugPageProps {
@@ -129,38 +130,22 @@ async function findCustomEntryTemplate(
 ): Promise<PublicPage | null> {
   if (segments.length !== 2) return null
   const collections = payload.collections as unknown as Record<string, unknown>
-  if (!Object.hasOwn(collections, '_custom_schemas') || !Object.hasOwn(collections, 'custom_entries')) return null
+  if (!Object.hasOwn(collections, '_custom_schemas')) return null
   const [schemaSlug, entrySlug] = segments
 
-  const schemas = await payload.find({
-    collection: '_custom_schemas' as never,
-    where: { and: [{ slug: { equals: schemaSlug } }, { status: { equals: 'published' } }] },
-    draft: false,
-    overrideAccess: false,
-    depth: 0,
-    limit: 1,
-    select: { slug: true, status: true, rbacRules: true, puckTemplateSlug: true } as never,
-  } as never)
-  const schema = schemas.docs[0] as unknown as Rec | undefined
-  if (!schema || schema.status !== 'published') return null
-  const rules = isRec(schema.rbacRules) ? schema.rbacRules : null
-  const templateSlug = typeof schema.puckTemplateSlug === 'string' ? schema.puckTemplateSlug.trim() : ''
-  if (rules?.read !== 'public' || templateSlug === '') return null
-
-  const entries = await payload.find({
-    collection: 'custom_entries' as never,
-    where: {
-      and: [{ schemaSlug: { equals: schemaSlug } }, { slug: { equals: entrySlug } }, { status: { equals: 'published' } }],
-    },
-    draft: false,
-    overrideAccess: false,
-    depth: 0,
-    limit: 1,
-    select: { id: true, status: true } as never,
-  } as never)
-  if (!entries.docs[0]) return null
-
-  return findPublishedPage(payload, templateSlug, select)
+  // Existence, status and read policy are resolved through the ext executor so jsonb and table (ext_<slug>) engines both work.
+  try {
+    const schema = await extQueryExecutor.loadCustomSchemaBySlug(payload, schemaSlug)
+    const templateSlug = typeof schema.puckTemplateSlug === 'string' ? schema.puckTemplateSlug.trim() : ''
+    if (schema.status !== 'published' || templateSlug === '') return null
+    const target = extQueryExecutor.resolveTargetSelector(entrySlug, 'slug')
+    const entry = await extQueryExecutor.getEntry(payload, schemaSlug, target, anonymousActor())
+    if (entry.status !== 'published') return null
+    return findPublishedPage(payload, templateSlug, select)
+  } catch (error) {
+    if (error instanceof ExtQueryError) return null
+    throw error
+  }
 }
 
 async function resolvePage(
