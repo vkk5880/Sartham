@@ -120,7 +120,9 @@ describe('publishing', () => {
       expect(r.status).toBe(201);
     }
     durations.sort((a, b) => a - b);
-    expect(durations[Math.floor(durations.length * 0.95) - 1]).toBeLessThan(100);
+    const publishP95 = durations[Math.floor(durations.length * 0.95) - 1] as number;
+    console.info(JSON.stringify({ benchmark: 'jsonb_publish', samples: durations.length, p50Ms: Math.round(durations[10]! * 100) / 100, p95Ms: Math.round(publishP95 * 100) / 100, maxMs: Math.round(durations[durations.length - 1]! * 100) / 100, node: process.version }));
+    expect(publishP95).toBeLessThan(100);
   });
 
   it('updates with the matching version and refuses a stale one with currentSchemaVersion', async () => {

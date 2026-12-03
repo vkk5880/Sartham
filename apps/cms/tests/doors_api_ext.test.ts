@@ -143,6 +143,14 @@ describe('Door 2 jsonb', () => {
     const b = await call(GET, '/api/ext/properties?where[city][equals]=Pune');
     const c = await call(GET, '/api/ext/properties?where[data.price][less_than]=300000');
     const avg = (performance.now() - t0) / 3;
+    const lat: number[] = [];
+    for (let i = 0; i < 20; i++) {
+      const s0 = performance.now();
+      await call(GET, '/api/ext/properties?where[data.city][equals]=Pune');
+      lat.push(performance.now() - s0);
+    }
+    lat.sort((x, y) => x - y);
+    console.info(JSON.stringify({ benchmark: 'door2_query', avgMs3Queries: Math.round(avg * 100) / 100, samples: lat.length, p50Ms: Math.round(lat[9]! * 100) / 100, p95Ms: Math.round(lat[18]! * 100) / 100, maxMs: Math.round(lat[19]! * 100) / 100, node: process.version }));
     h.payload.db.drizzle.run = run;
     expect(a.body.docs.map((d: any) => d.slug)).toEqual(['villa']);
     expect(b.body.docs.map((d: any) => d.slug)).toEqual(['villa']);
