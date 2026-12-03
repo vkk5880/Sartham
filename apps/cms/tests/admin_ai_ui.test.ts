@@ -194,7 +194,7 @@ describe('POST /api/admin/ai/undo actions', () => {
 
 describe('/admin/custom/undo page', () => {
   async function renderPage(searchParams: Record<string, string | string[] | undefined>) {
-    h.listAIBatchSummaries.mockResolvedValue([{ aiBatchId: 'batch-alpha', status: 'applied', documents: [], spans: [] }]);
+    h.listAIBatchSummaries.mockResolvedValue([{ aiBatchId: 'batch-alpha', status: 'applied', documents: [], traceSpans: [] }]);
     h.renderAdminCustomView.mockImplementation(async (opts: { render: (ctx: unknown) => Promise<ReactNode> }) =>
       opts.render({ payload: { marker: 'payload' }, searchParams }),
     );
@@ -238,12 +238,31 @@ const AI_ELEMENTS_READY = ['chat', 'checkpoint', 'confirmation', 'reasoning', 't
 describe.skipIf(!AI_ELEMENTS_READY)('UndoBatchCard / UndoConsole markup', () => {
   const alpha = {
     aiBatchId: 'batch-alpha',
-    status: 'applied',
-    source: 'mastra',
-    documents: [{ collection: 'posts', documentId: '1', diffs: [] }],
-    spans: [],
+    status: 'applied' as const,
+    source: 'mastra:seoNewsroom',
+    createdAt: '2026-12-03T10:00:00.000Z',
+    updatedAt: '2026-12-03T10:00:00.000Z',
+    documents: [
+      {
+        collection: 'posts',
+        documentId: '1',
+        action: 'update' as const,
+        changedFields: ['title'],
+        checkpoints: [{ field: 'title', before: 'Old headline', after: 'New headline' }],
+      },
+    ],
+    traceSpans: [{ id: 's1', name: 'apply-seo', status: 'ok' as const, startedAt: '2026-12-03T10:00:00.000Z', durationMs: 12 }],
   };
-  const beta = { aiBatchId: 'batch-beta', status: 'pending_review', documents: [], spans: [], pendingApproval: { approvalId: 4 } };
+  const beta = {
+    aiBatchId: 'batch-beta',
+    status: 'pending_review' as const,
+    source: 'mcp',
+    createdAt: '2026-12-03T11:00:00.000Z',
+    updatedAt: '2026-12-03T11:00:00.000Z',
+    documents: [],
+    traceSpans: [],
+    pendingApproval: { approvalId: 4, status: 'pending_review' as const, targetCollection: 'posts', itemCount: 6, title: 'MCP update: 6 posts' },
+  };
   const asBatch = (v: unknown) => v as never;
 
   it('highlights only the focused card', async () => {
@@ -258,6 +277,22 @@ describe.skipIf(!AI_ELEMENTS_READY)('UndoBatchCard / UndoConsole markup', () => 
     expect(cards[1]).toContain('data-focused="false"');
     expect(cards[1]).not.toContain('aria-current');
     expect(html).toContain('cms-admin-surface');
+  });
+
+  it('renders the real summary: field diffs, trace spans and the undo action for an applied batch', async () => {
+    const { UndoBatchCard } = await vi.importActual<typeof import('@/components/ai/UndoBatchCard')>('@/components/ai/UndoBatchCard');
+    const html = renderToStaticMarkup(createElement(UndoBatchCard, { batch: asBatch(alpha) }));
+    expect(html).toContain('Old headline');
+    expect(html).toContain('New headline');
+    expect(html).toContain('apply-seo');
+    expect(html).toContain('Undo batch');
+  });
+
+  it('shows the review actions for a pending batch', async () => {
+    const { UndoBatchCard } = await vi.importActual<typeof import('@/components/ai/UndoBatchCard')>('@/components/ai/UndoBatchCard');
+    const html = renderToStaticMarkup(createElement(UndoBatchCard, { batch: asBatch(beta) }));
+    expect(html).toContain('Review this batch');
+    expect(html).toContain('data-status="pending_review"');
   });
 
   it('does not focus a card without a match', async () => {
