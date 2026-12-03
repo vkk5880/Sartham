@@ -82,6 +82,8 @@ describe('setup contracts: payload parsing', () => {
       { siteUrl: `https://example.com/${'a'.repeat(2048)}` },
       { adminName: 'Ro\u0000ot' },
       { siteName: 'Ac\nme' },
+      { siteName: '\tAcme' },
+      { adminName: 'Root\n' },
       { tagline: 'Tag\u007Fline' },
       { bootstrapToken: `${TOKEN}\u0001` },
       { siteUrl: 'javascript:alert(1)' },
@@ -97,6 +99,11 @@ describe('setup contracts: payload parsing', () => {
     }
     expect(SetupPayloadSchema.safeParse(payload({ siteUrl: '' })).success).toBe(true);
     expect(SetupPayloadSchema.safeParse(payload({ siteUrl: 'https://acme.test' })).success).toBe(true);
+  });
+
+  it('keeps angle brackets in the admin name and trims siteUrl', () => {
+    expect(SetupPayloadSchema.parse(payload({ adminName: 'Ro<ot>' })).adminName).toBe('Ro<ot>');
+    expect(SetupPayloadSchema.parse(payload({ siteUrl: '  https://acme.test  ' })).siteUrl).toBe('https://acme.test');
   });
 
   it('strips angle brackets from site name and tagline', () => {

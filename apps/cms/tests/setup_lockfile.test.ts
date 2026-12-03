@@ -9,6 +9,7 @@ import {
   acquireSetupMutex,
   getInstalledLockPath,
   getSetupMutexPath,
+  assertSafeDataDirIfPresent,
   isSystemInstalled,
   readInstalledMetadata,
   repairInstalledLockfile,
@@ -77,6 +78,19 @@ describe('.installed marker', () => {
     fs.writeFileSync(target, JSON.stringify(metadata));
     fs.symlinkSync(target, getInstalledLockPath());
     await expect(readInstalledMetadata()).rejects.toBeInstanceOf(SetupLockfileError);
+  });
+
+  posixIt('rejects a symlinked data directory', async () => {
+    const real = fs.mkdtempSync(path.join(os.tmpdir(), 'sartham-real-'));
+    const link = `${real}-link`;
+    try {
+      fs.symlinkSync(real, link);
+      await expect(assertSafeDataDirIfPresent(link)).rejects.toBeInstanceOf(SetupLockfileError);
+      await expect(assertSafeDataDirIfPresent(real)).resolves.toBeUndefined();
+    } finally {
+      fs.rmSync(link, { force: true });
+      fs.rmSync(real, { recursive: true, force: true });
+    }
   });
 
   it('writes atomically, with mode 0600 and no temp files', async () => {

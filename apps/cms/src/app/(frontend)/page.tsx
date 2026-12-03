@@ -159,7 +159,7 @@ function groupByCategory(articles: ReturnType<typeof mapPayloadPostToArticle>[])
 export default async function HomePage(_props?: HomePageProps) {
   const payload = await getPayload({ config })
   const setupState = await detectFirstBootSetupState(payload)
-  if (setupState === 'fresh') unstable_noStore()
+  if (setupState !== 'installed') unstable_noStore()
 
   const like = asLike(payload)
   const [navigation, runtime, settings, visibility] = await Promise.all([

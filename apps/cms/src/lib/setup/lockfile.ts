@@ -68,7 +68,7 @@ export function getSetupMutexPath(): string {
   return path.join(getCmsDataDir(), MUTEX_FILE);
 }
 
-/** Throws unless the data dir is absent or is (a link to) a directory. */
+/** Throws unless the data dir is absent or is a real directory. A symlinked data dir is rejected. */
 export async function assertSafeDataDirIfPresent(dir: string = getCmsDataDir()): Promise<void> {
   let stat: fs.Stats;
   try {
@@ -77,13 +77,7 @@ export async function assertSafeDataDirIfPresent(dir: string = getCmsDataDir()):
     if (errCode(error) === 'ENOENT') return;
     throw new SetupLockfileError('Setup data directory is not accessible.', { cause: error });
   }
-  if (stat.isSymbolicLink()) {
-    try {
-      stat = await fs.promises.stat(dir);
-    } catch (error) {
-      throw new SetupLockfileError('Setup data directory link is broken.', { cause: error });
-    }
-  }
+  if (stat.isSymbolicLink()) throw new SetupLockfileError('Setup data directory must not be a symlink.');
   if (!stat.isDirectory()) throw new SetupLockfileError('Setup data directory is not a directory.');
 }
 
@@ -199,13 +193,7 @@ function assertSafeDataDirIfPresentSync(dir: string): void {
     if (errCode(error) === 'ENOENT') return;
     throw new SetupLockfileError('Setup data directory is not accessible.', { cause: error });
   }
-  if (stat.isSymbolicLink()) {
-    try {
-      stat = fs.statSync(dir);
-    } catch (error) {
-      throw new SetupLockfileError('Setup data directory link is broken.', { cause: error });
-    }
-  }
+  if (stat.isSymbolicLink()) throw new SetupLockfileError('Setup data directory must not be a symlink.');
   if (!stat.isDirectory()) throw new SetupLockfileError('Setup data directory is not a directory.');
 }
 

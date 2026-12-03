@@ -15,6 +15,7 @@ import {
 import {
   SetupAlreadyInstalledError,
   SetupInProgressError,
+  isSystemInstalled,
   readInstalledMetadata,
   repairInstalledLockfile,
   withSetupMutex,
@@ -235,11 +236,13 @@ function sessionHandle(payload: Payload, txId: unknown): unknown {
 /** Runs first-boot setup exactly once. Never returns or logs the password, the token or the admin id. */
 export async function executeFirstBootSetup({ payload, input, ipAddress }: ExecuteFirstBootSetupInput): Promise<ExecuteFirstBootSetupResult> {
   const started = Date.now();
-  const status = await getSetupStatus({ payload });
-  if (status.installed) throw new SetupAlreadyInstalledError();
-
+  // Cheap checks first (M6 Req 8.2): marker, input shape, token. Only then touch the database.
+  if (await isSystemInstalled()) throw new SetupAlreadyInstalledError();
   const parsed = SetupPayloadSchema.parse(input);
   if (!(await verifyBootstrapToken(parsed.bootstrapToken))) throw new SetupBootstrapTokenError();
+
+  const status = await getSetupStatus({ payload });
+  if (status.installed) throw new SetupAlreadyInstalledError();
 
   return withSetupMutex(async () => {
     const claim = await claimSingleton(payload);

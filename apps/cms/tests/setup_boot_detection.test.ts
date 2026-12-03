@@ -176,7 +176,7 @@ describe('(frontend)/page.tsx first-boot banner', () => {
     state.usersCount = new Error('db down');
     const { container } = await renderHome();
     expect(container.querySelector('[data-testid="first-boot-onboarding-prompt"]')).toBeNull();
-    expect(state.noStore).not.toHaveBeenCalled();
+    expect(state.noStore).toHaveBeenCalledTimes(1);
   });
 
   it('hides the banner when .installed exists', async () => {
@@ -197,7 +197,8 @@ describe('(frontend)/page.tsx first-boot banner', () => {
     fs.writeFileSync(getInstalledLockPath(), '{broken');
     const { container } = await renderHome();
     expect(container.querySelector('[data-testid="first-boot-onboarding-prompt"]')).toBeNull();
-    expect(state.noStore).not.toHaveBeenCalled();
+    // Unavailable state must never be cached.
+    expect(state.noStore).toHaveBeenCalledTimes(1);
   });
 
   it('skips the DB probe during the production build', async () => {
