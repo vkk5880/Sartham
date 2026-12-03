@@ -43,6 +43,7 @@ function TooltipContent({
         collisionPadding={collisionPadding}
       >
         <BaseTooltip.Popup
+          role="tooltip"
           data-slot="tooltip-content"
           className={cn(
             'cms-admin-surface rounded-md bg-foreground px-3 py-1.5 text-xs text-background transition-opacity data-[ending-style]:opacity-0 data-[starting-style]:opacity-0',

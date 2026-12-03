@@ -44,6 +44,18 @@ describe('Tooltip', () => {
     expect(hint.parentElement?.classList.contains('cms-admin-surface')).toBe(true)
   })
 
+  it('exposes the popup with role tooltip', () => {
+    render(
+      <TooltipProvider>
+        <Tooltip open>
+          <TooltipTrigger>Info</TooltipTrigger>
+          <TooltipContent>Hint</TooltipContent>
+        </Tooltip>
+      </TooltipProvider>,
+    )
+    expect(screen.getByRole('tooltip').textContent).toBe('Hint')
+  })
+
   it('defaults provider delay to 0', () => {
     expect(src('tooltip.tsx')).toMatch(/delay = 0/)
   })

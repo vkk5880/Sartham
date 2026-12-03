@@ -98,7 +98,9 @@ export function TopUtilityBarClient({
       {/* slot:command-palette */}
 
       {isDesktop ? (
-        <>
+        // The server snapshot assumes desktop; CSS hides this group below 768px until hydration swaps
+        // in the More utilities menu, so mobile never overflows horizontally.
+        <div className="contents max-md:hidden" data-slot="desktop-utilities">
           <PurgeCacheButton />
           {/* slot:purge-cache */}
           {showVisitSite ? (
@@ -122,7 +124,7 @@ export function TopUtilityBarClient({
             </Badge>
           ) : null}
           <AdminSkinSwitcher />
-        </>
+        </div>
       ) : (
         <DropdownMenu>
           <DropdownMenuTrigger className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }))} aria-label="More utilities">

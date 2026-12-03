@@ -104,6 +104,12 @@ describe('admin stylesheet (2A.2.2)', () => {
     expect(outsideSidebar).not.toContain('--nav-width');
   });
 
+  it('keeps Payload header chrome from covering the utility bar and the collapsed rail', () => {
+    const css = read(adminCss);
+    expect(css).toMatch(/\.app-header__gradient-placeholder\s*\{\s*pointer-events:\s*none;/);
+    expect(css).toMatch(/\.template-default__nav-toggler-wrapper\s*\{\s*display:\s*none;/);
+  });
+
   it('defines 19 --admin-* colors, radius and fonts under :root and dark', () => {
     const css = read(adminCss);
     for (const sel of [':root', '[data-theme="dark"]']) {

@@ -419,8 +419,15 @@
   .template-default .nav-toggler,
   .template-default .nav__toggler,
   .template-default .nav-hamburger,
-  .template-default .nav__mobile-close {
+  .template-default .nav__mobile-close,
+  .template-default__nav-toggler-wrapper {
     display: none;
   }
 }
 /* @admin-sidebar:end */
+
+/* Payload's decorative fade sits over the right end of the app header and would swallow clicks on
+   the TopUtilityBar's light/dark toggle. */
+.app-header__gradient-placeholder {
+  pointer-events: none;
+}
