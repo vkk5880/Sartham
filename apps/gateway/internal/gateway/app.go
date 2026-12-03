@@ -341,7 +341,7 @@ func (a *App) buildSupervisor() error {
 	}
 	a.pm = supervisor.NewPoolManager(supervisor.PoolManagerConfig{
 		Budget: budget, DiskDirs: []string{cfg.DataDir}, WorkerEnv: env, HeapLimitMb: settings.WorkerMemoryLimitMb,
-		InternalHMACSecret: cfg.InternalHMACSecret, Runner: runner,
+		InternalHMACSecret: cfg.InternalHMACSecret, Runner: runner, GatewayInternalURL: "http://" + cfg.InternalAddr,
 	})
 	a.pm.OnPoolChange(func(eps []*url.URL) { a.pool.SetTargets(eps) })
 	return nil
