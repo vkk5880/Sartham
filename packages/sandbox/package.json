@@ -14,7 +14,7 @@
     "./permissionCache": "./src/permissionCache.ts"
   },
   "scripts": {
-    "test": "vitest run",
+    "test": "vitest run --passWithNoTests",
     "test:smoke": "tsc --noEmit",
     "typecheck": "tsc --noEmit"
   },

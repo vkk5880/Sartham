@@ -196,6 +196,10 @@ const draftBodySchema: JsonBodySchema<DraftBody> = {
         return { success: false, error: { issues: [{ path: [key], message: 'Expected a string.' }] } };
       }
     }
+    // An explicit empty redirect is malformed. Omit the key to get the default target.
+    if (d.redirect === '') {
+      return { success: false, error: { issues: [{ path: ['redirect'], message: 'Redirect must not be empty.' }] } };
+    }
     if (d.action !== undefined && d.action !== 'enable' && d.action !== 'disable') {
       return { success: false, error: { issues: [{ path: ['action'], message: 'Expected enable or disable.' }] } };
     }

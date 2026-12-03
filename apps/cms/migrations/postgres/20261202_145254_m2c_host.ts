@@ -76,9 +76,9 @@ export async function down({ db, payload, req }: MigrateDownArgs): Promise<void>
   DROP TABLE "template_routes" CASCADE;
   DROP TABLE "puck_templates" CASCADE;
   DROP TABLE "theme_tokens" CASCADE;
-  ALTER TABLE "payload_locked_documents_rels" DROP CONSTRAINT "payload_locked_documents_rels_template_routes_fk";
+  ALTER TABLE "payload_locked_documents_rels" DROP CONSTRAINT IF EXISTS "payload_locked_documents_rels_template_routes_fk";
   
-  ALTER TABLE "payload_locked_documents_rels" DROP CONSTRAINT "payload_locked_documents_rels_puck_templates_fk";
+  ALTER TABLE "payload_locked_documents_rels" DROP CONSTRAINT IF EXISTS "payload_locked_documents_rels_puck_templates_fk";
   
   DROP INDEX "payload_locked_documents_rels_template_routes_id_idx";
   DROP INDEX "payload_locked_documents_rels_puck_templates_id_idx";

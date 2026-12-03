@@ -154,6 +154,9 @@ function snapshotTree(root: string): string {
       if (n.endsWith('-shm')) continue;
       const f = path.join(d, n);
       const st = fs.lstatSync(f);
+      // A zero-byte `-wal` is created by any reader of a WAL database (libsql has no read-only mode).
+      // It holds no frames, so it is ignored like `-shm`. A non-empty WAL still fails the comparison.
+      if (n.endsWith('-wal') && st.size === 0) continue;
       out.push(`${path.relative(root, f)}:${st.isDirectory() ? 'd' : st.size}:${st.mtimeMs}`);
       if (st.isDirectory()) walk(f);
     }

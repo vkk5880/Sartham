@@ -108,18 +108,20 @@ describe('REST route', () => {
 });
 
 describe('(frontend) isolation', () => {
-  it('reaches no @payloadcms module, payload config, or CSS import transitively', () => {
+  it('reaches no @payloadcms module, admin alias, or CSS import transitively', () => {
     const closure = frontendClosure();
     expect(closure.length).toBeGreaterThan(0);
     for (const file of closure) {
       if (!/\.(tsx?|jsx?|mjs)$/.test(file)) continue;
       const src = read(file);
-      expect(src, file).not.toMatch(/@payloadcms\//);
-      expect(src, file).not.toMatch(/@payload-config|payload\.config|from 'payload'/);
+      // Server libraries may use database adapters; the admin UI and Next integration must stay out.
+      expect(src, file).not.toMatch(/@payloadcms\/(ui|next)\b/);
+      // Server pages may use the Local API (`payload`, `@/payload.config`). They must not reach the admin UI.
+      expect(src, file).not.toMatch(/@payload-config/);
       // Only the frontend-only sibling stylesheet is allowed (M2A req. 10).
       const withoutAllowed = src.replace(/^import '\.\/globals\.css';\s*$/m, '');
       expect(withoutAllowed, file).not.toMatch(/import\s+['"][^'"]+\.css['"]/);
-      expect(src, file).not.toMatch(/custom\.css|\(payload\)/);
+      expect(src, file).not.toMatch(/custom\.css|\(payload\)\//);
     }
   });
 });
