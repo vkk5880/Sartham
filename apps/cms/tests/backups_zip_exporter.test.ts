@@ -7,7 +7,7 @@ import zlib from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BackupArchivePublicDtoSchema, BackupManifestSchema } from '@sartham/sdk/backups/backupContracts';
 import { resolveRuntimeDbModule } from '@/db/resolveRuntimeDbModule';
-import { clearActiveDiskReservations, getBackupArchivesDir } from '@/lib/backups/diskPreflight';
+import { InsufficientDiskSpaceError, clearActiveDiskReservations, getBackupArchivesDir } from '@/lib/backups/diskPreflight';
 import { resetBackupDrivers } from '@/lib/backups/provider';
 import {
   createFullBackupArchive,
@@ -114,6 +114,16 @@ describe('createFullBackupArchive', () => {
     expect(fs.readdirSync(getBackupArchivesDir()).filter((f) => f.endsWith('.partial'))).toEqual([]);
     expect(fs.readdirSync(path.join(dir, 'backups', 'snapshots'))).toEqual([]);
   }, 60_000);
+
+  it('reserves uploads and archive overhead before zipping and cleans up on a shortfall', async () => {
+    const uploads = path.join(dir, 'uploads');
+    fs.mkdirSync(uploads);
+    fs.writeFileSync(path.join(uploads, 'big.bin'), Buffer.alloc(1024 * 1024));
+    const statfsFn = () => ({ bavail: 1, bsize: 1024 });
+    await expect(createFullBackupArchive({ statfsFn, headroomBytes: 0 })).rejects.toBeInstanceOf(InsufficientDiskSpaceError);
+    expect(fs.readdirSync(getBackupArchivesDir()).filter((f) => f.endsWith('.zip') || f.endsWith('.partial'))).toEqual([]);
+    expect(fs.readdirSync(path.join(dir, 'backups', 'snapshots'))).toEqual([]);
+  });
 
   it('records the bytes it actually archived even when a file changes after open', async () => {
     const uploads = path.join(dir, 'uploads');

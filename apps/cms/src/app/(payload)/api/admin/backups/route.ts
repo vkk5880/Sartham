@@ -14,7 +14,7 @@ import {
   getBackupJobStatus,
   listRecentBackupJobs,
 } from '@/lib/backups/scheduler';
-import { configureBackupSchedule, getBackupScheduleState } from '@/lib/backups/scheduleStore';
+import { configureBackupSchedule, getBackupScheduleState, kickBackupJobInBackground } from '@/lib/backups/scheduleStore';
 import { BackupCryptoConfigError } from '@/lib/backups/secretCrypto';
 import { hasBackupStorageDriver, listRegisteredBackupStorageDrivers } from '@/lib/backups/storageRegistry';
 import { getTrustedBackupArchive, listTrustedBackupArchives, toBackupArchivePublicDto } from '@/lib/backups/zipExporter';
@@ -162,6 +162,7 @@ export async function POST(req: Request): Promise<NextResponse> {
       const job = await trackActiveWriter(() =>
         enqueueBackupJob(payload, { storageDriverId: schedule.storageDriverId, syncToCloud: body.syncToCloud ?? schedule.storageDriverId !== 'local', requestedBy: actor }),
       );
+      kickBackupJobInBackground(payload);
       return json({ ok: true, jobId: job.id, status: 'queued', job }, 202);
     }
 
@@ -175,6 +176,7 @@ export async function POST(req: Request): Promise<NextResponse> {
       if (!archive.restoreVerified) return json({ error: 'Archive has not passed restore verification.' }, 409);
       if (isQuiescing()) throw new QuiescingError();
       const job = await trackActiveWriter(() => enqueueBackupSyncJob(payload, { filename: body.filename, storageDriverId: driverId, requestedBy: actor }));
+      kickBackupJobInBackground(payload);
       return json({ ok: true, jobId: job.id, status: 'queued', job }, 202);
     }
 

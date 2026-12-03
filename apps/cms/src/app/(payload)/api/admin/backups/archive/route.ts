@@ -47,8 +47,15 @@ export async function GET(req: Request): Promise<Response> {
     const stat = fs.lstatSync(safePath);
     if (!stat.isFile() || stat.isSymbolicLink()) return json({ error: 'Archive not found.' }, 404);
     const fd = fs.openSync(safePath, O_RDONLY | O_NOFOLLOW);
-    const size = fs.fstatSync(fd).size;
-    const stream = fs.createReadStream('', { fd, highWaterMark: CHUNK_BYTES, autoClose: true });
+    let size: number;
+    let stream: fs.ReadStream;
+    try {
+      size = fs.fstatSync(fd).size;
+      stream = fs.createReadStream('', { fd, highWaterMark: CHUNK_BYTES, autoClose: true });
+    } catch (error) {
+      fs.closeSync(fd);
+      throw error;
+    }
     return new Response(Readable.toWeb(stream) as unknown as ReadableStream, {
       status: 200,
       headers: {
@@ -70,15 +77,15 @@ export async function DELETE(req: Request): Promise<NextResponse> {
     if (!usesHeaderToken(req)) assertSameOriginMutation(req);
     const param = fileParam(req);
     if ('error' in param) return param.error;
-    if (await isArchiveReferencedByActiveJob(payload, param.file)) return json({ error: 'Archive is in use by a running backup job.' }, 409);
-    const record = getTrustedBackupArchive(param.file);
-    if (!record) return json({ error: 'Archive not found.' }, 404);
-    const safePath = assertSafeBackupPath(record.archivePath);
-    await trackActiveWriter(async () => {
+    return await trackActiveWriter(async () => {
+      if (await isArchiveReferencedByActiveJob(payload, param.file)) return json({ error: 'Archive is in use by a running backup job.' }, 409);
+      const record = getTrustedBackupArchive(param.file);
+      if (!record) return json({ error: 'Archive not found.' }, 404);
+      const safePath = assertSafeBackupPath(record.archivePath);
       fs.rmSync(safePath, { force: true });
       await removeTrustedBackupArchive(record.filename);
+      return json({ ok: true, deleted: record.filename });
     });
-    return json({ ok: true, deleted: record.filename });
   } catch (error) {
     return errorResponse(error);
   }
