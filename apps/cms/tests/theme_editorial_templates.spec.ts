@@ -12,8 +12,9 @@ import fs from 'node:fs'
 import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 
-const CMS_ROOT = path.resolve(__dirname, '..')
+const CMS_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const STANDALONE_CMS_DIR = path.join(CMS_ROOT, '.next/standalone/apps/cms')
 const SRC_DIR = path.join(CMS_ROOT, 'src')
 const PAYLOAD_SECRET = 'e2e-editorial-secret-0123456789abcdef'
@@ -206,7 +207,7 @@ async function startServer(): Promise<void> {
       ...process.env,
       NODE_ENV: 'production',
       PORT: String(port),
-      HOSTNAME: '127.0.0.1',
+      HOSTNAME: 'localhost', // a loopback IP literal turns Next proxy rewrites into external proxies (NextURL normalizes it to localhost)
       CMS_MODE: 'visual',
       CMS_DATA_DIR: dataDir,
       DB_DRIVER: 'sqlite',

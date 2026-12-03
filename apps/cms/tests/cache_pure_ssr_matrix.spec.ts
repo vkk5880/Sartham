@@ -13,8 +13,9 @@ import fs from 'node:fs'
 import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 
-const CMS_ROOT = path.resolve(__dirname, '..')
+const CMS_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const STANDALONE_CMS_DIR = path.join(CMS_ROOT, '.next/standalone/apps/cms')
 const PAYLOAD_SECRET = 'e2e-cache-pure-secret-0123456789abcdef'
 const PORT_MIN = 3226
@@ -181,7 +182,7 @@ async function startServer(): Promise<void> {
       ...process.env,
       NODE_ENV: 'production',
       PORT: String(port),
-      HOSTNAME: '127.0.0.1',
+      HOSTNAME: 'localhost', // a loopback IP literal turns Next proxy rewrites into external proxies (NextURL normalizes it to localhost)
       CMS_MODE: 'visual',
       CMS_DATA_DIR: dataDir,
       DB_DRIVER: 'sqlite',
@@ -216,15 +217,31 @@ async function get(route: string, caller: Caller, wire: Wire): Promise<Snapshot>
   let url = `${baseURL}${route}`
   if (wire === 'rsc' || wire === 'rsc-with-param') headers.RSC = '1'
   if (wire === 'rsc-with-param' || wire === 'param-only') url += `${route.includes('?') ? '&' : '?'}_rsc=abc12`
-  const res = await fetch(url, { headers, redirect: 'manual' })
+  let res = await fetch(url, { headers, redirect: 'manual' })
+  // Next 16 answers an RSC request whose `_rsc` cache-busting value does not match its router headers with a
+  // cookie-free 307 to the canonical `_rsc` URL. Follow that one hop so the matrix checks the real payload.
+  if (headers.RSC && res.status === 307 && res.headers.get('set-cookie') === null) {
+    const next = new URL(res.headers.get('location') ?? '', url)
+    if (next.origin === new URL(url).origin && next.searchParams.has('_rsc')) {
+      await res.body?.cancel()
+      res = await fetch(next, { headers, redirect: 'manual' })
+    }
+  }
   return { status: res.status, headers: res.headers, body: await res.text() }
 }
 
 /** Normalizes only CRLF and the per-render 22-character Viewport/Metadata boundary Flight keys. */
 function canonicalShell(body: string): string {
-  return body
+  let out = body
     .replace(/\r\n/g, '\n')
     .replace(/((?:ViewportBoundary|MetadataBoundary).{0,200}?)(\\?")[A-Za-z0-9_-]{22}\2/gs, '$1$2<boundary-key>$2')
+  // Next 16.4 references the boundaries by client id, so the name above is absent. Its per-render key is one
+  // random 21-character base with a `v` (viewport) and an `m` (metadata) suffix; normalize bases seen with both.
+  const bases = new Set([...out.matchAll(/"([A-Za-z0-9_-]{21})v"/g)].map((m) => m[1]))
+  for (const base of bases) {
+    if (out.includes(`"${base}m"`)) out = out.split(`"${base}v"`).join('"<boundary-key>v"').split(`"${base}m"`).join('"<boundary-key>m"')
+  }
+  return out
 }
 
 const computeCanonicalShellHash = (body: string) => createHash('sha256').update(canonicalShell(body)).digest('hex')

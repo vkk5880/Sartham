@@ -11,8 +11,10 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import { markInstalled } from './helpers/installed';
+import { fileURLToPath } from 'node:url';
 
-const CMS_ROOT = path.resolve(__dirname, '..');
+const CMS_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const STANDALONE_CMS_DIR = path.join(CMS_ROOT, '.next/standalone/apps/cms');
 const PAYLOAD_SECRET = 'e2e-dashboard-secret-0123456789abcdefghij';
 const PASSWORD = 'Dashboard-Passw0rd!';
@@ -54,6 +56,7 @@ async function prepareDatabase(dataDir: string): Promise<void> {
   try {
     const { runMigrations } = await import('../src/db/migrations');
     await runMigrations({ driver: 'sqlite' });
+    await markInstalled();
     env.NODE_ENV = 'production';
     const { getPayload } = await import('payload');
     const { default: config } = await import('../src/payload.config');
@@ -115,7 +118,8 @@ async function startServer(): Promise<RunningServer> {
       ...process.env,
       NODE_ENV: 'production',
       PORT: String(port),
-      HOSTNAME: '127.0.0.1',
+      NEXT_PUBLIC_SERVER_URL: `http://127.0.0.1:${port}`,
+      HOSTNAME: 'localhost', // a loopback IP literal turns Next proxy rewrites into external proxies (NextURL normalizes it to localhost)
       CMS_MODE: 'visual',
       CMS_DATA_DIR: dataDir,
       DB_DRIVER: 'sqlite',
@@ -198,7 +202,7 @@ test.describe('admin dashboard', () => {
     await expect(page.locator('[data-slot="site-health"]')).toHaveCount(1);
   });
 
-  test('At a Glance shows published and draft counts and omits Custom Entries when unregistered', async ({ page }) => {
+  test('At a Glance shows published and draft counts, including Custom Entries now that V1-M4 registers them', async ({ page }) => {
     const s = await ensureServer();
     await login(page, s.baseURL, SUPERADMIN);
     await page.goto(`${s.baseURL}/admin`);
@@ -207,7 +211,9 @@ test.describe('admin dashboard', () => {
     expect(await countOf(page, 'posts-draft')).toBe(0);
     expect(await countOf(page, 'pages-published')).toBe(1);
     expect(await countOf(page, 'pages-draft')).toBe(1);
-    await expect(page.getByText('Custom Entries')).toHaveCount(0);
+    // `custom_entries` is a registered collection since V1-M4, so its rows render. Nothing is seeded into it.
+    expect(await countOf(page, 'custom-entries-published')).toBe(0);
+    expect(await countOf(page, 'custom-entries-draft')).toBe(0);
   });
 
   test('submitting QuickDraftCard increments the Posts draft count', async ({ page }) => {

@@ -11,8 +11,10 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import { markInstalled } from './helpers/installed';
+import { fileURLToPath } from 'node:url';
 
-const CMS_ROOT = path.resolve(__dirname, '..');
+const CMS_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const STANDALONE_CMS_DIR = path.join(CMS_ROOT, '.next/standalone/apps/cms');
 const PAYLOAD_SECRET = 'e2e-dock-secret-0123456789abcdef0123';
 const PASSWORD = 'DockE2e-Passw0rd!';
@@ -49,6 +51,7 @@ async function seed(): Promise<void> {
   try {
     const { runMigrations } = await import('../src/db/migrations');
     await runMigrations({ driver: 'sqlite' });
+    await markInstalled();
     env.NODE_ENV = 'production';
     const { getPayload } = await import('payload');
     const { default: config } = await import('../src/payload.config');
@@ -102,7 +105,8 @@ test.beforeAll(async () => {
       ...process.env,
       NODE_ENV: 'production',
       PORT: String(port),
-      HOSTNAME: '127.0.0.1',
+      NEXT_PUBLIC_SERVER_URL: `http://127.0.0.1:${port}`,
+      HOSTNAME: 'localhost', // a loopback IP literal turns Next proxy rewrites into external proxies (NextURL normalizes it to localhost)
       CMS_MODE: 'visual',
       CMS_DATA_DIR: dataDir,
       DB_DRIVER: 'sqlite',
@@ -199,17 +203,25 @@ test('editor in draft preview sees the dock with exact links and readable contra
   expect(Math.abs(box!.x + box!.width / 2 - viewport!.width / 2)).toBeLessThan(4);
   expect(box!.y + box!.height).toBeGreaterThan(viewport!.height / 2);
 
+  // Tailwind v4 emits `oklch()` colors, so each computed color is painted on a canvas and read back as sRGB.
   const colors = await dock.getByRole('link', { name: 'Customize', exact: true }).evaluate((el) => {
-    const cs = getComputedStyle(el);
-    let bg = '';
+    const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+    const toRgba = (color: string): number[] => {
+      ctx.clearRect(0, 0, 1, 1);
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, 1, 1);
+      return Array.from(ctx.getImageData(0, 0, 1, 1).data);
+    };
+    let bg = [255, 255, 255, 255];
     for (let n: Element | null = el; n; n = n.parentElement) {
-      const c = getComputedStyle(n).backgroundColor;
-      if (c && !/rgba\(.*,\s*0\)$/.test(c) && c !== 'transparent') {
-        bg = c;
+      const rgba = toRgba(getComputedStyle(n).backgroundColor);
+      if (rgba[3] > 0) {
+        bg = rgba;
         break;
       }
     }
-    return { fg: cs.color, bg };
+    const fg = toRgba(getComputedStyle(el).color);
+    return { fg: `rgb(${fg[0]}, ${fg[1]}, ${fg[2]})`, bg: `rgb(${bg[0]}, ${bg[1]}, ${bg[2]})` };
   });
   expect(contrast(parseRgb(colors.fg), parseRgb(colors.bg))).toBeGreaterThanOrEqual(4.5);
 });

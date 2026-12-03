@@ -6,6 +6,7 @@ const isCI = Boolean(process.env.CI);
 export default defineConfig({
   testDir: './tests',
   testMatch: '**/*.spec.ts',
+  globalSetup: './tests/helpers/gateway-stub.global-setup.ts',
   fullyParallel: true,
   forbidOnly: isCI,
   retries: isCI ? 2 : 0,

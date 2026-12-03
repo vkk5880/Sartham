@@ -12,8 +12,10 @@ import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import { markInstalled } from './helpers/installed';
+import { fileURLToPath } from 'node:url';
 
-const CMS_ROOT = path.resolve(__dirname, '..');
+const CMS_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const STANDALONE_CMS_DIR = path.join(CMS_ROOT, '.next/standalone/apps/cms');
 const PAYLOAD_SECRET = 'e2e-site-health-secret-0123456789abcdefghij';
 const HMAC_SECRET = 'e2e-site-health-hmac-secret-0123456789';
@@ -118,7 +120,22 @@ const stallingHandler: http.RequestListener = () => {
   // intentionally no response
 };
 
+let seededTemplate: Promise<string> | undefined;
+
+/**
+ * Seeds one template data dir per worker and copies it for every server. `getPayload` caches its instance per
+ * process, so a second in-process seed after `db.destroy()` would reuse the destroyed adapter and hang.
+ */
 async function prepareDatabase(dataDir: string): Promise<void> {
+  seededTemplate ??= (async () => {
+    const templateDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'cms-health-template-')));
+    await seedDatabase(templateDir);
+    return templateDir;
+  })();
+  fs.cpSync(await seededTemplate, dataDir, { recursive: true });
+}
+
+async function seedDatabase(dataDir: string): Promise<void> {
   const keys = ['CMS_DATA_DIR', 'DB_DRIVER', 'PAYLOAD_SECRET', 'NODE_ENV'] as const;
   const env = process.env as Record<string, string | undefined>;
   const saved = Object.fromEntries(keys.map((k) => [k, env[k]]));
@@ -126,6 +143,7 @@ async function prepareDatabase(dataDir: string): Promise<void> {
   try {
     const { runMigrations } = await import('../src/db/migrations');
     await runMigrations({ driver: 'sqlite' });
+    await markInstalled();
     env.NODE_ENV = 'production';
     const { getPayload } = await import('payload');
     const { default: config } = await import('../src/payload.config');
@@ -175,7 +193,8 @@ async function startServer(kind: 'online' | 'stalled'): Promise<RunningServer> {
         ...process.env,
         NODE_ENV: 'production',
         PORT: String(port),
-        HOSTNAME: '127.0.0.1',
+        NEXT_PUBLIC_SERVER_URL: `http://127.0.0.1:${port}`,
+        HOSTNAME: 'localhost', // a loopback IP literal turns Next proxy rewrites into external proxies (NextURL normalizes it to localhost)
         CMS_MODE: 'visual',
         CMS_DATA_DIR: dataDir,
         DB_DRIVER: 'sqlite',
@@ -245,6 +264,7 @@ test.describe.configure({ mode: 'serial' });
 
 test.afterAll(async () => {
   await Promise.all(servers.map((s) => stopServer(s)));
+  if (seededTemplate) fs.rmSync(await seededTemplate, { recursive: true, force: true });
 });
 
 test.describe('site health card', () => {
