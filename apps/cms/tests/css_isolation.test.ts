@@ -155,4 +155,21 @@ describe('admin stylesheet (2A.2.2)', () => {
     expect(admin).not.toMatch(/(^|\n)\s*(button|input|select|textarea)[\s,{][^}]*\{/);
     expect(admin).not.toMatch(/(^|\n)\s*(html|:host|body)\s*[,{]/);
   });
+
+  it('defines the card and popover color variables on the admin surface from the live --admin-* tokens', async () => {
+    const admin = await compile(adminCss);
+    for (const name of ['card', 'card-foreground', 'popover', 'popover-foreground']) {
+      expect(admin).toMatch(new RegExp(`:where\\(\\.cms-admin-surface\\)\\s*\\{[^}]*--color-${name}:\\s*var\\(--admin-${name}\\)`));
+    }
+  });
+
+  it('gives bare admin-surface borders the --admin-border token after the scoped preflight reset', async () => {
+    const admin = await compile(adminCss);
+    const rule = /\.cms-admin-surface,\s*\.cms-admin-surface \*,[^{]*\{\s*border-color:\s*var\(--admin-border\);?\s*\}/.exec(admin);
+    expect(rule, 'border-color base rule').not.toBeNull();
+    // Same specificity as the preflight's `border: 0 solid` reset, so it must come later in the base layer.
+    const reset = admin.indexOf('border: 0 solid');
+    expect(reset).toBeGreaterThanOrEqual(0);
+    expect(rule!.index).toBeGreaterThan(reset);
+  });
 });

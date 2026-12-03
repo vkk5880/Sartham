@@ -82,6 +82,24 @@ export function installPublicHtmlCspResponseHook(target: ResponseProto = ServerR
     return state;
   }
 
+  /**
+   * A `304` has no body to hash, and a browser replaces the stored response's headers with the ones on the
+   * `304`. Sending the bare public CSP there would drop the stored Flight hashes and block the page's inline
+   * scripts (seen on Chrome's Critical-CH retry with `If-None-Match`). The public CSP is omitted instead, so
+   * the stored `200` keeps the CSP that matches its own body.
+   */
+  function writeNotModified(res: ServerResponse, args: unknown[]): unknown {
+    const last = args[args.length - 1];
+    if (args.length > 1 && last && typeof last === 'object' && !Array.isArray(last)) {
+      for (const [name, value] of Object.entries(last as Record<string, unknown>)) {
+        if (value !== undefined) res.setHeader(name, value as string | number | string[]);
+      }
+      args = args.slice(0, -1);
+    }
+    if (isPublicPlaneCsp(headerString(res, 'content-security-policy'))) res.removeHeader('content-security-policy');
+    return originalWriteHead.apply(res, args);
+  }
+
   function flushUnbuffered(res: ServerResponse, state: BufferState): void {
     state.buffering = false;
     // Fails closed: the CSP header is left untouched, so a hash-based script-src blocks unhashed inline scripts.
@@ -92,6 +110,9 @@ export function installPublicHtmlCspResponseHook(target: ResponseProto = ServerR
   }
 
   target.writeHead = function writeHead(this: ServerResponse, ...args: unknown[]) {
+    if ((typeof args[0] === 'number' ? args[0] : this.statusCode) === 304 && !this.headersSent) {
+      return writeNotModified(this, args);
+    }
     const state = stateOf(this);
     const last = args[args.length - 1];
     if (!this.headersSent && state.status === null && args.length > 1 && last && typeof last === 'object') {
