@@ -192,6 +192,17 @@ describe('systemd unit', () => {
     for (const line of required) assert.ok(lines.includes(line), `missing: ${line}`);
   });
 
+  it('creates the /var/cms/apps link before the gateway starts', () => {
+    const pre = lines.indexOf('ExecStartPre=/bin/ln -sfn current/apps /var/cms/apps');
+    assert.ok(pre >= 0, 'missing ExecStartPre link');
+    assert.ok(pre < lines.indexOf('ExecStart=/usr/local/bin/gateway'), 'ExecStartPre must precede ExecStart');
+    const pres = lines.filter((l) => l.startsWith('ExecStartPre='));
+    assert.equal(pres.length, 1);
+    const target = pres[0].split(/\s+/)[2];
+    assert.ok(!path.isAbsolute(target), 'link target must be relative');
+    assert.ok(!/SECRET|TOKEN|PASSWORD|KEY|next build|pnpm/i.test(pres[0]));
+  });
+
   it('has no build step, pnpm or secret values', () => {
     assert.ok(!/next build/.test(text));
     assert.ok(!/pnpm/.test(text));

@@ -14,6 +14,9 @@ Environment=CMS_ENV=production
 Environment="CMS_WORKER_CMD=node apps/cms/server.js"
 # Secrets (PAYLOAD_SECRET, GATEWAY_HMAC_SECRET, ...) live in this file, never in the unit.
 EnvironmentFile=-/etc/sartham/cms.env
+# The first worker pool runs in /var/cms and starts `node apps/cms/server.js`, so /var/cms/apps
+# must point into the active release (the container entrypoint creates the same link).
+ExecStartPre=/bin/ln -sfn current/apps /var/cms/apps
 ExecStart=/usr/local/bin/gateway
 Restart=always
 RestartSec=2
