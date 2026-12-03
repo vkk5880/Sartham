@@ -1,5 +1,5 @@
 import type { CustomSchemaDefinition } from '@sartham/sdk/schemas/customEntryContracts';
-import { HeadlessSetupSummarySchema } from '@/lib/setup/contracts';
+import { ARCHETYPE_METADATA, HeadlessSetupSummarySchema } from '@/lib/setup/contracts';
 import {
   buildSeedThemeTokens,
   type ArchetypeSeedPlan,
@@ -21,6 +21,7 @@ const API_ITEMS_SCHEMA: CustomSchemaDefinition = {
   ownerKind: 'system',
   status: 'published',
   rbacRules: { read: 'public', create: 'editor', update: 'editor', delete: 'superadmin' },
+  liveSlotTemplate: `{{live:${SCHEMA_SLUG}:name:id}}`,
   fields: [
     {
       name: 'name',
@@ -28,7 +29,7 @@ const API_ITEMS_SCHEMA: CustomSchemaDefinition = {
       type: 'text',
       required: true,
       validation: { minLength: 1, maxLength: 200 },
-      liveSlotPublic: false,
+      liveSlotPublic: true,
     },
     {
       name: 'externalId',
@@ -72,7 +73,7 @@ const HELLO_ENTRY: SeedCustomEntry = {
 export function buildHeadlessApiSeed(context: SeedBuildContext): ArchetypeSeedPlan {
   const siteName = context.siteName;
   const tagline = context.tagline?.trim() || 'Content as an API';
-  const presetId = context.presetId ?? 'minimal-saas';
+  const presetId = context.presetId ?? ARCHETYPE_METADATA['headless-api'].defaultPresetId;
 
   return {
     archetype: 'headless-api',

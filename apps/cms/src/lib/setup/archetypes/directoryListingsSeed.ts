@@ -1,4 +1,5 @@
 import type { CustomSchemaDefinition } from '@sartham/sdk/schemas/customEntryContracts';
+import { ARCHETYPE_METADATA } from '@/lib/setup/contracts';
 import {
   buildSeedThemeTokens,
   seedPuckData,
@@ -111,7 +112,7 @@ const ENTRIES: readonly SeedCustomEntry[] = [
 export function buildDirectoryListingsSeed(context: SeedBuildContext): ArchetypeSeedPlan {
   const siteName = context.siteName;
   const tagline = context.tagline?.trim() || 'Find the right space';
-  const presetId = context.presetId ?? 'minimal-saas';
+  const presetId = context.presetId ?? ARCHETYPE_METADATA['directory-listings'].defaultPresetId;
 
   const gridItems = ENTRIES.map((entry) => ({
     title: String(entry.data.title),
@@ -135,6 +136,7 @@ export function buildDirectoryListingsSeed(context: SeedBuildContext): Archetype
         mediaAlt: '',
       },
       { blockType: 'feature-grid', variant: 'mist', heading: 'Available now', description: '', columns: '3', items: gridItems },
+      { blockType: 'collection-query', variant: 'mist', heading: 'Latest updates', targetCollection: 'pages', layout: 'grid', limit: 3, basePath: '' },
     ],
     puckData: seedPuckData(
       [
@@ -154,6 +156,14 @@ export function buildDirectoryListingsSeed(context: SeedBuildContext): Archetype
           description: '',
           columns: '3',
           items: gridItems,
+        }),
+        seedPuckItem('CollectionQuery', 'listings-query', {
+          variant: 'mist',
+          heading: 'Latest updates',
+          targetCollection: 'pages',
+          layout: 'grid',
+          limit: 3,
+          basePath: '',
         }),
       ],
       {

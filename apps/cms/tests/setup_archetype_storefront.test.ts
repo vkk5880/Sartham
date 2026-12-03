@@ -18,10 +18,10 @@ describe('buildStorefrontShopSeed', () => {
     expect(JSON.stringify(plan).toLowerCase()).not.toContain('stripe');
   });
 
-  it('uses the warm-paper preset on the editorial-newsroom theme', () => {
+  it('uses the editorial-serif preset on the editorial-newsroom theme', () => {
     expect(ThemeTokensPayloadSchema.safeParse(plan.themeTokens).success).toBe(true);
     expect(plan.themeTokens.activeThemeSlug).toBe('editorial-newsroom');
-    expect(plan.themeTokens.presetId).toBe('warm-paper');
+    expect(plan.themeTokens.presetId).toBe('editorial-serif');
   });
 
   it('defines the products table schema through the real M4 contract', () => {

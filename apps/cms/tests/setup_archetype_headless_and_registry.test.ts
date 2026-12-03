@@ -76,12 +76,12 @@ describe('buildHeadlessApiSeed', () => {
     expect(result.success, JSON.stringify(result)).toBe(true);
   });
 
-  it('has no pages, posts, menus or forms and uses the minimal-saas preset', () => {
+  it('has no pages, posts, menus or forms and uses the midnight-ink preset', () => {
     expect(plan.pages).toEqual([]);
     expect(plan.posts).toEqual([]);
     expect(plan.menus).toEqual([]);
     expect(plan.forms).toEqual([]);
-    expect(plan.themeTokens.presetId).toBe('minimal-saas');
+    expect(plan.themeTokens.presetId).toBe('midnight-ink');
   });
 
   it('routes everything complete_ssr with a zero TTL and no /api row', () => {
@@ -104,5 +104,14 @@ describe('buildHeadlessApiSeed', () => {
     expect(process.env.CMS_MODE).toBe(before);
     const source = fs.readFileSync(path.resolve(__dirname, '../src/lib/setup/archetypes/headlessApiSeed.ts'), 'utf8');
     expect(source).not.toMatch(/process\.env/);
+  });
+});
+
+describe('api_items live slot (Req 6.3)', () => {
+  it('exposes name publicly and declares a liveSlotTemplate', () => {
+    const plan = buildHeadlessApiSeed({ siteName: 'Acme' });
+    const schema = plan.customSchemas[0];
+    expect(schema.liveSlotTemplate).toBe('{{live:api_items:name:id}}');
+    expect(schema.fields.find((f) => f.name === 'name')?.liveSlotPublic).toBe(true);
   });
 });
