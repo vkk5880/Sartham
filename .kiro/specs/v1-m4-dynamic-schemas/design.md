@@ -343,7 +343,7 @@ Properties 10 and 3 both touch key-grammar rejection, but Property 3 covers sche
 
 ### Property test configuration
 
-- Each property test uses a property-based testing library for TypeScript (`fast-check`, already available via Vitest in this stack) and runs a minimum of 100 iterations.
+- Each property test uses Vitest with seeded generators written inside the test file (`fast-check` is not a dependency and is not added to the locked manifests) and runs a minimum of 100 iterations.
 - Each test is tagged with a comment referencing its design property, in the form **Feature: v1-m4, Property N: <property text>**.
 - Each correctness property above is implemented as a single property-based test; unit tests cover the remaining examples, edge cases and integration points listed above.
 
