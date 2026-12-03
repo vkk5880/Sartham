@@ -121,6 +121,11 @@ describe('billing lifecycle', () => {
     expect(await count('billing-events')).toBe(before);
   });
 
+  it('an invoice.paid for an unknown customer older than 24 hours is acknowledged instead of retried', async () => {
+    const stale = event('invoice.paid', { paid: true, userId: undefined, customerId: 'cus_never', subscriptionId: 'sub_never', createdAt: Date.now() - 25 * 3_600_000 });
+    expect((await send(stale)).status).toBe(200);
+  });
+
   it('a paid settlement creates the subscription, sets the user status, keeps roles and queues a welcome email', async () => {
     const periodEnd = Date.now() + 30 * 86_400_000;
     const body = event('checkout.completed', { paid: true, status: 'active', currentPeriodEnd: periodEnd });

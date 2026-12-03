@@ -57,6 +57,8 @@ const periodEnd = (event: NormalizedBillingEvent): string | undefined =>
  * `ignored` means the event needs no local change by design (unpaid, stale, unrelated). `unresolved` means it
  * refers to a user, tier or subscription that is not stored yet, so the provider must retry it later.
  */
+const UNRESOLVED_RETRY_WINDOW_MS = 24 * 60 * 60 * 1000;
+
 type ApplyOutcome = 'applied' | 'ignored' | 'unresolved';
 
 async function applyEvent(ctx: { payload: any; req: any; event: NormalizedBillingEvent; dedupKey: string; siteUrl?: string }): Promise<ApplyOutcome> {
@@ -167,7 +169,10 @@ async function applyEvent(ctx: { payload: any; req: any; event: NormalizedBillin
         });
       }
       // invoice.paid can arrive before checkout.completed. Retry later instead of consuming the dedup key.
-      if (!subscription && !user && (subKey || event.customerId)) return 'unresolved';
+      // Bounded by event age so an invoice for a customer this site never stores stops being retried.
+      if (!subscription && !user && (subKey || event.customerId)) {
+        return Date.now() - event.createdAt > UNRESOLVED_RETRY_WINDOW_MS ? 'ignored' : 'unresolved';
+      }
       if (subscription || user) notify = 'receipt';
       break;
     }
