@@ -1,0 +1,13 @@
+{
+  "slug": "theme-shop-demo",
+  "name": "Shop Demo",
+  "version": "1.0.0",
+  "description": "Zone 2 starter: a shop theme with a Puck hero block and Tailwind v4 styles.",
+  "license": "MIT",
+  "author": { "name": "Sartham" },
+  "engineCompatibility": { "cms": ">=1.0.0", "react": "19.3.1", "tailwind": "4.3.5" },
+  "entrypoints": { "ui": "./dist/ui.esm.js", "styles": "./dist/styles.css" },
+  "templates": [],
+  "puckBlocks": ["ShopHeroBlock"],
+  "settings": {}
+}
