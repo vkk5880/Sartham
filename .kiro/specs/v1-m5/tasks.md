@@ -369,7 +369,7 @@ Latency benchmarks, the full `go build`, the full `go test -race ./...` and the 
     - _Requirements: 17.1, 17.2, 17.3, 17.4, 17.5, 17.6_
     - _Plan: /docs/plans/milestone-v1-m5/task-5.4-hmac-purge-observability-and-ssrf/task-5.4.4b-e2e-and-ts-go-contract-suite.md_
 
-- [x] 5. Checkpoint 5 Go edge gateway sign-off
+- [ ] 5. Checkpoint 5 Go edge gateway sign-off
   - Final sign-off run on `main` after every task is merged and every wave gate has passed. The master agent runs it. No sub-agent runs it.
   - **Depends on (merge order only):** 0.1 to 4.5. **Wave:** 6.
   - **Run in order, stopping at the first non-zero `$LASTEXITCODE`:**
@@ -398,6 +398,7 @@ Latency benchmarks, the full `go build`, the full `go test -race ./...` and the 
 - **Checkpoint 5 results (run on `main`, Go 1.27.4).** `go vet ./...` and `go build ./cmd/gateway/...` pass. `go test -race -v ./...` passes in every package. `GOOS=windows go vet ./internal/supervisor/...` passes. `pnpm --filter cms test tests/gateway_purge_contract.test.ts` passes (6 tests). `pnpm tsx scripts/check-theme-licenses.ts` reports 0 violations. `git diff --exit-code -- apps/gateway/go.mod apps/gateway/go.sum` is clean. Non-race benchmarks: L1 hit p95 0.36 us, route match 0.44 us, struct SWR bump p95 24 us, signed `version_bump` purge 0.093 ms per request including signing, hydration p95 13 us, no-slot fast path 56 ns with 0 allocations, 10,000:1 singleflight with zero dropped requests and one origin load. All are inside the thresholds.
 - **Skipped, not passed.** `TestValkeyL2Integration` (needs `VALKEY_TEST_URL`), `TestPostgresStoreIntegration` (needs `TEST_DATABASE_URL`) and `TestDiskHeadroomUnwritable` (the sandbox runs as root, which bypasses directory permissions). The PostgreSQL and Valkey code paths are covered by fakes and a recording backend only.
 - **`pnpm check:workspace`.** Fails only on `Node >= 24` (the sandbox has Node 22.23.4). No other workspace check fails.
+- **FIX-18 / Checkpoint 5 unchecked.** Task 5 was checked while `TestValkeyL2Integration`, `TestPostgresStoreIntegration` and `TestDiskHeadroomUnwritable` were skipped and `pnpm check:workspace` failed on Node 22, so it is reset to `[ ]`. Check it again only after FIX-01 to FIX-17 and the P3 verification pass, with `TEST_DATABASE_URL` and `VALKEY_TEST_URL` set, as a non-root user, and on Node 24 or newer.
 - **`chi/v5` blocker cleared (design Open Question 6).** `go.mod` and `go.sum` hold `github.com/go-chi/chi/v5 v5.5.0`, so `internal/gateway` and the router use `chi`. `design.md` still describes the dependency as absent and should be corrected by the master agent.
 - **`pgxpool` is unavailable with the locked `go.mod`.** `pgxpool` and `pgx/v5/stdlib` import `github.com/jackc/puddle/v2` and `golang.org/x/sync`, which `go.mod` does not list, and `go get` and `go mod tidy` are forbidden. Task `3.2` therefore bounds the pinned `pgx/v5` driver with its own small pool (`MaxConns` 24, `MinConns` 4, 30-minute lifetime, 5-minute idle, `default_transaction_read_only=on`, 2-second query bound), and `internal/cache/route_store.go` uses `pgx.Conn` directly. The master agent may add `puddle/v2` and `x/sync` later to switch to `pgxpool`.
 - **Static asset cap.** Task `1.3` text says 3 MiB but Requirement 6.5 says 32 MiB. The 32 MiB limit is implemented (`MaxStaticAssetBytes`).
