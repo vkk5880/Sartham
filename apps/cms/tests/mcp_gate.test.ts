@@ -69,7 +69,7 @@ beforeEach(() => {
   fakePayload.auth.mockReset();
   fakePayload.auth.mockResolvedValue({ user: USER });
   gate.evaluateMcpRuleGate.mockReset();
-  gate.evaluateMcpRuleGate.mockResolvedValue({ status: 200, data: { docs: [] } });
+  gate.evaluateMcpRuleGate.mockResolvedValue({ status: 200, code: 'OK', message: 'OK', collection: 'posts', operation: 'find', results: [], found: { docs: [] }, purged: false });
 });
 
 afterEach(() => {
@@ -365,12 +365,42 @@ describe('tool call to gate mapping', () => {
   });
 
   it('wraps a 200 decision in an MCP content array', async () => {
-    gate.evaluateMcpRuleGate.mockResolvedValue({ status: 200, data: { aiBatchId: 'b1', docs: [{ id: 1 }] } });
+    gate.evaluateMcpRuleGate.mockResolvedValue({
+      status: 200,
+      code: 'OK',
+      message: '1 document(s) updated.',
+      collection: 'posts',
+      operation: 'update',
+      aiBatchId: 'b1',
+      results: [{ id: 1, doc: { id: 1, title: 'Changed' }, auditLogId: 9 }],
+      purged: true,
+    });
     const body = (await (await callTool('updatePosts', { id: 1, data: {} })).json()) as {
       result: { content: Array<{ type: string; text: string }> };
     };
     expect(body.result.content[0]?.type).toBe('text');
-    expect(JSON.parse(body.result.content[0]?.text ?? '{}')).toMatchObject({ aiBatchId: 'b1' });
+    expect(JSON.parse(body.result.content[0]?.text ?? '{}')).toEqual({
+      aiBatchId: 'b1',
+      collection: 'posts',
+      operation: 'update',
+      purged: true,
+      results: [{ id: 1, doc: { id: 1, title: 'Changed' }, auditLogId: 9 }],
+    });
+  });
+
+  it('returns the paginated read result of a find call', async () => {
+    gate.evaluateMcpRuleGate.mockResolvedValue({
+      status: 200,
+      code: 'OK',
+      message: 'OK',
+      collection: 'posts',
+      operation: 'find',
+      results: [],
+      found: { docs: [{ id: 7, title: 'Seven' }], totalDocs: 1 },
+      purged: false,
+    });
+    const body = (await (await callTool('findPosts', {})).json()) as { result: { content: Array<{ text: string }> } };
+    expect(JSON.parse(body.result.content[0]?.text ?? '{}')).toEqual({ docs: [{ id: 7, title: 'Seven' }], totalDocs: 1 });
   });
 });
 
@@ -401,7 +431,9 @@ describe('gate decision mapping', () => {
     gate.evaluateMcpRuleGate.mockResolvedValue({
       status: 202,
       code: 'PENDING_APPROVAL',
-      data: { aiBatchId: 'batch-1', approvalId: 'appr-1' },
+      aiBatchId: 'batch-1',
+      approvalId: 'appr-1',
+      count: 6,
     });
     const res = await callTool('updatePages', { ids: [1, 2, 3, 4, 5, 6], data: { title: 'x' } });
     expect(res.status).toBe(202);
@@ -412,7 +444,7 @@ describe('gate decision mapping', () => {
   });
 
   it('maps 202 to an SSE body when Accept prefers event-stream', async () => {
-    gate.evaluateMcpRuleGate.mockResolvedValue({ status: 202, data: { aiBatchId: 'b', approvalId: 1 } });
+    gate.evaluateMcpRuleGate.mockResolvedValue({ status: 202, code: 'PENDING_APPROVAL', aiBatchId: 'b', approvalId: 1 });
     const res = await callTool('updatePages', { ids: [1], data: {} }, { accept: 'text/event-stream' });
     expect(res.status).toBe(202);
     expect(res.headers.get('content-type')).toContain('text/event-stream');

@@ -113,13 +113,22 @@ const TOOLS_BY_NAME = new Map(TOOLS.map((tool) => [tool.name, tool]));
 type JsonObject = Record<string, unknown>;
 type RpcId = string | number | null;
 
+/** The decision shape `evaluateMcpRuleGate` returns (see `McpGateDecision` in `@/lib/ai/ruleGate`). */
 interface GateDecisionLike {
   status: number;
   code?: string;
   message?: string;
-  data?: unknown;
   aiBatchId?: string;
   approvalId?: string | number;
+  collection?: string;
+  operation?: string;
+  /** Written documents (create/update). */
+  results?: Array<{ id?: string | number; doc?: unknown; auditLogId?: string | number }>;
+  /** Raw paginated result of a read. */
+  found?: unknown;
+  purged?: boolean;
+  /** Pending-approval batch size. */
+  count?: number;
 }
 
 interface AuthResult {
@@ -315,10 +324,13 @@ function buildGateRequest(
 function decisionToResponse(req: Request, id: RpcId, decision: GateDecisionLike): Response {
   const status = decision.status;
   if (status === 202) {
-    const data = isObject(decision.data) ? decision.data : {};
-    const aiBatchId = decision.aiBatchId ?? data.aiBatchId;
-    const approvalId = decision.approvalId ?? data.approvalId ?? data.pendingApprovalId ?? data.id;
-    const payload = { status: 'pending_review', code: 'PENDING_APPROVAL', aiBatchId, approvalId };
+    const payload = {
+      status: 'pending_review',
+      code: 'PENDING_APPROVAL',
+      aiBatchId: decision.aiBatchId,
+      approvalId: decision.approvalId,
+      ...(decision.count !== undefined ? { count: decision.count } : {}),
+    };
     return send(req, 202, {
       jsonrpc: '2.0',
       id,
@@ -326,8 +338,18 @@ function decisionToResponse(req: Request, id: RpcId, decision: GateDecisionLike)
     });
   }
   if (status >= 200 && status < 300) {
-    const text = JSON.stringify(decision.data ?? null);
-    return send(req, 200, { jsonrpc: '2.0', id, result: { content: [{ type: 'text', text }] } });
+    // Reads return the paginated result as is. Writes return the documents and the batch id for undo.
+    const payload =
+      decision.found !== undefined
+        ? decision.found
+        : {
+            aiBatchId: decision.aiBatchId,
+            collection: decision.collection,
+            operation: decision.operation,
+            purged: decision.purged ?? false,
+            results: (decision.results ?? []).map((entry) => ({ id: entry.id, doc: entry.doc, auditLogId: entry.auditLogId })),
+          };
+    return send(req, 200, { jsonrpc: '2.0', id, result: { content: [{ type: 'text', text: JSON.stringify(payload) }] } });
   }
   const { body } = rpcError(id, status, decision.code ?? 'ERROR', decision.message ?? 'Request rejected.');
   return send(req, status, body);
