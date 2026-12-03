@@ -62,10 +62,19 @@ export async function resolveAuthoritativeEntitlement(req: GateReq | undefined |
   }
 }
 
-/** Active or trialing subscribers and DB-verified editors and superadmins. Anonymous callers cost no query. */
+const entitlementByReq = new WeakMap<object, { user: unknown; result: Promise<boolean> }>();
+
+/**
+ * Active or trialing subscribers and DB-verified editors and superadmins. Anonymous callers cost no query.
+ * The verdict is memoized per request object and user, so a list of N paid posts costs one lookup.
+ */
 export async function hasActiveSubscription(req: GateReq | undefined | null): Promise<boolean> {
   if (!req?.user) return false;
-  return resolveAuthoritativeEntitlement(req);
+  const cached = entitlementByReq.get(req);
+  if (cached && cached.user === req.user) return cached.result;
+  const result = resolveAuthoritativeEntitlement(req);
+  entitlementByReq.set(req, { user: req.user, result });
+  return result;
 }
 
 /** Field access for `Posts.content`. Free posts pass synchronously; everyone else, editors included, is checked in the DB. */

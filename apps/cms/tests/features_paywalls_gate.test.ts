@@ -14,6 +14,13 @@ describe('pure helpers', () => {
     expect(await resolveAuthoritativeEntitlement({ user: null } as never)).toBe(false);
     expect(find).not.toHaveBeenCalled();
   });
+  it('memoizes the verdict per request so N paid posts cost one user lookup', async () => {
+    const findByID = vi.fn(async () => ({ id: 1, roles: ['editor'] }));
+    const req = { user: { id: 1 }, payload: { findByID, find: async () => ({ docs: [] }) } };
+    const results = await Promise.all([1, 2, 3].map(() => canReadPaidPostContent({ req, doc: { isPaid: true } } as never)));
+    expect(results).toEqual([true, true, true]);
+    expect(findByID).toHaveBeenCalledTimes(1);
+  });
   it('normalizes roles', () => {
     expect(normalizeUserRoles({ roles: ['member', 'bogus'] })).toEqual(['member']);
     expect(normalizeUserRoles(null)).toEqual([]);
