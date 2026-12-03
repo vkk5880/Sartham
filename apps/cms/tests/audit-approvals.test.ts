@@ -24,7 +24,7 @@ describe('AuditLogs config', () => {
   it('has slug, timestamps and fields', () => {
     expect(AuditLogs.slug).toBe('audit-logs');
     expect(AuditLogs.timestamps).not.toBe(false);
-    expect(AUDIT_ACTIONS).toEqual(['create', 'update', 'delete', 'login', 'quiesce', 'rollback']);
+    expect(AUDIT_ACTIONS).toEqual(['create', 'update', 'delete', 'login', 'quiesce', 'rollback', 'backup.restore']);
     for (const n of ['action', 'entityCollection', 'documentId', 'actorId', 'timestamp', 'diffJson', 'ipAddress']) {
       expect(field(AuditLogs, n)).toBeDefined();
     }

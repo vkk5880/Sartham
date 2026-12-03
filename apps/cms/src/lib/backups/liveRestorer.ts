@@ -627,16 +627,16 @@ export async function executeLiveBackupRestore(input: LiveRestoreInput): Promise
       await input.auditLogger(entry);
       auditLogged = true;
     } else if (input.payload) {
-      // The `audit-logs` action enum has no `backup.restore` value yet, so the payload path uses `create` with a kind marker.
+      // Audit entries use the dedicated `backup.restore` action; `diffJson.kind` is kept for consumers that filter on it.
       const { action: _action, actorId: _actor, timestamp: _ts, ...diff } = entry;
       void _action;
       void _actor;
       void _ts;
       await input.payload.create({
         collection: 'audit-logs',
-        data: { action: 'create', entityCollection: 'backups', documentId: filename, ipAddress: entry.ipAddress ?? undefined, diffJson: { kind: 'backup.restore', ...diff } } as never,
+        data: { action: 'backup.restore', entityCollection: 'backups', documentId: filename, ipAddress: entry.ipAddress ?? undefined, diffJson: { kind: 'backup.restore', ...diff } } as never,
         overrideAccess: true,
-        context: { systemActorId: entry.actorId ?? 'system', auditAction: 'create' },
+        context: { systemActorId: entry.actorId ?? 'system', auditAction: 'backup.restore' },
       });
       auditLogged = true;
     }

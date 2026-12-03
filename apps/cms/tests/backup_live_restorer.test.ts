@@ -236,7 +236,7 @@ describe('executeLiveBackupRestore', () => {
     expect(result.auditLogged).toBe(true);
     expect(await titles()).toEqual(backupTitles);
     expect(create).toHaveBeenCalledTimes(1);
-    expect((create.mock.calls[0] as unknown[])[0]).toMatchObject({ collection: 'audit-logs', data: { documentId: archiveName, diffJson: { kind: 'backup.restore' } } });
+    expect((create.mock.calls[0] as unknown[])[0]).toMatchObject({ collection: 'audit-logs', data: { action: 'backup.restore', documentId: archiveName, diffJson: { kind: 'backup.restore' } }, context: { auditAction: 'backup.restore' } });
   });
 
   it('rejects a tampered archive with a catalog checksum mismatch and changes nothing', async () => {
