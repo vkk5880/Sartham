@@ -1,0 +1,29 @@
+name: benchmarks
+on:
+  workflow_dispatch:
+
+jobs:
+  gateway:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: apps/gateway/go.mod
+      - name: Gateway benchmarks (no -race)
+        working-directory: apps/gateway
+        run: go test ./internal/proxy -run '^$' -bench 'BenchmarkPurgeBump$|BenchmarkPurgeBumpEndToEnd$|BenchmarkSingleflightHerd$' -benchmem -count=1
+
+  cms-m4:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: M4 benchmark tests
+        working-directory: apps/cms
+        run: pnpm exec vitest run tests/backups_sqlite_snapshot.test.ts tests/backups_zip_exporter.test.ts tests/doors_api_ext.test.ts -t benchmark
