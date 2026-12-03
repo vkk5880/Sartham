@@ -635,11 +635,16 @@ describe('runtime image hygiene (RUN_DOCKER_SMOKE=1, build and inspect only)', (
 
   it('runs as a non-root numeric user and defines a healthcheck', { skip: skipReason }, () => {
     assert.ok(built, 'image was not built')
-    const res = spawnSync('docker', ['image', 'inspect', tag, '--format', '{{json .Config}}'], { encoding: 'utf8' })
-    assert.equal(res.status, 0, res.stderr)
-    const config = JSON.parse(res.stdout) as { User?: string; Healthcheck?: { Test?: string[] } }
-    assert.match(config.User ?? '', /^[1-9][0-9]*(:[0-9]+)?$/)
-    assert.ok((config.Healthcheck?.Test ?? []).length > 0)
+    const inspect = (field: string) => {
+      const res = spawnSync('docker', ['image', 'inspect', tag, '--format', `{{json .Config.${field}}}`], { encoding: 'utf8' })
+      assert.equal(res.status, 0, res.stderr)
+      return JSON.parse(res.stdout) as unknown
+    }
+    assert.match(String(inspect('User') ?? ''), /^[1-9][0-9]*(:[0-9]+)?$/)
+    const healthcheck = inspect('Healthcheck') as { Test?: string[] } | null
+    const test = healthcheck?.Test ?? []
+    assert.ok(Array.isArray(test) && test.length > 0, 'image defines no healthcheck')
+    assert.match(test.join(' '), /\/api\/health/)
   })
 
   it('has no pnpm, tsc, next or gcc in the runtime stage history', { skip: skipReason }, () => {
