@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"path/filepath"
 	"runtime"
 	"strconv"
 	"strings"
@@ -191,7 +192,7 @@ func TestPoolStartRollsBackWhenOneWorkerFailsItsHealthGate(t *testing.T) {
 
 func TestPoolStartHealthyEnvironmentAndCallbacks(t *testing.T) {
 	r := newFakeRunner()
-	p := newPool(t, r, 2, nil)
+	p := newPool(t, r, 2, func(c *PoolManagerConfig) { c.GatewayInternalURL = "http://127.0.0.1:8081" })
 	var changes atomic.Int64
 	var last atomic.Value
 	p.OnPoolChange(func(eps []*url.URL) { changes.Add(1); last.Store(len(eps)) })
@@ -206,7 +207,7 @@ func TestPoolStartHealthyEnvironmentAndCallbacks(t *testing.T) {
 		t.Fatalf("OnPoolChange: %d %v", changes.Load(), last.Load())
 	}
 	env := strings.Join(r.specs[1].Env, "|")
-	for _, want := range []string{"PORT=" + strconv.Itoa(p.cfg.BasePort+1), "HOSTNAME=127.0.0.1", "WORKER_INDEX=1", "WORKER_TOTAL=2", "NODE_OPTIONS=--max-old-space-size=512", "PAYLOAD_SECRET=x"} {
+	for _, want := range []string{"PORT=" + strconv.Itoa(p.cfg.BasePort+1), "HOSTNAME=127.0.0.1", "WORKER_INDEX=1", "WORKER_TOTAL=2", "NODE_OPTIONS=--max-old-space-size=512", "PAYLOAD_SECRET=x", "GATEWAY_INTERNAL_URL=http://127.0.0.1:8081", "MODERNC_SQLITE_OFD_LOCK=1"} {
 		if !strings.Contains(env, want) {
 			t.Errorf("missing %s in %s", want, env)
 		}
@@ -425,4 +426,22 @@ func TestSignInternalMatchesTypeScriptVector(t *testing.T) {
 	}
 	_ = sha256.New
 	_ = hex.EncodeToString
+}
+
+func TestPoolStartSizesItselfFromSettingsWhenStandalone(t *testing.T) {
+	r := newFakeRunner()
+	p := newPool(t, r, 0, func(c *PoolManagerConfig) {
+		c.WorkerCount, c.HeapLimitMb = 0, 0
+		c.Settings = &SettingsSource{Driver: "sqlite", SQLitePath: filepath.Join(t.TempDir(), "missing.db")}
+		c.Sizing = SizingInput{EffectiveRamMb: 8192, CPUCount: 4, Override: 2}
+	})
+	if err := p.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if got := len(p.Endpoints()); got != 2 {
+		t.Fatalf("override 2 must size the pool to 2, got %d", got)
+	}
+	if p.Budget().WorkerCount != 2 || p.cfg.HeapLimitMb != DefaultSystemSettings().WorkerMemoryLimitMb {
+		t.Fatalf("budget not computed from settings: %+v heap=%d", p.Budget(), p.cfg.HeapLimitMb)
+	}
 }

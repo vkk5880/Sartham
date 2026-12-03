@@ -15,6 +15,7 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -80,6 +81,14 @@ type PoolManagerConfig struct {
 	WorkerEnv []string
 	// HeapLimitMb sets NODE_OPTIONS=--max-old-space-size.
 	HeapLimitMb int
+	// GatewayInternalURL is injected as GATEWAY_INTERNAL_URL into every worker.
+	GatewayInternalURL string
+	// Settings, when set and no worker count or Budget was supplied, makes Start
+	// run LoadSystemSettings and CalculateWorkerCount itself. Sizing carries the
+	// fixed inputs (CacheMaxMB, DBBudgetMb, Override); zero RAM and CPU fields
+	// are read from the host.
+	Settings *SettingsSource
+	Sizing   SizingInput
 	// InternalHMACSecret signs the quiesce request.
 	InternalHMACSecret string
 
@@ -196,7 +205,11 @@ func (p *PoolManager) specFor(i, n int) WorkerSpec {
 		"HOSTNAME="+loopbackHost,
 		"WORKER_INDEX="+strconv.Itoa(i),
 		"WORKER_TOTAL="+strconv.Itoa(n),
+		"MODERNC_SQLITE_OFD_LOCK=1",
 	)
+	if p.cfg.GatewayInternalURL != "" {
+		env = append(env, "GATEWAY_INTERNAL_URL="+p.cfg.GatewayInternalURL)
+	}
 	if p.cfg.HeapLimitMb > 0 {
 		env = append(env, "NODE_OPTIONS=--max-old-space-size="+strconv.Itoa(p.cfg.HeapLimitMb))
 	}
@@ -230,6 +243,11 @@ func (p *PoolManager) Start(ctx context.Context) error {
 	}
 	if p.cfg.Runner == nil {
 		return fail(errors.New("supervisor: no worker runner"))
+	}
+	if p.cfg.WorkerCount <= 0 && p.cfg.Budget.WorkerCount <= 0 && p.cfg.Settings != nil {
+		if err := p.sizeFromSettings(ctx); err != nil {
+			return fail(err)
+		}
 	}
 	n := p.cfg.WorkerCount
 	if n <= 0 {
@@ -277,6 +295,39 @@ func (p *PoolManager) Start(ctx context.Context) error {
 		go p.supervise(w, n)
 	}
 	p.notify()
+	return nil
+}
+
+// sizeFromSettings loads SystemSettings and computes the worker count when the
+// caller did not precompute a Budget (standalone use).
+func (p *PoolManager) sizeFromSettings(ctx context.Context) error {
+	settings, err := LoadSystemSettings(ctx, *p.cfg.Settings)
+	if err != nil {
+		return err
+	}
+	in := p.cfg.Sizing
+	if in.EffectiveRamMb <= 0 {
+		in.EffectiveRamMb = ReadEffectiveMemoryLimitMb(ReadHostMemoryMb(nil), nil)
+	}
+	if in.CPUCount <= 0 {
+		in.CPUCount = runtime.NumCPU()
+	}
+	if in.OSReserveMb <= 0 {
+		in.OSReserveMb = MinOSReserveMb
+	}
+	if in.WorkerHeapLimitMb <= 0 {
+		in.WorkerHeapLimitMb = settings.WorkerMemoryLimitMb
+	}
+	if in.Override <= 0 {
+		in.Override = settings.MaxWorkerCountOverride
+	}
+	if in.DBBudgetMb <= 0 && p.cfg.Settings.Driver != "postgres" {
+		in.DBBudgetMb = DefaultSQLiteDBBudgetMb
+	}
+	p.cfg.Budget = CalculateWorkerCount(in)
+	if p.cfg.HeapLimitMb <= 0 {
+		p.cfg.HeapLimitMb = settings.WorkerMemoryLimitMb
+	}
 	return nil
 }
 
