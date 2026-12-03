@@ -420,7 +420,7 @@ describe('pipeline: parser -> sanitizer -> runner -> Local API', () => {
     expect((await redirectsOf(fx.prefix)).length).toBe(0);
     const cp = MigratorJobCheckpointSchema.parse((await jobRow(jobId)).checkpointJson);
     expect(cp.processedCount).toBe(IMPORT_COUNTS.posts + IMPORT_COUNTS.pages);
-    expect(cp.skippedCount).toBe(fx.items.length - cp.processedCount);
+    expect(cp.skippedCount).toBe(fx.items.length - (cp.processedCount ?? Number.NaN));
     expect(cp.redirectCount).toBe(0);
   }, 30_000);
 });
