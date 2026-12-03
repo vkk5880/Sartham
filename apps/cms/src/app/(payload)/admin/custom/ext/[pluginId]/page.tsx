@@ -2,9 +2,14 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { Metadata } from 'next'
 import type { ReactNode } from 'react'
+import type { Payload } from 'payload'
+import { PluginSandboxFrame } from '@/components/admin-shell/PluginSandboxFrame'
 import { DynamicEntryManager, type DynamicEntry } from '@/components/schema-builder/DynamicEntryManager'
 import { renderAdminCustomView, type RawRouteParams } from '@/lib/admin/renderAdminCustomView'
 import { getCmsDataDir } from '@/lib/paths'
+import { getPluginPermissionCache, syncPluginPermissionCache } from '@/lib/plugins/consentGate'
+import { PluginPathError, readContainedPluginManifest } from '@/lib/plugins/paths'
+import { verifyTrustedBundleSignature } from '@/lib/plugins/trustedLoader'
 import { actorFromUser, listEntries, parseRbacRules, policyAllows } from '@/lib/schemas/extQueryExecutor'
 import { findSchemaBySlug } from '@/lib/schemas/schemaLifecycle'
 
@@ -75,6 +80,66 @@ function StatusPanel({ status, title, children }: { status: '403' | '404' | '409
   )
 }
 
+/**
+ * Mounts a Tier-2 plugin UI only when it is consented, its signature is trusted (or a superadmin set the
+ * local trust override for a trusted-runtime plugin) and it ships a UI entrypoint. Every check fails closed
+ * before any plugin asset is referenced.
+ */
+async function renderPluginFrame(payload: Payload, pluginId: string): Promise<ReactNode> {
+  let contained
+  try {
+    contained = readContainedPluginManifest(pluginId)
+  } catch (err) {
+    if (err instanceof PluginPathError && err.status === 409) {
+      return (
+        <StatusPanel status="409" title="Security warning">
+          <p>The plugin “{pluginId}” failed its containment check. Nothing was loaded.</p>
+        </StatusPanel>
+      )
+    }
+    return <StatusPanel status="404" title="Not found" />
+  }
+  const manifest = contained.manifest
+  const cache = getPluginPermissionCache()
+  const consent = await syncPluginPermissionCache(payload, pluginId, cache)
+  if (!consent || !consent.enabled) {
+    return (
+      <StatusPanel status="403" title="Plugin not enabled">
+        <p>Enable “{manifest.name ?? pluginId}” and approve its capabilities in Installed Plugins first.</p>
+      </StatusPanel>
+    )
+  }
+  const signature = verifyTrustedBundleSignature({ pluginId, contained })
+  if (manifest.runtime === 'trusted' && !signature.valid && !consent.localTrustOverride) {
+    return (
+      <StatusPanel status="403" title="Untrusted plugin">
+        <p>This plugin’s signature could not be verified. Nothing was loaded.</p>
+      </StatusPanel>
+    )
+  }
+  if (!manifest.entrypoints.ui) {
+    return (
+      <StatusPanel status="404" title="No interface">
+        <p>“{manifest.name ?? pluginId}” has no admin interface.</p>
+      </StatusPanel>
+    )
+  }
+  const permissions = [...(cache.getCompiled(pluginId)?.allAllowedScopes ?? [])]
+  return (
+    <section data-door3-plugin={pluginId} className="flex flex-col gap-4 p-6">
+      <p className="text-sm text-muted-foreground">
+        Version {manifest.version} · runtime {manifest.runtime}
+      </p>
+      <PluginSandboxFrame
+        pluginId={pluginId}
+        pluginName={manifest.name ?? pluginId}
+        permissions={permissions}
+        consentVersion={consent.consentVersion}
+      />
+    </section>
+  )
+}
+
 export interface CustomExtAdminPageProps {
   params?: Promise<RawRouteParams> | RawRouteParams
   searchParams?: Promise<RawRouteParams> | RawRouteParams
@@ -112,15 +177,7 @@ export default async function CustomExtAdminPage(props: CustomExtAdminPageProps 
       }
       if (plugin.kind === 'plugin') {
         if (!roles.includes('superadmin')) return <StatusPanel status="403" title="Forbidden" />
-        return (
-          <section data-door3-plugin={pluginId} className="flex flex-col gap-2 rounded-md border border-border p-6">
-            <h1 className="text-lg font-semibold">{plugin.name}</h1>
-            <p>
-              Version {plugin.version} · runtime {plugin.runtime}
-            </p>
-            <p>Plugin interfaces render in the sandboxed frame from a later release. No plugin code runs on this page.</p>
-          </section>
-        )
+        return renderPluginFrame(payload, pluginId)
       }
       if (!schema) return <StatusPanel status="404" title="Not found" />
 
