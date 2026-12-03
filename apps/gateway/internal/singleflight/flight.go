@@ -192,6 +192,9 @@ func (rc *RequestCoalescer) ExecuteWithPolicy(ctx context.Context, req Request, 
 		if err != nil || resp == nil || !rc.cacheable(resp) {
 			return nil, 0, errors.New("singleflight: refresh produced no cacheable response")
 		}
+		if resp.Path == "" {
+			resp.Path = req.Path
+		}
 		return resp, rc.ResolveRequestTTL(req.RouteTTL, resp.Header, req.HasQuery), nil
 	}
 	if hit := rc.cache.Lookup(ctx, req.Key, refresh); hit.Hit {
@@ -273,6 +276,16 @@ func (rc *RequestCoalescer) lead(callerCtx context.Context, req Request, f *flig
 	default:
 		f.resp = resp
 		f.cacheable = rc.cacheable(resp)
+		if f.cacheable {
+			// Hold the payload against the shared in-flight cap while it is
+			// stored and fanned out. Over the cap, the leader serves alone.
+			release, ok := rc.cache.AcquireInFlight(int64(len(resp.Body)))
+			if !ok {
+				f.cacheable = false
+			} else {
+				defer release()
+			}
+		}
 		if f.cacheable {
 			ttl := rc.ResolveRequestTTL(req.RouteTTL, resp.Header, req.HasQuery)
 			if ttl > 0 {
