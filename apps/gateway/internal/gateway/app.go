@@ -16,10 +16,14 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/common/expfmt"
 
+	"github.com/sartham/gateway/internal/barrier"
 	"github.com/sartham/gateway/internal/cache"
 	"github.com/sartham/gateway/internal/config"
 	"github.com/sartham/gateway/internal/egress"
@@ -84,6 +88,9 @@ type App struct {
 
 	pool    *proxy.UpstreamPool
 	pm      *supervisor.PoolManager
+	bar     *barrier.WriteHoldBarrier
+	sup     *supervisor.DeploySupervisor
+	extra   *prometheus.Registry
 	proxyH  *proxy.ReverseProxyHandler
 	static  *proxy.StaticAssetsHandler
 	cache   *cache.TwoTierCache
@@ -208,6 +215,11 @@ func NewApp(cfg config.GatewayConfig, options ...AppOption) (*App, error) {
 		return nil, err
 	}
 	a.buildPipelineLayer()
+	a.extra = prometheus.NewRegistry()
+	a.extra.MustRegister(a.bar.PrometheusCollectors()...)
+	if a.sup != nil {
+		a.extra.MustRegister(a.sup.PrometheusCollectors()...)
+	}
 	// The first load fails closed to bypass when the database does not exist yet.
 	_ = a.routes.Reload(context.Background())
 	_ = a.custom.Reload(context.Background())
@@ -280,6 +292,11 @@ func (a *App) buildProxyLayer() error {
 		return err
 	}
 	a.pool = pool
+	bar, err := barrier.NewWriteHoldBarrier(barrier.BarrierConfig{InternalHMACSecret: cfg.InternalHMACSecret, WorkerURLs: a.liveWorkerURLs})
+	if err != nil {
+		return err
+	}
+	a.bar = bar
 	if len(cfg.UpstreamURLs) == 0 {
 		if err := a.buildSupervisor(); err != nil {
 			return err
@@ -305,6 +322,56 @@ func (a *App) buildProxyLayer() error {
 	a.static = static
 	a.addCloser(func() { _ = static.Close() })
 	return nil
+}
+
+// liveWorkerURLs lists the base URLs of the workers the proxy currently targets.
+// It reads the live pool on every call, so it follows a cutover.
+func (a *App) liveWorkerURLs() []string {
+	nodes := a.pool.Nodes()
+	out := make([]string, 0, len(nodes))
+	for _, n := range nodes {
+		out = append(out, n.URL.Scheme+"://"+n.URL.Host)
+	}
+	return out
+}
+
+// initialPool adapts the boot-time PoolManager to supervisor.SupervisedPoolInstance.
+// Stop retires it, so a late endpoint notification can no longer overwrite the
+// upstream targets of the pool that replaced it.
+type initialPool struct {
+	pm      *supervisor.PoolManager
+	bar     *barrier.WriteHoldBarrier
+	retired atomic.Bool
+}
+
+func (p *initialPool) Endpoints() []*url.URL { return p.pm.Endpoints() }
+
+func (p *initialPool) Stop(ctx context.Context) error {
+	p.retired.Store(true)
+	return p.pm.Stop(ctx)
+}
+
+func (p *initialPool) Quiesce(ctx context.Context) error {
+	eps := p.pm.Endpoints()
+	urls := make([]string, 0, len(eps))
+	for _, u := range eps {
+		urls = append(urls, u.Scheme+"://"+u.Host)
+	}
+	return p.bar.QuiescePool(ctx, urls)
+}
+
+// currentRevision reads N from a current symlink that points at .../rev_N. It
+// returns 0 when the link is missing or has another shape.
+func currentRevision(link string) int64 {
+	target, err := os.Readlink(link)
+	if err != nil {
+		return 0
+	}
+	n, err := strconv.ParseInt(strings.TrimPrefix(filepath.Base(target), "rev_"), 10, 64)
+	if err != nil || n <= 0 || !strings.HasPrefix(filepath.Base(target), "rev_") {
+		return 0
+	}
+	return n
 }
 
 // buildSupervisor wires the worker pool used when CMS_UPSTREAM_URLS is empty.
@@ -342,8 +409,39 @@ func (a *App) buildSupervisor() error {
 	a.pm = supervisor.NewPoolManager(supervisor.PoolManagerConfig{
 		Budget: budget, DiskDirs: []string{cfg.DataDir}, WorkerEnv: env, HeapLimitMb: settings.WorkerMemoryLimitMb,
 		InternalHMACSecret: cfg.InternalHMACSecret, Runner: runner, GatewayInternalURL: "http://" + cfg.InternalAddr,
+		OnWorkerCrash: func(int, error) {
+			if a.sup != nil {
+				a.sup.RecordWorkerCrash(supervisor.PoolSlotA)
+			}
+		},
 	})
-	a.pm.OnPoolChange(func(eps []*url.URL) { a.pool.SetTargets(eps) })
+	initial := &initialPool{pm: a.pm, bar: a.bar}
+	deployer, err := supervisor.NewArtifactDeployer(supervisor.DeployerConfig{})
+	if err != nil {
+		return err
+	}
+	initialRev := currentRevision(deployer.CurrentLinkPath())
+	a.pm.OnPoolChange(func(eps []*url.URL) {
+		// After a cutover the supervisor owns the upstream targets.
+		if initial.retired.Load() || (a.sup != nil && a.sup.ActiveRevision() != initialRev) {
+			return
+		}
+		a.pool.SetTargets(eps)
+	})
+	sup, err := supervisor.NewDeploySupervisor(supervisor.DeploySupervisorConfig{
+		GatewayConfig: &a.cfg, Deployer: deployer, WorkerRunner: runner, WorkerEnv: env,
+		UpstreamPool: a.pool, Barrier: a.bar,
+		BumpCacheVersion: func(ctx context.Context) (uint64, error) {
+			err := a.cache.BumpGlobalVersion(ctx)
+			return a.cache.GlobalVersion(), err
+		},
+		EffectiveRamMb: supervisor.ReadEffectiveMemoryLimitMb(host, nil), CPUCores: numCPU(), WorkerCount: budget.WorkerCount,
+		InitialActivePool: supervisor.PoolSlotA, InitialRevision: initialRev, InitialPool: initial,
+	})
+	if err != nil {
+		return err
+	}
+	a.sup = sup
 	return nil
 }
 
@@ -419,6 +517,12 @@ func (a *App) BuildPublicHandler() http.Handler {
 func (a *App) BuildPublicRouter() http.Handler {
 	r := chi.NewRouter()
 	r.Use(internalGuard)
+	// The barrier sits before the cache and the proxy, so a parked write never reaches them.
+	// It lets GET, HEAD, OPTIONS, /api/health, /api/live-slots, /_themes and /_plugins through.
+	r.Use(a.bar.Middleware)
+	if a.sup != nil {
+		r.Use(a.sup.ResponseStatusMiddleware)
+	}
 	r.Handle("/_themes/*", http.HandlerFunc(a.static.ServeThemes))
 	r.Handle("/_plugins/*", http.HandlerFunc(a.static.ServePlugins))
 	r.Handle("/api/live-slots", a.live)
@@ -571,13 +675,45 @@ func (a *App) writeResponse(w http.ResponseWriter, r *http.Request, out singlefl
 	}
 }
 
-// BuildInternalHandler mounts only POST /internal/purge and GET|HEAD /internal/metrics.
+// BuildInternalHandler mounts POST /internal/purge, GET|HEAD /internal/metrics, the HMAC
+// protected /internal/barrier, /internal/barrier/engage and /internal/barrier/release
+// and, when the gateway supervises its workers, POST /internal/deploy.
 // It must be served on the loopback address only.
 func (a *App) BuildInternalHandler() http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("POST /internal/purge", a.purge)
-	mux.Handle("GET /internal/metrics", a.metrics.Handler())
+	mux.Handle("GET /internal/metrics", a.metricsHandler())
+	mux.Handle("/internal/barrier", a.bar.EngageHandler())
+	mux.Handle("/internal/barrier/engage", a.bar.EngageHandler())
+	mux.Handle("/internal/barrier/release", a.bar.ReleaseHandler())
+	if a.sup != nil {
+		a.sup.RegisterDeployRoutes(mux)
+	}
 	return mux
+}
+
+// metricsHandler serves the gateway metrics followed by the barrier and supervisor
+// collectors, in the Prometheus text format.
+func (a *App) metricsHandler() http.Handler {
+	base := a.metrics.Handler()
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			base.ServeHTTP(w, r)
+			return
+		}
+		r2 := r.Clone(r.Context())
+		r2.Header.Set("Accept", "text/plain")
+		r2.Header.Del("Accept-Encoding")
+		base.ServeHTTP(w, r2)
+		mfs, err := a.extra.Gather()
+		if err != nil {
+			return
+		}
+		enc := expfmt.NewEncoder(w, expfmt.NewFormat(expfmt.TypeTextPlain))
+		for _, mf := range mfs {
+			_ = enc.Encode(mf)
+		}
+	})
 }
 
 // --- lifecycle ----------------------------------------------------------------
@@ -681,8 +817,9 @@ func (a *App) phase(name string) {
 func (a *App) Shutdown(ctx context.Context) error {
 	a.shutOnce.Do(func() {
 		var errs []error
-		// 1. Stop accepting and finish in-flight requests.
+		// 1. Release parked writes, then stop accepting and finish in-flight requests.
 		a.phase(PhaseListeners)
+		a.bar.Release()
 		a.mu.Lock()
 		servers := a.servers
 		a.mu.Unlock()
@@ -694,6 +831,9 @@ func (a *App) Shutdown(ctx context.Context) error {
 		}
 		// 2. Stop probes, SWR refreshes, version polling and certificate maintenance.
 		a.phase(PhaseBackgroundLoops)
+		if a.sup != nil {
+			a.sup.StopWatchdog()
+		}
 		a.pool.Close()
 		a.cache.Close()
 		if a.bundle != nil {
@@ -701,6 +841,11 @@ func (a *App) Shutdown(ctx context.Context) error {
 		}
 		// 3. Quiesce and stop the workers.
 		a.phase(PhaseDrainWorkers)
+		if a.sup != nil {
+			if err := a.sup.Close(ctx); err != nil {
+				errs = append(errs, err)
+			}
+		}
 		if a.pm != nil {
 			if err := a.pm.Stop(ctx); err != nil {
 				errs = append(errs, err)
