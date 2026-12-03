@@ -13,7 +13,7 @@
  * Heavy or sibling modules (`@/mastra`, parser, sanitizer, downloader, REST importer) are loaded lazily with
  * literal dynamic imports so loading `payload.config` stays light.
  */
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import type { Readable } from 'node:stream';
 import type { Payload, PayloadRequest } from 'payload';
@@ -137,7 +137,14 @@ function resolveDriver(): LeaseDriver {
 
 /** Short, content-free text: URLs are replaced, length is capped. */
 export function redactForJob(text: string, max = MAX_WARNING_LENGTH): string {
-  return text.replace(/\bhttps?:\/\/\S+/gi, '[url]').replace(/\s+/g, ' ').trim().slice(0, max);
+  return text
+    .replace(/\bhttps?:\/\/\S+/gi, '[url]')
+    // Scheme-less fragments: `host.tld/path`, `1.2.3.4/path`, `1.2.3.4:80`, `//host/path`.
+    .replace(/(?:\/\/)?\b(?:[a-z0-9-]+\.)+[a-z0-9-]+(?::\d+)?\/\S*/gi, '[url]')
+    .replace(/\b\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?\b/g, '[url]')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, max);
 }
 
 const errorText = (error: unknown): string => redactForJob(error instanceof Error ? error.message : String(error), MAX_ERROR_LENGTH) || 'Import failed.';
@@ -365,14 +372,54 @@ function buildCustomEntryData(schema: StoredCustomSchema, item: WxrParsedItem, l
   return data;
 }
 
-/** The last path segment of a media URL, decoded, or `''`. */
-function mediaFilenameOf(url: string): string {
+/**
+ * Replay strategy for media. The Media collection converts uploads (.jpg -> .webp) and Payload renames on
+ * collisions, so the stored filename never equals the URL's last segment. Instead every import names the
+ * file `<stem>-<hash8>x.<ext>` where hash8 is a SHA-256 prefix of the source `origin + pathname` (query and
+ * fragment ignored). The downloader keeps that stem untouched, so a replay finds the document with
+ * a `like` query on the stem (extension-agnostic) whose hits are re-checked in code, so LIKE wildcards in the stem cannot over-match and reuses its id instead
+ * of downloading again. Two different sources with the same basename get different hashes.
+ */
+function mediaSourceKey(url: string): { name: string; stem: string } | null {
   try {
-    const last = new URL(url).pathname.split('/').filter(Boolean).pop() ?? '';
-    return decodeURIComponent(last).slice(0, 255);
+    const parsed = new URL(url);
+    const last = decodeURIComponent(parsed.pathname.split('/').filter(Boolean).pop() ?? '');
+    const cleaned = last
+      .toLowerCase()
+      .replace(/[^a-z0-9._-]+/g, '_')
+      .replace(/\.{2,}/g, '.')
+      .replace(/^[._]+/, '');
+    const dot = cleaned.lastIndexOf('.');
+    const rawStem = (dot > 0 ? cleaned.slice(0, dot) : cleaned) || 'media';
+    const extension = dot > 0 ? cleaned.slice(dot + 1).replace(/[^a-z0-9]/g, '').slice(0, 8) : '';
+    const hash = createHash('sha256').update(`${parsed.origin}${parsed.pathname}`).digest('hex').slice(0, 8);
+    // The trailing `x` keeps Payload's collision handling (which bumps a trailing `-<digits>`) away from the hash.
+    const stem = `${rawStem.slice(0, 80)}-${hash}x`;
+    return { stem, name: extension ? `${stem}.${extension}` : stem };
   } catch {
-    return '';
+    return null;
   }
+}
+
+/** The id of the media document stored for this source URL, if any. */
+async function findExistingMediaId(env: ProcessEnv, url: string): Promise<string | number | null> {
+  const key = mediaSourceKey(url);
+  if (!key) return null;
+  // Payload's `like` is a case-insensitive substring match: the prefix check below keeps it exact.
+  const found = await env.payload.find({
+    collection: 'media',
+    where: { filename: { like: key.stem } },
+    limit: 5,
+    depth: 0,
+    pagination: false,
+    overrideAccess: true,
+  });
+  const hit = (found.docs as Array<{ id: string | number; filename?: string | null }>).find((doc) => {
+    const name = (doc.filename ?? '').toLowerCase();
+    // Payload may prefix a collision counter (`name-1.ext`) or a suffix: accept `<stem>.` or `<stem>-<n>.`.
+    return name.startsWith(`${key.stem}.`) || new RegExp(`^${key.stem.replace(/[^a-z0-9]/g, '\\$&')}-\\d+\\.`).test(name);
+  });
+  return hit ? hit.id : null;
 }
 
 interface PlannedItem {
@@ -382,6 +429,8 @@ interface PlannedItem {
   exists: boolean;
   lexicalRoot?: unknown;
   mediaUrls: string[];
+  /** Source URL -> id of the media document that already exists (replay). */
+  existingMedia?: Map<string, string | number>;
   schema?: StoredCustomSchema;
 }
 
@@ -389,21 +438,12 @@ async function planItem(env: ProcessEnv, item: WxrParsedItem, sanitize: (html: s
   const mediaWanted = env.config.downloadMedia !== false;
   if (item.postType === 'attachment') {
     if (!mediaWanted || !item.attachmentUrl) return null;
-    // A replay must not store the same file twice: an existing media document with this file name wins.
-    const filename = mediaFilenameOf(item.attachmentUrl);
-    let exists = false;
-    if (filename) {
-      const found = await env.payload.find({
-        collection: 'media',
-        where: { filename: { equals: filename } },
-        limit: 1,
-        depth: 0,
-        pagination: false,
-        overrideAccess: true,
-      });
-      exists = found.docs.length > 0;
-    }
-    return { item, kind: 'attachment', exists, mediaUrls: [item.attachmentUrl] };
+    // A replay must not store the same file twice (see mediaSourceKey).
+    const existingId = await findExistingMediaId(env, item.attachmentUrl);
+    const existingMedia = new Map<string, string | number>();
+    if (existingId !== null) existingMedia.set(item.attachmentUrl, existingId);
+    const exists = existingId !== null;
+    return { item, kind: 'attachment', exists, mediaUrls: [item.attachmentUrl], existingMedia };
   }
   const collection = item.postType === 'post' ? 'posts' : item.postType === 'page' ? 'pages' : undefined;
   if (collection) {
@@ -412,7 +452,14 @@ async function planItem(env: ProcessEnv, item: WxrParsedItem, sanitize: (html: s
     if (!exists) {
       const out = sanitize(item.contentHtml);
       planned.lexicalRoot = out.lexicalRoot;
-      if (mediaWanted && collection === 'posts') planned.mediaUrls = out.extractedMediaUrls.slice(0, MAX_MEDIA_URLS_PER_ITEM);
+      if (mediaWanted && collection === 'posts') {
+        planned.mediaUrls = out.extractedMediaUrls.slice(0, MAX_MEDIA_URLS_PER_ITEM);
+        planned.existingMedia = new Map();
+        for (const url of planned.mediaUrls) {
+          const id = await findExistingMediaId(env, url);
+          if (id !== null) planned.existingMedia.set(url, id);
+        }
+      }
     }
     return planned;
   }
@@ -515,17 +562,27 @@ async function processBatch(
 
   // One download call for the batch: the downloader caps concurrency and serializes the `media` inserts.
   const media = new Map<string, DownloadedMedia>();
-  const targets = new Map<string, { url: string; alt: string }>();
+  const targets = new Map<string, { url: string; alt: string; filename?: string }>();
   for (const plan of planned) {
     if (plan.exists) continue;
-    for (const url of plan.mediaUrls) if (!targets.has(url)) targets.set(url, { url, alt: plan.item.title || plan.item.slug || 'image' });
+    for (const url of plan.mediaUrls) {
+      const existingId = plan.existingMedia?.get(url);
+      if (existingId !== undefined) {
+        media.set(url, { mediaId: existingId });
+        continue;
+      }
+      if (targets.has(url)) continue;
+      const key = mediaSourceKey(url);
+      targets.set(url, { url, alt: plan.item.title || plan.item.slug || 'image', ...(key ? { filename: key.name } : {}) });
+    }
   }
   if (targets.size > 0) {
     try {
       const result = await libs.download([...targets.values()]);
       for (const [url, entry] of result.downloadedByUrl) media.set(url, { mediaId: entry.mediaId });
       counters.media += result.downloadedByUrl.size;
-      for (const text of result.warnings) warnPlain(counters, `media: ${text}`);
+      // Downloader warnings end with `: <host/path>`: keep the reason only, never the source location.
+      for (const text of result.warnings) warnPlain(counters, `media: ${text.split(': ')[0]}`);
     } catch (error) {
       if (!isItemLevelError(error)) throw error;
       warnPlain(counters, 'media: a download batch failed');
@@ -565,7 +622,7 @@ async function processBatch(
   }
 }
 
-type DownloadFn = (targets: Array<{ url: string; alt: string }>) => Promise<{
+type DownloadFn = (targets: Array<{ url: string; alt: string; filename?: string }>) => Promise<{
   downloadedByUrl: Map<string, { mediaId: string | number }>;
   warnings: string[];
 }>;
