@@ -544,3 +544,4 @@ Items found during implementation that belong to a later task or milestone go he
   ]
 }
 ```
+- **Review items 9 and 10 / FIX-06, FIX-07 (manual):** (a) `jobs` is reserved again, so a schema already published under that slug on an existing install cannot take new writes; such installs need a manual rename. (b) SQLite dev push is disabled once any `ext_*` table exists, so a collection added in code afterwards needs a committed migration. The dev workflow note for (b) is not written yet.

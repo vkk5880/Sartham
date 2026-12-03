@@ -334,3 +334,4 @@ Items found during implementation that belong to a later task or milestone go he
   ]
 }
 ```
+- **Review item 8 / data-dir symlink (manual):** `lockfile.ts` rejects a symlinked `CMS_DATA_DIR` as the M6 marker rule requires, and the gateway production default `/var/cms/shared` is a conventional symlink target in release-directory deploys. Relaxing the rule changes the M6 requirement, so it is not changed here. The owner confirms how the target deployment mounts the data dir and either points `CMS_DATA_DIR` at the resolved path or amends the rule.
