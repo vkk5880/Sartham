@@ -537,6 +537,27 @@ func TestPatternRevocationSurvivesRestart(t *testing.T) {
 	}
 }
 
+func TestPatternRevocationsMergeAcrossGateways(t *testing.T) {
+	l2 := diskL2(t)
+	c1 := newTestCache(t, func(c *TwoTierConfig) { c.L2 = l2 })
+	c2 := newTestCache(t, func(c *TwoTierConfig) { c.L2 = l2 })
+	if err := c1.InvalidateRoutePatterns(context.Background(), []string{"/blog/*"}); err != nil {
+		t.Fatal(err)
+	}
+	// c2 never saw the c1 fence in memory; its write must keep it.
+	if err := c2.InvalidateRoutePatterns(context.Background(), []string{"/shop/*"}); err != nil {
+		t.Fatal(err)
+	}
+	c3 := newTestCache(t, func(c *TwoTierConfig) { c.L2 = l2 })
+	got := map[string]bool{}
+	for _, p := range c3.patRevs {
+		got[p.pattern] = true
+	}
+	if !got["/blog/*"] || !got["/shop/*"] {
+		t.Fatalf("merged fences lost: %v", got)
+	}
+}
+
 func TestL2PathIndexDoesNotTruncateSilently(t *testing.T) {
 	l2 := diskL2(t)
 	c := newTestCache(t, func(c *TwoTierConfig) { c.L2 = l2 })
