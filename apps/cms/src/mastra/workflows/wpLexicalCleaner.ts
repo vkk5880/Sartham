@@ -180,7 +180,7 @@ export async function runMastraContentBatch<T extends MastraContentTarget>(
     if (input.jobId === undefined) return;
     await checkpointMastraStep({
       payload: input.payload,
-      db: resolveMastraLeaseDb(input.payload, input.db),
+      db: resolveMastraLeaseDb(input.payload, input.db ?? undefined),
       driver,
       jobId: input.jobId,
       workerId: input.workerId,
@@ -206,7 +206,7 @@ export async function runMastraContentBatch<T extends MastraContentTarget>(
       await persistCheckpoint();
       await releaseMastraLeaseForQuiesce({
         payload: input.payload,
-        db: resolveMastraLeaseDb(input.payload, input.db),
+        db: resolveMastraLeaseDb(input.payload, input.db ?? undefined),
         driver,
         jobId: input.jobId,
         workerId: input.workerId,
@@ -409,7 +409,6 @@ export function decodeHtmlEntities(value: string): string {
   });
 }
 
-// eslint-disable-next-line no-control-regex
 const URL_STRIP = /[\u0000-\u0020\u007f-\u009f\u00ad\u200b-\u200f\u2028\u2029\u2060\ufeff]/g;
 
 /**
@@ -444,7 +443,6 @@ export function scrubText(value: string): string {
     text = next;
   }
   text = text.replace(/[<>]/g, '');
-  // eslint-disable-next-line no-control-regex
   text = text.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '');
   text = text.replace(/(?:j\s*a\s*v\s*a|v\s*b)\s*s\s*c\s*r\s*i\s*p\s*t\s*:/gi, '');
   text = text.replace(/\bdata\s*:\s*(?=text|image|application)/gi, '');
