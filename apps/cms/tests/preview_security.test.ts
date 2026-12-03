@@ -579,6 +579,47 @@ describe('anonymous (frontend) cache purity', () => {
     }
   });
 
+  it('proxy() marks public page reads shared-cacheable so Next does not emit its on-demand `private, no-store`', () => {
+    const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sartham-installed-'));
+    const previousDataDir = process.env.CMS_DATA_DIR;
+    process.env.CMS_DATA_DIR = dataDir;
+    fs.writeFileSync(
+      path.join(dataDir, '.installed'),
+      JSON.stringify({ version: 1, installedAt: '2026-01-01T00:00:00.000Z', archetype: 'editorial-newsroom', siteName: 'Acme' }),
+    );
+    const PUBLIC = 'public, max-age=0, s-maxage=31536000';
+    try {
+      for (const p of ['/', '/about', '/blog', '/blog/post-1', '/blog/tag/news']) {
+        expect(proxy(proxyReq(p)).headers.get('cache-control'), `GET ${p}`).toBe(PUBLIC);
+        expect(proxy(proxyReq(p, [], {}, 'HEAD')).headers.get('cache-control'), `HEAD ${p}`).toBe(PUBLIC);
+      }
+      // Writes, API routes, the admin plane and the setup plane never get a shared-cache directive.
+      expect(proxy(proxyReq('/about', [], {}, 'POST')).headers.get('cache-control')).toBeNull();
+      expect(proxy(proxyReq('/api/live-slots')).headers.get('cache-control')).toBeNull();
+      expect(proxy(proxyReq('/admin')).headers.get('cache-control') ?? '').not.toContain('s-maxage');
+      expect(proxy(proxyReq('/setup')).headers.get('cache-control')).toBe('no-store');
+    } finally {
+      if (previousDataDir === undefined) delete process.env.CMS_DATA_DIR;
+      else process.env.CMS_DATA_DIR = previousDataDir;
+      fs.rmSync(dataDir, { recursive: true, force: true });
+    }
+  });
+
+  it('proxy() keeps an uninstalled `/` out of every cache', () => {
+    const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sartham-fresh-'));
+    const previousDataDir = process.env.CMS_DATA_DIR;
+    process.env.CMS_DATA_DIR = dataDir;
+    try {
+      const res = proxy(proxyReq('/'));
+      expect(res.headers.get('cache-control')).toBe('no-store');
+      expect(res.headers.get('x-render-mode')).toBe('always_bypass');
+    } finally {
+      if (previousDataDir === undefined) delete process.env.CMS_DATA_DIR;
+      else process.env.CMS_DATA_DIR = previousDataDir;
+      fs.rmSync(dataDir, { recursive: true, force: true });
+    }
+  });
+
   it('proxy() leaves a stale preview-intent cookie without a verified editor token as plain public passthrough', () => {
     const res = proxy(proxyReq('/about', [INTENT]));
     expect(isRewrite(res)).toBe(false);

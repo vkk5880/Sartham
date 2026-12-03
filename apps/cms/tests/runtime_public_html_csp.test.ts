@@ -35,6 +35,19 @@ beforeAll(async () => {
       res.setHeader('content-security-policy', buildThemeCspHeader({ plane: 'public' }));
       res.write(HTML);
       res.end('a'.repeat(MAX_BUFFERED_HTML_BYTES));
+    } else if (url === '/not-modified') {
+      res.setHeader('content-type', 'text/html');
+      res.setHeader('etag', '"abc"');
+      res.setHeader('content-security-policy', buildThemeCspHeader({ plane: 'public' }));
+      res.statusCode = 304;
+      res.end();
+    } else if (url === '/not-modified-object') {
+      res.writeHead(304, { etag: '"abc"', 'content-security-policy': buildThemeCspHeader({ plane: 'public' }) });
+      res.end();
+    } else if (url === '/not-modified-preview') {
+      res.setHeader('content-security-policy', buildThemeCspHeader({ plane: 'preview', nonce: 'abcdefgh12345678' }));
+      res.statusCode = 304;
+      res.end();
     } else if (url === '/preview') {
       res.setHeader('content-type', 'text/html');
       res.setHeader('content-security-policy', buildThemeCspHeader({ plane: 'preview', nonce: 'abcdefgh12345678' }));
@@ -104,6 +117,19 @@ describe('installPublicHtmlCspResponseHook', () => {
     expect(preview.headers.get('content-security-policy')).not.toContain(computeScriptSha256(FLIGHT));
     const json = await fetch(`${base}/json`);
     expect(await json.text()).toBe('{}');
+  });
+
+  it('omits the public CSP on a 304 so the stored 200 keeps the CSP that matches its body', async () => {
+    for (const path of ['/not-modified', '/not-modified-object']) {
+      const res = await fetch(`${base}${path}`);
+      expect(res.status, path).toBe(304);
+      expect(res.headers.get('etag'), path).toBe('"abc"');
+      expect(res.headers.get('content-security-policy'), path).toBeNull();
+    }
+    // Other planes carry their own per-request nonce CSP and keep it.
+    const preview = await fetch(`${base}/not-modified-preview`);
+    expect(preview.status).toBe(304);
+    expect(preview.headers.get('content-security-policy')).toContain("'nonce-abcdefgh12345678'");
   });
 
   it('appends only to script-src without duplicates', () => {

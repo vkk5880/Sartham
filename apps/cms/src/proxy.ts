@@ -188,6 +188,8 @@ function applyCsp(base: Headers, plane: CspPlane): { headers: Headers; csp: stri
 }
 
 const NO_STORE_PRIVATE = 'private, no-store';
+/** Shared caches (the gateway) keep public pages until a purge. Browsers revalidate every time. */
+const PUBLIC_PAGE_CACHE_CONTROL = 'public, max-age=0, s-maxage=31536000';
 
 function setupUnavailable(): NextResponse {
   return new NextResponse(null, { status: 503, headers: { 'Cache-Control': NO_STORE_PRIVATE } });
@@ -311,10 +313,16 @@ export function proxy(request: NextRequest): NextResponse {
   const { headers: cspHeaders, csp } = applyCsp(forwarded, plane);
   const response = NextResponse.next({ request: { headers: cspHeaders } });
   response.headers.set('Content-Security-Policy', csp);
-  if (plane === 'preview') response.headers.set('Cache-Control', 'no-store');
-  if (normalized === '/' && (request.method === 'GET' || request.method === 'HEAD') && isProvenUninstalled()) {
+  const isRead = request.method === 'GET' || request.method === 'HEAD';
+  if (plane === 'preview') {
+    response.headers.set('Cache-Control', 'no-store');
+  } else if (normalized === '/' && isRead && isProvenUninstalled()) {
     response.headers.set('X-Render-Mode', 'always_bypass');
     response.headers.set('Cache-Control', 'no-store');
+  } else if (plane === 'public' && isRead) {
+    // Public pages are cache-pure, but Next marks every on-demand render `private, no-store`, which the gateway
+    // never caches. Next keeps a Cache-Control the proxy already set, and still overrides it on error renders.
+    response.headers.set('Cache-Control', PUBLIC_PAGE_CACHE_CONTROL);
   }
   return response;
 }
