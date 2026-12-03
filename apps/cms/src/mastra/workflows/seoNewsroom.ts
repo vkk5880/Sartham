@@ -55,7 +55,6 @@ export function cleanSeoText(value: unknown): string {
     if (next === text) break;
     text = next;
   }
-  // eslint-disable-next-line no-control-regex
   return text.replace(/[<>\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
