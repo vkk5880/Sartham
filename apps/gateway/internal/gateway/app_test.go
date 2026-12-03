@@ -227,7 +227,7 @@ func TestAppInternalRouterMountsOnlyPurgeAndMetrics(t *testing.T) {
 	}{
 		{"GET", "/internal/metrics", 200}, {"HEAD", "/internal/metrics", 200}, {"POST", "/internal/metrics", 405},
 		{"GET", "/internal/purge", 405}, {"POST", "/internal/purge", 401},
-		{"GET", "/", 404}, {"GET", "/api/health", 404}, {"POST", "/internal/deploy", 404}, {"GET", "/internal/barrier", 404}, {"GET", "/api/internal/quiesce", 404},
+		{"GET", "/", 404}, {"GET", "/api/health", 404}, {"POST", "/internal/deploy", 404}, {"GET", "/internal/barrier", 405}, {"POST", "/internal/barrier", 401}, {"POST", "/internal/barrier/release", 401}, {"GET", "/api/internal/quiesce", 404},
 	} {
 		if rec := serve(h, httptest.NewRequest(c.method, c.path, nil)); rec.Code != c.want {
 			t.Errorf("%s %s: got %d want %d", c.method, c.path, rec.Code, c.want)
