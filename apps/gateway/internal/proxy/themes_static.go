@@ -342,7 +342,11 @@ func (h *StaticAssetsHandler) serveRemote(w http.ResponseWriter, r *http.Request
 		return
 	}
 	digest := sha256.Sum256(body)
-	etag := `"r2-` + hex.EncodeToString(digest[:8]) + `"`
+	// Prefer R2's own ETag so HEAD and GET agree. Synthesize one from the body only when R2 sends none.
+	etag := resp.Header.Get("ETag")
+	if etag == "" {
+		etag = `"r2-` + hex.EncodeToString(digest[:8]) + `"`
+	}
 	setAssetHeaders(w.Header(), ctype, cache, ext)
 	w.Header().Set("ETag", etag)
 	if etagMatches(r.Header.Get("If-None-Match"), etag) {
