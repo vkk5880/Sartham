@@ -6,7 +6,7 @@ Rules for this spec: all 11 tasks run in one parallel wave on `wt/<task-id>` wor
 
 Merge order is free because tasks code against `OUTPUTS.md` contracts only. The main session checks a task off after its branch is merged and its self-test passed (or was skipped for an unmerged dependency, then re-run at the gate).
 
-- [ ] 1. BYOK AI settings and dynamic model discovery (6.5)
+- [x] 1. BYOK AI settings and dynamic model discovery (6.5)
   - [x] 1.1 6.5.1 BYOK crypto, SSRF provider discovery and `AISettings` global
     - Files: `src/lib/ai/providers.ts`, `src/globals/AISettings.ts`, `tests/ai_providers_crypto.test.ts`
     - Owner notes: does not register the global (6.5.2 owns `payload.config.ts`). Field shape is fixed in `design.md`.
@@ -24,7 +24,7 @@ Merge order is free because tasks code against `OUTPUTS.md` contracts only. The 
     - _Requirements: 2.4, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6_
     - _Plan: /docs/plans/milestone-v2-m2/task-6.5-ai-settings-and-providers/task-6.5.2-register-ai-settings-and-model-dropdown.md_
 
-- [ ] 2. Embedded Mastra autonomous DAGs (6.6)
+- [x] 2. Embedded Mastra autonomous DAGs (6.6)
   - [x] 2.1 6.6.1 Mastra pin check, license guard and runtime
     - Files: `src/mastra/index.ts`, `src/mastra/llmClient.ts`, `tests/license_guard.test.ts`, `src/mastra/mastra_runtime.test.ts`
     - Owner notes: `package.json` is locked, so assert the exact pin instead of editing it. Owner of `src/mastra/index.ts`; pre-registers the three workflow ids and loads the workflow runners with literal lazy `import()` (see `design.md` cycle rule). Zero `/ee` imports.
@@ -50,7 +50,7 @@ Merge order is free because tasks code against `OUTPUTS.md` contracts only. The 
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5_
     - _Plan: /docs/plans/milestone-v2-m2/task-6.6-mastra-autonomous-dags/task-6.6.3-ai-live-designer-dag.md_
 
-- [ ] 3. Inbound MCP gateway (6.7)
+- [x] 3. Inbound MCP gateway (6.7)
   - [x] 3.1 6.7.1 Document locks and six-stage rule gate
     - Files: `src/lib/ai/documentLocks.ts`, `src/lib/ai/ruleGate.ts`, `tests/mcp_rule_gate.test.ts`
     - Owner notes: uses `crypto.randomUUID()` for `aiBatchId`. Does not import `@/mastra`.
@@ -68,7 +68,7 @@ Merge order is free because tasks code against `OUTPUTS.md` contracts only. The 
     - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 12.1_
     - _Plan: /docs/plans/milestone-v2-m2/task-6.7-inbound-mcp-gateway/task-6.7.2-streamable-http-mcp-route.md_
 
-- [ ] 4. Admin AI Elements and time-travel undo (6.8)
+- [x] 4. Admin AI Elements and time-travel undo (6.8)
   - [x] 4.1 6.8.1a Conversation primitives
     - Files: `src/components/ai-elements/chat.tsx`, `prompt-input.tsx`, `reasoning.tsx`, `tool.tsx`, `tests/admin_ai_elements_conv.test.tsx`
     - Owner notes: admin-only, Base UI primitives from `@/components/ui/*`, `--admin-*` tokens, no `export *`.
@@ -102,15 +102,36 @@ Merge order is free because tasks code against `OUTPUTS.md` contracts only. The 
     - _Requirements: 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 11.7_
     - _Plan: /docs/plans/milestone-v2-m2/task-6.8-ai-elements-and-time-travel-undo/task-6.8.3-admin-undo-page-and-batch-card.md_
 
-- [ ] 5. Checkpoint: V2-M2 batch gate on `main`
+- [x] 5. Checkpoint: V2-M2 batch gate on `main`
   - Typecheck `cms`. Every V2-M2 test file plus nearby existing tests. ESLint on changed files with 0 errors. `pnpm check:licenses` and `pnpm check:workspace` (Node 24). `pnpm --filter cms build` exit 0 with no new tracing warnings. Logs under `.agents/tasks/task-v2-m2/logs/`.
   - The plan requires no Playwright spec for V2-M2.
   - _Requirements: 12.1, 12.2, 12.3, 12.4, 12.5, 12.6_
+
+## Checkpoint evidence (main)
+
+Run on `main` with Node 24.22.1. Logs in `.agents/tasks/task-v2-m2/logs/` (local, not committed).
+
+- Self-tests (worktrees, own file only): 6.5.1 41 passed / 1 skipped; 6.5.2 13 / 1 (plus `door1_static_migrations` 5 / 3); 6.6.1 `license_guard` 6, `mastra_runtime` 51; 6.6.2 28; 6.6.3 16; 6.7.1 32 / 1; 6.7.2 48; 6.8.1a 22; 6.8.1b 16; 6.8.2 19 / 1; 6.8.3 44 (with `admin_nav_config`). Several needed temporary empty stand-ins for unmerged sibling modules, deleted before commit; all were re-run for real on `main`.
+- Typecheck: `tsc --noEmit` in `apps/cms` exit 0, 0 errors (first run after merge found 3, fixed on `wt/fix-6.6.2` and `wt/fix-6.8.2`). No other package changed.
+- Targeted Vitest (13 V2-M2 files plus 20 nearby files: `admin_nav_config`, `door1_static_migrations`, `door1_config_registration`, `theme_license_guard`, `payload.config`, `admin_import_boundaries`, `css_isolation`, `frontend_css_isolation`, `admin_custom_view_shell`, `admin_rbac_guard`, `collections`, `audit-approvals`, `migrations-sqlite`, `admin_skins`, `cms_mode`, `cms-mode-policy`, `lifecycle-quiesce-wiring`, `features_paywalls_registration`, `features_seo_host_wiring`, `db`): 33 files, 701 passed, 9 skipped. V2-M2 files alone: 13 files, 325 passed, 4 skipped (the 4 benchmark cases). The other skips are Postgres-only cases (no `TEST_POSTGRES_URI`).
+- Integration: `tests/ai_v2m2_integration.test.ts` 7 passed on a real Payload (rule gate -> rollback, staged -> approve -> rollback, leased Mastra workflow -> rollback, `/api/mcp` over the real gate, `AISettings` encryption and masking, static migration columns equal to the pushed schema). It found 3 cross-task defects, fixed on `wt/fix-6.6.1`, `wt/fix-6.7.2` and `wt/fix-6.8.3`.
+- ESLint on the 44 changed TS/TSX files: 0 errors, 0 warnings (needs `NODE_PATH=apps/cms/node_modules` so `eslint-config-next` resolves `next`).
+- `pnpm check:licenses`: 0 violations. `pnpm check:workspace`: all checks passed.
+- `next build` (`PAYLOAD_SECRET=build-only-secret-0123456789abcdef DB_DRIVER=sqlite CMS_DATA_DIR=$(mktemp -d)`): exit 0. 5 "whole project traced" warnings, all in V1-M4 `lib/backups/{postgres,sqlite}Snapshot.ts`; a baseline build of `ea4e5e2` (before V2-M2 code) shows the same 5 at the same lines, so V2-M2 adds none. The build regenerated `payload-types.ts` (`ai-settings` only), committed on `wt/fix-6.5.2`.
+- Playwright: the plan names no `.spec.ts` for V2-M2, so none was written or run.
+- Locked files and root `OUTPUTS.md`: 0 changes. Nothing under `docs/` committed. No tags.
 
 ## Deferred
 
 - Benchmark cases, manual GitHub Actions run only (`.kiro/steering/benchmarks.md`): provider model discovery under 500 ms (6.5.1, 6.5.2), 25-document `aiBatchId` rollback under 5.0 s with 0 `SQLITE_BUSY` (6.8.2). They are skipped tests gated on `RUN_BENCHMARKS` and are not yet in `.github/workflows/benchmarks.yml`. Add them on a CI branch through a pull request.
 - `redirects` plugin registration, `resolveRedirect.ts` and the redirects tables listed in the 6.5.2 OUTPUTS entry. No task file asks for them.
 - `mcpPlugin` registration in `payload.config.ts` plus a `payload-mcp-api-keys` migration, needed only to issue MCP API keys from the admin. Until then `/api/mcp` accepts Payload JWT Bearer tokens.
-- `src/payload-types.ts` regeneration, applied by the main session on `main`.
 - The WordPress migrator (plan task 6.4) belongs to V2-M3.
+- `quiesce.ts` (V1-M1): a Local API `payload.update` on `posts` leaves `getActiveWritersCount()` at 1 afterwards (reproduced on `main`; `create` does not). A drain can then wait for its full timeout. Needs a fix in the owning V1 spec.
+- No `.github/workflows/` exists yet, so the benchmark workflow (`benchmarks.yml`, manual `workflow_dispatch`) still has to be created on a CI branch through a pull request.
+- Stage 6 of the rule gate and the content workflows write up to 5 documents without one DB transaction; a failure mid-batch leaves the earlier documents written (each is audited and can be rolled back).
+- Rollback restores pages and posts from the audit `before` snapshot, not from `_pages_v` / `_posts_v`; versions are only used to detect later edits.
+- `wpLexicalCleaner` turns `<img>` into a link or alt text and drops `[gallery]` (Media mapping needs media ids, V2-M3 migrator).
+- Cross-worker lock for concurrent rollbacks on Postgres (in-process guard only).
+- Running `pnpm exec` inside a worktree with symlinked `node_modules` lets pnpm's pre-run install relink the shared links to the worktree path. Set `npm_config_verify_deps_before_run=false` (or call `node_modules/.bin/*` directly) in worktrees.
+- Worktrees were created in `/projects/sandbox/.worktrees` because `/var/tmp` is read-only and `/tmp` is not kept between commands in this sandbox.
