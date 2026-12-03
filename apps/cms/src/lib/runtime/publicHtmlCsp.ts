@@ -84,6 +84,8 @@ export function installPublicHtmlCspResponseHook(target: ResponseProto = ServerR
 
   function flushUnbuffered(res: ServerResponse, state: BufferState): void {
     state.buffering = false;
+    // Fails closed: the CSP header is left untouched, so a hash-based script-src blocks unhashed inline scripts.
+    console.warn(`[csp] HTML response over ${MAX_BUFFERED_HTML_BYTES} bytes streamed without inline-script hashes`);
     originalWriteHead.call(res, state.status ?? res.statusCode);
     for (const held of state.chunks) originalWrite.call(res, held);
     state.chunks = [];
