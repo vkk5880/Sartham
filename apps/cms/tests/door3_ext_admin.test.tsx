@@ -277,3 +277,90 @@ describe('DynamicEntryManager', () => {
     expect(fs.readFileSync(path.resolve(__dirname, '../src/components/schema-builder/DynamicEntryManager.tsx'), 'utf8')).not.toMatch(/@payloadcms\//)
   })
 })
+
+describe('DynamicEntryManager stale form state (FIX-15)', () => {
+  const schema = {
+    slug: 'listings',
+    label: 'Listings',
+    storageEngine: 'jsonb',
+    puckTemplateSlug: 'listing',
+    fields: [
+      { name: 'title', type: 'text', liveSlotPublic: false },
+      { name: 'meta', type: 'json', liveSlotPublic: false },
+    ],
+  }
+  const entries = [
+    { id: 1, slug: 'alpha', status: 'draft', data: { title: 'Alpha', meta: { a: 1 } } },
+    { id: 2, slug: 'beta', status: 'draft', data: { title: 'Beta', meta: { b: 2 } } },
+  ]
+  const fetchImpl = vi.fn(async () => new Response(JSON.stringify({ docs: entries }), { status: 200 })) as unknown as typeof fetch
+  const jsonBox = (dialog: HTMLElement) => dialog.querySelector('[data-field="meta"] textarea') as HTMLTextAreaElement
+  // The open dialog is modal, so the table behind it is aria-hidden; click it directly.
+  const editWhileOpen = (slug: string) => fireEvent.click(screen.getByRole('button', { name: `Edit ${slug}`, hidden: true }))
+
+  it('replaces an unsaved, invalid JSON draft when another entry is opened', async () => {
+    render(<DynamicEntryManager schema={schema} initialEntries={entries} fetchImpl={fetchImpl} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Edit alpha' }))
+    let dialog = await screen.findByRole('dialog')
+    expect(JSON.parse(jsonBox(dialog).value)).toEqual({ a: 1 })
+    fireEvent.change(jsonBox(dialog), { target: { value: '{"a": 1, oops' } })
+    expect(jsonBox(dialog).getAttribute('aria-invalid')).toBe('true')
+
+    editWhileOpen('beta')
+    dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByRole('heading', { name: 'Edit beta' })).toBeTruthy()
+    expect(JSON.parse(jsonBox(dialog).value)).toEqual({ b: 2 })
+    expect(jsonBox(dialog).getAttribute('aria-invalid')).toBeNull()
+    expect((within(dialog).getByLabelText('Entry slug') as HTMLInputElement).value).toBe('beta')
+
+    fireEvent.click(screen.getByRole('button', { name: 'New entry', hidden: true }))
+    dialog = await screen.findByRole('dialog')
+    expect(jsonBox(dialog).value).toBe('')
+    expect(jsonBox(dialog).getAttribute('aria-invalid')).toBeNull()
+  })
+
+  it('JsonControl follows external value changes but keeps the text the user typed', () => {
+    const Json = getDynamicFieldControl('json')!
+    const emitted: unknown[] = []
+    function Harness() {
+      const [value, setValue] = React.useState<unknown>({ a: 1 })
+      return (
+        <>
+          <button type="button" onClick={() => setValue({ z: 9 })}>
+            replace
+          </button>
+          <Json
+            id="meta"
+            field={{ name: 'meta', type: 'json', liveSlotPublic: false } as never}
+            value={value}
+            invalid={false}
+            onChange={(next) => {
+              emitted.push(next)
+              setValue(next)
+            }}
+          />
+        </>
+      )
+    }
+    const { container } = render(<Harness />)
+    const box = () => container.querySelector('textarea') as HTMLTextAreaElement
+    expect(JSON.parse(box().value)).toEqual({ a: 1 })
+
+    // A value the control emitted itself must not reformat what the user typed.
+    fireEvent.change(box(), { target: { value: '{"a":2}' } })
+    expect(emitted.at(-1)).toEqual({ a: 2 })
+    expect(box().value).toBe('{"a":2}')
+
+    // An invalid draft is dropped once the parent supplies a new value.
+    fireEvent.change(box(), { target: { value: '{nope' } })
+    expect(box().getAttribute('aria-invalid')).toBe('true')
+    fireEvent.click(screen.getByRole('button', { name: 'replace' }))
+    expect(JSON.parse(box().value)).toEqual({ z: 9 })
+    expect(box().getAttribute('aria-invalid')).toBeNull()
+
+    // Clearing emits null and leaves the box empty.
+    fireEvent.change(box(), { target: { value: '' } })
+    expect(emitted.at(-1)).toBeNull()
+    expect(box().value).toBe('')
+  })
+})

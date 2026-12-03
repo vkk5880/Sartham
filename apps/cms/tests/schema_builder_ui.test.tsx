@@ -39,6 +39,7 @@ import { POST as PUBLISH } from '@/app/(payload)/api/admin/schemas/publish/route
 import { GET as EXT_GET, PATCH as EXT_PATCH, POST as EXT_POST } from '@/app/api/ext/[...slug]/route'
 import { getAdminCapabilities } from '@/lib/admin/capabilities'
 import { evolveSchema } from '@/lib/schemas/schemaLifecycle'
+import { deriveSingularLabel } from '@/components/schema-builder/SchemaBuilderShell'
 
 let h: PayloadHarness
 const users: Record<string, any> = {}
@@ -215,5 +216,80 @@ describe('end-to-end schema loop', () => {
     const row = door3.container.querySelector(`[data-entry-id="${id}"]`) as HTMLElement
     expect(row.textContent).toContain('senior-eng')
     expect(row.querySelector('a[href="/__preview/job-listings/senior-eng"]')).not.toBeNull()
+  }, 60_000)
+})
+
+describe('singularLabel (FIX-15)', () => {
+  it('derives a singular label from the plural label', () => {
+    expect(deriveSingularLabel('Job Postings')).toBe('Job Posting')
+    expect(deriveSingularLabel('  Events  ')).toBe('Event')
+    expect(deriveSingularLabel('Categories')).toBe('Category')
+    expect(deriveSingularLabel('CATEGORIES')).toBe('CATEGORY')
+    expect(deriveSingularLabel('Keys')).toBe('Key')
+    expect(deriveSingularLabel('Glass')).toBe('Glass')
+    expect(deriveSingularLabel('Staff')).toBe('Staff')
+    expect(deriveSingularLabel('')).toBe('')
+  })
+
+  const stored = async (slug: string) =>
+    (await h.payload.find({ collection: '_custom_schemas', where: { slug: { equals: slug } }, overrideAccess: true, depth: 0 })).docs[0]
+  const publishBody = () => {
+    const call = [...publishBodies].at(-1)
+    return call ? (JSON.parse(call) as { schema: Record<string, unknown> }).schema : undefined
+  }
+  const publishBodies: string[] = []
+  const recordingFetch = (async (input: RequestInfo | URL, init: RequestInit = {}) => {
+    if (new URL(String(input), 'http://localhost:3000').pathname === '/api/admin/schemas/publish') publishBodies.push(String(init.body))
+    return fetchImpl(input, init)
+  }) as typeof fetch
+
+  async function mountRecordingShell() {
+    const el = (await SchemaBuilderAdminPage()) as React.ReactElement<{ children: React.ReactElement<any> }>
+    return render(<div className="cms-admin-surface">{React.cloneElement(el.props.children, { fetchImpl: recordingFetch })}</div>)
+  }
+
+  it('fills a blank singular label from the label on publish and stores it', async () => {
+    as('superadmin')
+    await mountRecordingShell()
+    fireEvent.change(screen.getByLabelText('Label'), { target: { value: 'Team Members' } })
+    fireEvent.change(screen.getByLabelText(/^Slug/), { target: { value: 'team-members' } })
+    expect((screen.getByLabelText('Singular label') as HTMLInputElement).value).toBe('')
+    await addField('Text', 'fullName')
+    closeInspector()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Publish schema' }))
+    })
+    await waitFor(() => expect(screen.getByTestId('builder-status').textContent).toMatch(/Published team-members/))
+    expect(publishBody()).toMatchObject({ label: 'Team Members', singularLabel: 'Team Member' })
+    expect(await stored('team-members')).toMatchObject({ label: 'Team Members', singularLabel: 'Team Member' })
+  }, 60_000)
+
+  it('keeps an explicit singular label and lets clearing it fall back to the derived one', async () => {
+    as('superadmin')
+    await mountRecordingShell()
+    fireEvent.change(screen.getByLabelText('Label'), { target: { value: 'People' } })
+    fireEvent.change(screen.getByLabelText(/^Slug/), { target: { value: 'people-dir' } })
+    const singular = screen.getByLabelText('Singular label') as HTMLInputElement
+    fireEvent.change(singular, { target: { value: 'Person' } })
+    expect(singular.value).toBe('Person')
+    expect(screen.getByTestId('json-preview').textContent).toBeDefined()
+    await addField('Text', 'fullName')
+    closeInspector()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Publish schema' }))
+    })
+    await waitFor(() => expect(screen.getByTestId('builder-status').textContent).toMatch(/Published people-dir/))
+    expect(publishBody()).toMatchObject({ singularLabel: 'Person' })
+    expect(await stored('people-dir')).toMatchObject({ label: 'People', singularLabel: 'Person' })
+
+    // Clearing the input removes the explicit value; the next publish derives it from the label.
+    fireEvent.change(screen.getByLabelText('Singular label'), { target: { value: '' } })
+    fireEvent.change(screen.getByLabelText('Label'), { target: { value: 'Directory Entries' } })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Publish changes' }))
+    })
+    await waitFor(() => expect(screen.getByTestId('builder-status').textContent).toMatch(/version 2/))
+    expect(publishBody()).toMatchObject({ label: 'Directory Entries', singularLabel: 'Directory Entry' })
+    expect(await stored('people-dir')).toMatchObject({ singularLabel: 'Directory Entry' })
   }, 60_000)
 })
