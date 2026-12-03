@@ -242,7 +242,7 @@ describe('Door 1 route gating (4.1.3)', () => {
 
 describe('schema builder and Door 3 mounted (4.2.5)', () => {
   it('ships with the schema-builder and custom-ext routes mounted', () => {
-    expect([...ORIGINAL_MOUNTED].sort()).toEqual(['backups', 'custom-ext', 'schema-builder']);
+    expect([...ORIGINAL_MOUNTED].sort()).toEqual(['backups', 'custom-ext', 'plugins', 'schema-builder']);
   });
 
   it('enables both only with _custom_schemas registered and links them for a superadmin', () => {
