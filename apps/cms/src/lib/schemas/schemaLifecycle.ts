@@ -6,11 +6,11 @@ import {
   CustomSchemaDefinitionSchema,
   type CustomSchemaDefinition,
 } from '@sartham/sdk/schemas/customEntryContracts';
-import { CUSTOM_SCHEMAS_SLUG } from '@/collections/CustomSchemas';
+import { CUSTOM_SCHEMAS_SLUG, assertPluginBoundary } from '@/collections/CustomSchemas';
 import { schedulePostCommitPurge } from '@/lib/cache/purge';
 import { trackActiveWriter } from '@/lib/lifecycle/quiesce';
 import { getCmsDataDir } from '@/lib/paths';
-import { getDynamicTableName } from '@/lib/schemas/ddl';
+import { getDynamicTableName, quoteSqlIdentifier } from '@/lib/schemas/ddl';
 import {
   executeRawSql,
   getActiveSqlDialect,
@@ -148,6 +148,7 @@ function toStored(doc: Record<string, unknown>): StoredCustomSchema {
     id: doc.id as string | number,
     slug: String(doc.slug),
     label: doc.label as string | undefined,
+    description: (doc.description as string | null | undefined) ?? undefined,
     storageEngine: String(doc.storageEngine ?? 'jsonb'),
     ownerKind: doc.ownerKind as string | undefined,
     ownerId: (doc.ownerId as string | null | undefined) ?? null,
@@ -206,6 +207,7 @@ function sameDefinition(existing: StoredCustomSchema, def: CustomSchemaDefinitio
     existing.status === def.status &&
     canonical(existing.fields) === canonical(def.fields) &&
     canonical(existing.rbacRules) === canonical(def.rbacRules) &&
+    (existing.description ?? '') === (def.description ?? '') &&
     canonical(existing.indexes ?? null) === canonical(def.indexes ?? null) &&
     (existing.label ?? '') === (def.label ?? '') &&
     (existing.puckTemplateSlug ?? null) === (def.puckTemplateSlug ?? null) &&
@@ -240,7 +242,12 @@ function afterCommit(payload: Payload, schema: StoredCustomSchema, reason: strin
   if (options.disableRevalidate || options.req?.context?.disableRevalidate === true) return;
   const actor = (options.req?.user as { id?: string | number } | undefined)?.id;
   schedulePostCommitPurge({
-    req: { payload, context: {} } as unknown as PayloadRequest,
+    // Forward the caller's transaction so the purge waits for its commit.
+    req: {
+      payload,
+      context: {},
+      ...(options.req?.transactionID !== undefined && options.req?.transactionID !== null ? { transactionID: options.req.transactionID } : {}),
+    } as unknown as PayloadRequest,
     mode: 'version_bump',
     paths: [],
     reason,
@@ -348,6 +355,15 @@ async function applyRevision(
     if (ready) return { schema: existing, created: false, unchanged: true, storage: { engine: def.storageEngine, statements: [] } };
   }
 
+  // Validate the plugin boundary and slug collisions before any DDL runs, so a 409 cannot leave an orphan table.
+  assertPluginBoundary(def);
+  if (!existing) {
+    const live = payload.collections as unknown as Record<string, unknown> | undefined;
+    if (live && Object.hasOwn(live, def.slug)) {
+      throw new SchemaLifecycleError(409, `"${def.slug}" collides with an existing collection.`);
+    }
+  }
+
   const runStorage = (ctx: StorageContext) => (existing && existing.status !== 'archived' ? driver.evolve(ctx, existing, candidate) : driver.provision(ctx, candidate));
 
   // A caller that already holds a transaction (V1-M6 first-boot setup) owns atomicity on both dialects.
@@ -392,7 +408,17 @@ async function applyRevision(
     await clearMarker(payload, def.slug).catch(() => undefined);
     throw error;
   }
-  const schema = await writeMetadata(payload, def, existing, options.req, options);
+  let schema: StoredCustomSchema;
+  try {
+    schema = await writeMetadata(payload, def, existing, options.req, options);
+  } catch (error) {
+    // Metadata was rejected after DDL ran: remove a table this call created and clear the marker.
+    if (!existing && def.storageEngine === 'table') {
+      await executeRawSql(payload, `DROP TABLE IF EXISTS ${quoteSqlIdentifier(getDynamicTableName(def.slug))}`, [], { req: options.req }).catch(() => undefined);
+    }
+    await clearMarker(payload, def.slug).catch(() => undefined);
+    throw error;
+  }
   await clearMarker(payload, def.slug);
   return { schema, created: !existing, unchanged: false, storage: { engine: def.storageEngine, statements } };
 }

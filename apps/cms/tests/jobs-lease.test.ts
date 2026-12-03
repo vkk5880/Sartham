@@ -366,6 +366,18 @@ for (const suite of suites) {
       await expect(completeJob(own)).rejects.toBeInstanceOf(JobLeaseConflictError);
     });
 
+    it('completeJob binds checkpointJson and timestamps in SQL order', async () => {
+      await h.reset();
+      const id = await h.insert();
+      const job = (await claimNextJob({ ...base(), workerId: 'w', leaseDurationMs: 1000, now: T0 }))!;
+      const own = { ...base(), jobId: id, workerId: 'w', leaseToken: job.leaseToken! };
+      const done = await completeJob({ ...own, checkpointJson: { cursor: 7 }, now: T0 + 300 });
+      expect(done.status).toBe('completed');
+      expect(done.checkpointJson).toEqual({ cursor: 7 });
+      expect(done.heartbeatAt).toBe(new Date(T0 + 300).toISOString());
+      expect(done.updatedAt).toBe(new Date(T0 + 300).toISOString());
+    });
+
     it('failJob re-queues with backoff while attempts < maxAttempts', async () => {
       await h.reset();
       const id = await h.insert({ maxAttempts: 3 });
