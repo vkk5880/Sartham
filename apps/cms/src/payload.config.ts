@@ -15,7 +15,9 @@ import { Pages } from '@/collections/Pages';
 import { Posts } from '@/collections/Posts';
 import { TemplateRoutes } from '@/collections/TemplateRoutes';
 import { Users } from '@/collections/Users';
+import { redirectsPlugin } from '@payloadcms/plugin-redirects';
 import { createCmsFormsPlugin } from '@/features/forms/plugin';
+import { registerMigratorJobHandler } from '@/features/migrator/jobRunner';
 import { createPayloadEmailAdapter, registerDefaultEmailDrivers } from '@/features/paywalls/emailAdapter';
 import { registerEmailJobHandler } from '@/features/paywalls/emailOutbox';
 import { BillingEvents, BillingSettings, EmailSettings, SubscriptionTiers, Subscriptions } from '@/features/paywalls/collections';
@@ -30,6 +32,7 @@ import { AISettings } from '@/globals/AISettings';
 import { SiteSettings } from '@/globals/SiteSettings';
 import { SystemSettings } from '@/globals/SystemSettings';
 import { ThemeTokens } from '@/globals/ThemeTokens';
+import { isEditorOrAdmin } from '@/lib/auth/access';
 import { registerBuiltInThemeManifest } from '@/lib/themes/scanner';
 import { editorialNewsroomManifest } from '@/themes/editorial-newsroom/theme.manifest';
 import {
@@ -93,6 +96,8 @@ export function getBasePayloadConfig(): Pick<Config, 'db' | 'editor' | 'email' |
       // Built-in email drivers are lazy and need no credentials at boot. No payment driver is pre-registered.
       registerDefaultEmailDrivers();
       registerEmailJobHandler({ payload: payload as never });
+      // V2-M3: the WordPress importer claims 'import' jobs through the leased runner.
+      registerMigratorJobHandler({ payload: payload as never });
       // V1-M4: fail exhausted backup jobs, enqueue a due schedule slot, start the single schedule timer.
       if (process.env.NEXT_PHASE !== 'phase-production-build') await wireBackupScheduleOnInit(payload);
     },
@@ -131,5 +136,15 @@ export default buildConfig({
   },
   collections: applyPayloadLifecycleHooks([...CORE_COLLECTIONS, ...M3_COLLECTIONS, ...M4_COLLECTIONS]),
   globals: [ThemeTokens, SiteSettings, SystemSettings, Header, Footer, SeoSettings, BillingSettings, EmailSettings, AISettings],
-  plugins: [createCmsPuckPlugin(), createInlineVisualEditorPlugin(), createCmsFormsPlugin(), createCmsSeoPlugin()],
+  plugins: [createCmsPuckPlugin(), createInlineVisualEditorPlugin(), createCmsFormsPlugin(),
+    createCmsSeoPlugin(),
+    // V2-M3: legacy WordPress permalinks become 301/302 rules. Public read, writes limited to editors and admins.
+    redirectsPlugin({
+      collections: ['pages', 'posts'],
+      redirectTypes: ['301', '302'],
+      overrides: {
+        access: { read: () => true, create: isEditorOrAdmin, update: isEditorOrAdmin, delete: isEditorOrAdmin },
+      },
+    }),
+  ],
 });
