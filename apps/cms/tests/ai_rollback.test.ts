@@ -379,7 +379,7 @@ describe('approvePendingBatch / rejectPendingBatch', () => {
       depth: 0,
     });
   }
-  const okPurge = () => vi.fn(async () => ({ ok: true, mode: 'version_bump' as const }));
+  const okPurge = () => vi.fn(async (_input: Record<string, unknown>) => ({ ok: true, mode: 'version_bump' as const }));
 
   it('applies staged items as the reviewer, stamps the batch id, audits and approves; rollback then restores', async () => {
     const a = await seedDoc('posts', 700);
