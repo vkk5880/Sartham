@@ -19,6 +19,7 @@ export interface BackupArchiveRow {
   driver: string
   restoreVerified: boolean
   remoteSynced: boolean
+  recoveryScope?: string
 }
 
 export interface BackupJobRow {
@@ -49,6 +50,8 @@ export interface BackupStatsView {
   storageTarget: string
 }
 
+export type BackupStatsSummary = BackupStatsView
+
 export interface BackupManagerInitialData {
   stats: BackupStatsView
   schedule: BackupScheduleView
@@ -61,6 +64,7 @@ export interface BackupManagerClientProps {
   initial: BackupManagerInitialData
   apiUrl?: string
   archiveUrl?: string
+  restoreUrl?: string
   pollIntervalMs?: number
   fetchImpl?: typeof fetch
 }
@@ -83,13 +87,18 @@ function formatBytes(n: number | null | undefined): string {
 
 const formatDate = (iso: string | null | undefined) => (iso ? new Date(iso).toISOString().replace('T', ' ').slice(0, 16) + ' UTC' : 'Never')
 
-export function BackupManagerClient({ initial, apiUrl = '/api/admin/backups', archiveUrl = '/api/admin/backups/archive', pollIntervalMs = 2000, fetchImpl }: BackupManagerClientProps) {
+export function BackupManagerClient({ initial, apiUrl = '/api/admin/backups', archiveUrl = '/api/admin/backups/archive', restoreUrl = '/api/admin/backups/restore', pollIntervalMs = 2000, fetchImpl }: BackupManagerClientProps) {
   const doFetch = React.useMemo(() => fetchImpl ?? ((input: RequestInfo | URL, init?: RequestInit) => fetch(input, init)), [fetchImpl])
   const [data, setData] = React.useState(initial)
   const [announcement, setAnnouncement] = React.useState('')
   const [activeJobId, setActiveJobId] = React.useState<string | number | null>(null)
   const [selected, setSelected] = React.useState<string>('')
   const [confirmDelete, setConfirmDelete] = React.useState<string | null>(null)
+  const [restoreTarget, setRestoreTarget] = React.useState<BackupArchiveRow | null>(null)
+  const [restoreConfirm, setRestoreConfirm] = React.useState('')
+  const [restoreSnapshot, setRestoreSnapshot] = React.useState(true)
+  const [restoring, setRestoring] = React.useState(false)
+  const [restoreError, setRestoreError] = React.useState('')
   const [busy, setBusy] = React.useState(false)
   const [driverId, setDriverId] = React.useState(initial.schedule.storageDriverId || 'local')
   const [frequency, setFrequency] = React.useState(initial.schedule.frequency)
@@ -198,6 +207,57 @@ export function BackupManagerClient({ initial, apiUrl = '/api/admin/backups', ar
     } finally {
       setBusy(false)
       setConfirmDelete(null)
+    }
+  }
+
+  const closeRestore = () => {
+    setRestoreTarget(null)
+    setRestoreConfirm('')
+    setRestoreSnapshot(true)
+    setRestoreError('')
+  }
+
+  const openRestore = (archive: BackupArchiveRow) => {
+    setRestoreConfirm('')
+    setRestoreSnapshot(true)
+    setRestoreError('')
+    setRestoreTarget(archive)
+  }
+
+  const restore = async () => {
+    if (!restoreTarget || restoreConfirm !== restoreTarget.filename || restoring) return
+    const filename = restoreTarget.filename
+    setRestoring(true)
+    setRestoreError('')
+    setAnnouncement(`Restoring ${filename}. Do not close this page.`)
+    try {
+      const res = await doFetch(restoreUrl, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ filename, confirmFilename: restoreConfirm, createPreRestoreSnapshot: restoreSnapshot }),
+      })
+      const json = (await res.json().catch(() => ({}))) as Record<string, unknown>
+      if (!res.ok || json.ok !== true) {
+        const message = `Restore failed (${String(json.error ?? `HTTP ${res.status}`)})${typeof json.message === 'string' ? `: ${json.message}` : '.'}`
+        setRestoreError(message)
+        setAnnouncement(message)
+        return
+      }
+      const snapshot = typeof json.safetySnapshotPath === 'string' ? ` Safety snapshot: ${json.safetySnapshotPath}.` : ''
+      setAnnouncement(`Restored ${filename}.${snapshot}`)
+      closeRestore()
+      try {
+        await refresh()
+      } catch {
+        // The server may be re-opening its database. The next manual reload shows the restored state.
+      }
+    } catch {
+      const message = 'Restore failed: lost contact with the server.'
+      setRestoreError(message)
+      setAnnouncement(message)
+    } finally {
+      setRestoring(false)
     }
   }
 
@@ -318,6 +378,9 @@ export function BackupManagerClient({ initial, apiUrl = '/api/admin/backups', ar
                   <a href={`${archiveUrl}?file=${encodeURIComponent(a.filename)}`} download>
                     Download
                   </a>
+                  <Button type="button" size="sm" variant="ghost" aria-label={`Restore ${a.filename}`} disabled={!a.restoreVerified || inUse.has(a.filename) || busy || restoring} onClick={() => openRestore(a)}>
+                    Restore
+                  </Button>
                   <Button type="button" size="sm" variant="ghost" aria-label={`Delete ${a.filename}`} disabled={!deletable || busy} onClick={() => setConfirmDelete(a.filename)}>
                     Delete
                   </Button>
@@ -407,6 +470,46 @@ export function BackupManagerClient({ initial, apiUrl = '/api/admin/backups', ar
           </Button>
         </div>
       </section>
+
+      <Dialog open={restoreTarget !== null} onOpenChange={(o) => (!o && !restoring ? closeRestore() : undefined)}>
+        <DialogContent className="cms-admin-surface">
+          <DialogHeader>
+            <DialogTitle>Restore archive?</DialogTitle>
+            <DialogDescription>
+              This replaces the live database and uploads with the contents of {restoreTarget?.filename}. Changes made after this backup are lost.
+            </DialogDescription>
+          </DialogHeader>
+          <dl className="flex flex-col gap-1 text-sm" data-testid="restore-details">
+            <div>
+              <dt className="inline font-medium">Recovery scope: </dt>
+              <dd className="inline">{restoreTarget?.recoveryScope ?? 'db_and_local_uploads'}</dd>
+            </div>
+            <div>
+              <dt className="inline font-medium">Restore verified: </dt>
+              <dd className="inline">{restoreTarget?.restoreVerified ? 'Verified' : 'Unverified'}</dd>
+            </div>
+          </dl>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={restoreSnapshot} disabled={restoring} onChange={(e) => setRestoreSnapshot(e.target.checked)} />
+            Create a pre-restore safety snapshot
+          </label>
+          <label className="flex flex-col gap-1 text-sm">
+            Type {restoreTarget?.filename} to confirm
+            <Input aria-label="Confirm archive filename" autoComplete="off" value={restoreConfirm} disabled={restoring} onChange={(e) => setRestoreConfirm(e.target.value)} />
+          </label>
+          <p role="alert" aria-live="assertive" data-testid="restore-error" className="text-sm">
+            {restoreError}
+          </p>
+          <DialogFooter>
+            <Button type="button" variant="outline" disabled={restoring} onClick={closeRestore}>
+              Cancel
+            </Button>
+            <Button type="button" variant="destructive" disabled={restoring || !restoreTarget || restoreConfirm !== restoreTarget.filename} onClick={() => void restore()}>
+              {restoring ? 'Restoring…' : 'Restore archive'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={confirmDelete !== null} onOpenChange={(o) => (!o ? setConfirmDelete(null) : undefined)}>
         <DialogContent className="cms-admin-surface">
