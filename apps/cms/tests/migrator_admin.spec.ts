@@ -10,7 +10,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { expect, request as playwrightRequest, test, type APIRequestContext, type Page } from '@playwright/test'
+import { expect, request as playwrightRequest, test, type APIRequestContext, type Page, type Response } from '@playwright/test'
 import { EDITOR, SUPERADMIN, login, startPluginServer, type PluginServer } from './helpers/pluginSandboxE2E'
 
 test.describe.configure({ mode: 'serial' })
@@ -70,6 +70,52 @@ async function apiContext(account?: { email: string; password: string }, options
     expect(res.status(), `login ${account.email}`).toBe(200)
   }
   return ctx
+}
+
+interface CapturedResponse<T> {
+  status: number
+  headers: Record<string, string>
+  postData: string | null
+  /** Parsed JSON body, or null when the body could not be read or parsed. */
+  body: T | null
+}
+
+/**
+ * Registers a `response` listener that reads status, headers, request body and the JSON body inside the handler,
+ * before anything else can navigate or evict the inspector cache. Call it BEFORE triggering the action and await
+ * the returned promise afterwards (never call `response.json()` late on a `waitForResponse` result).
+ */
+function captureJson<T>(page: Page, match: (response: Response) => boolean, timeoutMs = 60_000): Promise<CapturedResponse<T>> {
+  return new Promise<CapturedResponse<T>>((resolve, reject) => {
+    let settled = false
+    const timer = setTimeout(() => {
+      if (settled) return
+      settled = true
+      page.off('response', onResponse)
+      reject(new Error(`captureJson: no matching response within ${timeoutMs}ms`))
+    }, timeoutMs)
+    const onResponse = (response: Response): void => {
+      if (settled || !match(response)) return
+      settled = true
+      page.off('response', onResponse)
+      clearTimeout(timer)
+      const status = response.status()
+      const headers = response.headers()
+      const postData = response.request().postData()
+      response
+        .text()
+        .then((raw) => {
+          try {
+            return JSON.parse(raw) as T
+          } catch {
+            return null
+          }
+        })
+        .catch(() => null)
+        .then((body) => resolve({ status, headers, postData, body }))
+    }
+    page.on('response', onResponse)
+  })
 }
 
 test.beforeAll(async () => {
@@ -240,30 +286,53 @@ test.describe('superadmin console', () => {
     const start = page.locator('[data-testid="migrator-start-wxr"]')
     await expect(start).toBeDisabled()
 
-    const uploadResponse = page.waitForResponse((r) => r.url().endsWith('/api/migrator/upload') && r.request().method() === 'POST', { timeout: 60_000 })
+    // Capture bodies inside the listener: a late `response.json()` can fail with "Request content was evicted".
+    const uploadCapture = captureJson<{ ok?: boolean; stagingPath?: string; filename?: string; bytes?: number }>(
+      page,
+      (r) => new URL(r.url()).pathname === '/api/migrator/upload' && r.request().method() === 'POST',
+    )
     await page.locator('.cms-admin-surface [data-testid="migrator-file-input"]').setInputFiles(wxrPath)
-    const upload = await uploadResponse
-    expect(upload.status()).toBe(201)
-    const uploaded = (await upload.json()) as { ok: boolean; stagingPath: string; filename: string; bytes: number }
-    expect(uploaded.ok).toBe(true)
-    expect(uploaded.bytes).toBe(Buffer.byteLength(WXR))
+    const upload = await uploadCapture
+    expect(upload.status).toBe(201)
+    expect(upload.headers['cache-control']).toContain('private, no-store')
+    if (upload.body) {
+      expect(upload.body.ok).toBe(true)
+      expect(upload.body.bytes).toBe(Buffer.byteLength(WXR))
+    }
 
     await expect(page.locator('[data-testid="migrator-upload-summary"]')).toContainText('export.xml', { timeout: 30_000 })
     await expect(start).toBeEnabled()
 
-    const jobResponse = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/migrator/jobs' && r.request().method() === 'POST', { timeout: 60_000 })
+    const jobCapture = captureJson<{ ok?: boolean; jobId?: string | number; status?: string }>(
+      page,
+      (r) => new URL(r.url()).pathname === '/api/migrator/jobs' && r.request().method() === 'POST',
+    )
     await start.click()
-    const job = await jobResponse
-    expect(job.status()).toBe(202)
-    expect(job.headers()['cache-control']).toContain('private, no-store')
-    const started = (await job.json()) as { ok: boolean; jobId: string | number }
-    const jobId = String(started.jobId)
-    expect(jobId).not.toBe('')
-    expect(JSON.parse(job.request().postData() ?? '{}')).toMatchObject({
+    const job = await jobCapture
+    expect(job.status).toBe(202)
+    expect(job.headers['cache-control']).toContain('private, no-store')
+    const posted = JSON.parse(job.postData ?? '{}') as { config?: { stagingFilePath?: string } }
+    expect(posted).toMatchObject({
       action: 'start',
       executeNow: true,
-      config: { sourceType: 'wxr', stagingFilePath: uploaded.stagingPath, downloadMedia: true, createRedirects: true },
+      config: { sourceType: 'wxr', downloadMedia: true, createRedirects: true },
     })
+    // The staging path comes from the upload response (when readable); it is always a non-empty string.
+    expect(typeof posted.config?.stagingFilePath).toBe('string')
+    expect(posted.config?.stagingFilePath).not.toBe('')
+    if (upload.body?.stagingPath) expect(posted.config?.stagingFilePath).toBe(upload.body.stagingPath)
+
+    // The job id comes from the captured body; the superadmin job list is the fallback if the body was unreadable.
+    let jobId = job.body?.jobId !== undefined && job.body.jobId !== null ? String(job.body.jobId) : ''
+    if (jobId === '') {
+      const fallback = await page.request.get(`${server.baseURL}/api/migrator/jobs`)
+      expect(fallback.status()).toBe(200)
+      const newest = ((await fallback.json()) as { jobs: Array<{ id: string | number }> }).jobs[0]
+      jobId = newest ? String(newest.id) : ''
+    } else {
+      expect(job.body?.ok).toBe(true)
+    }
+    expect(jobId).not.toBe('')
 
     // The live panel reaches a terminal state and reports one imported item.
     await expect(page.locator('[data-testid="migrator-progress"]')).toHaveAttribute('data-job-id', jobId)
@@ -279,35 +348,51 @@ test.describe('superadmin console', () => {
     expect(events.status()).toBe(200)
     expect(events.headers()['cache-control']).toContain('private, no-store')
     expect(events.headers()['content-type']).toContain('text/event-stream')
+    expect(events.headers()['x-accel-buffering']).toBe('no')
     const text = await events.text()
     const frame = /event: progress\ndata: (\{.*\})\n\n/.exec(text)
     expect(frame, text).not.toBeNull()
     const progress = JSON.parse(frame![1]!) as Record<string, unknown>
     expect(progress).toMatchObject({ jobId, status: 'completed', processedCount: 1 })
+    expect(text).toContain('event: end')
     for (const key of ['skippedCount', 'mediaCount', 'redirectCount', 'updatedAt']) expect(progress).toHaveProperty(key)
 
-    // The job is listed for the superadmin.
-    const jobs = await page.request.get(`${server.baseURL}/api/migrator/jobs`)
-    expect(jobs.status()).toBe(200)
-    expect(jobs.headers()['cache-control']).toContain('private, no-store')
-    const listed = ((await jobs.json()) as { jobs: Array<{ id: string | number; status: string }> }).jobs
-    expect(listed.find((j) => String(j.id) === jobId)?.status).toBe('completed')
+    // The job is listed for the superadmin. Completion is asynchronous (the runner is fire-and-forget), so poll.
+    type ListedJob = { id: string | number; status: string; checkpointJson?: { processedCount?: number; redirectCount?: number } | null }
+    const listJobs = async (): Promise<ListedJob[]> => {
+      const res = await page.request.get(`${server.baseURL}/api/migrator/jobs`)
+      expect(res.status()).toBe(200)
+      expect(res.headers()['cache-control']).toContain('private, no-store')
+      return ((await res.json()) as { jobs: ListedJob[] }).jobs
+    }
+    await expect
+      .poll(async () => (await listJobs()).find((j) => String(j.id) === jobId)?.status, { timeout: 120_000, intervals: [500, 1000, 2000] })
+      .toBe('completed')
+    const done = (await listJobs()).find((j) => String(j.id) === jobId)
+    expect(done?.checkpointJson?.processedCount).toBe(1)
+    expect(done?.checkpointJson?.redirectCount).toBe(1)
     await expect(page.locator(`[data-testid="migrator-job-${jobId}"]`)).toBeVisible({ timeout: 30_000 })
 
     // The imported post and its 301 redirect persist.
-    const posts = await page.request.get(`${server.baseURL}/api/posts?where[slug][equals]=${POST_SLUG}&draft=true&depth=0&limit=5`)
-    expect(posts.status()).toBe(200)
-    const postDocs = ((await posts.json()) as { docs: Array<{ slug: string; title: string }> }).docs
+    const fetchPosts = async (): Promise<Array<{ slug: string; title: string }>> => {
+      const res = await page.request.get(`${server.baseURL}/api/posts?where[slug][equals]=${POST_SLUG}&draft=true&depth=0&limit=5`)
+      expect(res.status()).toBe(200)
+      return ((await res.json()) as { docs: Array<{ slug: string; title: string }> }).docs
+    }
+    await expect.poll(async () => (await fetchPosts()).length, { timeout: 30_000, intervals: [500, 1000] }).toBe(1)
+    const postDocs = await fetchPosts()
     expect(postDocs).toHaveLength(1)
     expect(postDocs[0]).toMatchObject({ slug: POST_SLUG, title: 'E2E imported post' })
 
+    // redirectMapper.normalizeRedirectFromPath strips the trailing slash, so `from` is stored without it.
     const redirects = await page.request.get(`${server.baseURL}/api/redirects?depth=0&limit=100`)
     expect(redirects.status()).toBe(200)
-    const redirectDocs = ((await redirects.json()) as { docs: Array<{ from: string; type?: string; to?: { url?: string } }> }).docs
-    const rule = redirectDocs.find((d) => d.from.replace(/\/+$/, '') === LEGACY_PATH.replace(/\/+$/, ''))
+    const redirectDocs = ((await redirects.json()) as { docs: Array<{ from: string; type?: string; to?: { type?: string; url?: string } }> }).docs
+    const expectedFrom = LEGACY_PATH.replace(/\/+$/, '')
+    const rule = redirectDocs.find((d) => d.from === expectedFrom)
     expect(rule, JSON.stringify(redirectDocs)).toBeDefined()
     expect(rule!.type).toBe('301')
-    expect(rule!.to?.url ?? '').toContain(POST_SLUG)
+    expect(rule!.to?.url).toBe(`/blog/${POST_SLUG}`)
   })
 })
 
