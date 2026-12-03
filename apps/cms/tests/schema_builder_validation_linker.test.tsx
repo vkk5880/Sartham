@@ -85,7 +85,7 @@ function LinkerHarness({ initial }: { initial: CustomSchemaDefinition }) {
 }
 
 const jobs: CustomSchemaDefinition = {
-  slug: 'jobs',
+  slug: 'job-listings',
   label: 'Jobs',
   storageEngine: 'jsonb',
   ownerKind: 'user',
@@ -99,7 +99,7 @@ describe('TemplateLinker', () => {
     vi.stubGlobal('navigator', { ...navigator, clipboard: undefined })
     render(<LinkerHarness initial={jobs} />)
     const tokens = screen.getAllByTestId('live-token').map((n) => n.textContent)
-    expect(tokens).toEqual(['{{live:jobs:jobTitle:id}}'])
+    expect(tokens).toEqual(['{{live:job-listings:jobTitle:id}}'])
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Copy token for jobTitle' }))
     })
@@ -118,13 +118,13 @@ describe('TemplateLinker', () => {
     render(<LinkerHarness initial={jobs} />)
     fireEvent.change(screen.getByLabelText('Puck template slug'), { target: { value: 'job-post' } })
     expect((screen.getByLabelText('Puck template slug') as HTMLInputElement).value).toBe('job-post')
-    expect(screen.getByTestId('entry-route').textContent).toBe('/jobs/<entrySlug>')
+    expect(screen.getByTestId('entry-route').textContent).toBe('/job-listings/<entrySlug>')
     fireEvent.click(screen.getByRole('button', { name: 'to-table' }))
-    expect(screen.getByTestId('live-token').textContent).toBe('{{live:ext_jobs:jobTitle:id}}')
+    expect(screen.getByTestId('live-token').textContent).toBe('{{live:ext_job-listings:jobTitle:id}}')
   })
 
   it('formats tokens and routes purely', () => {
     expect(formatCustomLiveSlotToken({ schemaSlug: 'events', storageEngine: 'table', fieldName: 'ticket_price' })).toBe('{{live:ext_events:ticket_price:id}}')
-    expect(formatEntryRoutePattern('jobs')).toBe('/jobs/<entrySlug>')
+    expect(formatEntryRoutePattern('job-listings')).toBe('/job-listings/<entrySlug>')
   })
 })

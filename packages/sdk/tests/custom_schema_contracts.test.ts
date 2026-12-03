@@ -70,8 +70,8 @@ describe('storage engine and field types', () => {
 })
 
 describe('schema slugs and field names', () => {
-  it('rejects all 30 reserved slugs, custom, ext_ prefix and keys', () => {
-    expect(RESERVED_COLLECTION_SLUGS).toHaveLength(30)
+  it('rejects all 31 reserved slugs, custom, ext_ prefix and keys', () => {
+    expect(RESERVED_COLLECTION_SLUGS).toHaveLength(31)
     for (const slug of [...RESERVED_COLLECTION_SLUGS, 'custom', 'ext_test', 'ext_', '__proto__', 'constructor', 'prototype']) {
       expect(CustomSchemaSlugSchema.safeParse(slug).success, slug).toBe(false)
     }

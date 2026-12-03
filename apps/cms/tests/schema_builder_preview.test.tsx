@@ -11,7 +11,7 @@ afterEach(() => {
 })
 
 const jobs = {
-  slug: 'jobs',
+  slug: 'job-listings',
   label: 'Job Postings',
   storageEngine: 'jsonb',
   fields: [
@@ -59,7 +59,7 @@ describe('buildJsonSchemaPreview', () => {
 describe('buildTypeScriptInterfacePreview', () => {
   it('marks optional fields and unions selects', () => {
     const ts = buildTypeScriptInterfacePreview(jobs)
-    expect(ts).toContain('export interface Jobs {')
+    expect(ts).toContain('export interface JobListings {')
     expect(ts).toContain('  jobTitle: string;')
     expect(ts).toContain('  salary?: number;')
     expect(ts).toContain('  department?: "eng" | "sales";')
@@ -78,7 +78,7 @@ describe('LiveJsonSchemaPreview', () => {
     expect(screen.getByTestId('json-preview').textContent).toContain('"jobTitle"')
     const tsTab = screen.getByRole('tab', { name: 'TypeScript Interface' })
     fireEvent.click(tsTab)
-    expect((await screen.findByTestId('ts-preview')).textContent).toContain('interface Jobs')
+    expect((await screen.findByTestId('ts-preview')).textContent).toContain('interface JobListings')
     tsTab.focus()
     fireEvent.keyDown(tsTab, { key: 'ArrowLeft' })
     const jsonTab = screen.getByRole('tab', { name: 'JSON Schema' })

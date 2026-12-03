@@ -23,7 +23,7 @@ export const BUILTIN_CUSTOM_FIELD_TYPES = [
   'json',
 ] as const
 
-/** The 30 collection and global slugs a custom schema may never take. */
+/** The 31 collection and global slugs a custom schema may never take. */
 export const RESERVED_COLLECTION_SLUGS: readonly string[] = [
   'users',
   'media',
@@ -31,6 +31,7 @@ export const RESERVED_COLLECTION_SLUGS: readonly string[] = [
   'posts',
   'audit-logs',
   'pending-approvals',
+  'jobs',
   'payload-jobs',
   'template-routes',
   'navigation-menus',
@@ -57,7 +58,7 @@ export const RESERVED_COLLECTION_SLUGS: readonly string[] = [
   'plugin_records',
 ]
 
-/** Route segments that would shadow framework routes. Rejected in addition to the 30 collection slugs. */
+/** Route segments that would shadow framework routes. Rejected in addition to the 31 collection slugs. */
 const RESERVED_ROUTE_SLUGS: readonly string[] = ['custom', 'api', 'admin', 'live-slots']
 
 const PROTOTYPE_KEYS = ['__proto__', 'constructor', 'prototype', 'toString', 'valueOf', 'hasOwnProperty'] as const

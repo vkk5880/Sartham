@@ -131,7 +131,7 @@ describe('end-to-end schema loop', () => {
     await mountShell()
 
     fireEvent.change(screen.getByLabelText('Label'), { target: { value: 'Job Postings' } })
-    fireEvent.change(screen.getByLabelText(/^Slug/), { target: { value: 'jobs' } })
+    fireEvent.change(screen.getByLabelText(/^Slug/), { target: { value: 'job-listings' } })
     fireEvent.change(screen.getByLabelText('Puck template slug'), { target: { value: 'job-post' } })
 
     await addField('Text', 'jobTitle')
@@ -151,7 +151,7 @@ describe('end-to-end schema loop', () => {
     closeInspector()
 
     expect(screen.getByTestId('json-preview').textContent).toContain('"jobTitle"')
-    expect(screen.getAllByTestId('live-token').map((n) => n.textContent)).toEqual(['{{live:jobs:jobTitle:id}}'])
+    expect(screen.getAllByTestId('live-token').map((n) => n.textContent)).toEqual(['{{live:job-listings:jobTitle:id}}'])
 
     // Keyboard: tabs move with arrows, reorder and inspector actions are native buttons.
     const jsonTab = screen.getByRole('tab', { name: 'JSON Schema' })
@@ -165,10 +165,10 @@ describe('end-to-end schema loop', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Publish schema' }))
     })
-    await waitFor(() => expect(screen.getByTestId('builder-status').textContent).toMatch(/Published jobs \(version 1\)/))
+    await waitFor(() => expect(screen.getByTestId('builder-status').textContent).toMatch(/Published job-listings \(version 1\)/))
     expect(screen.getByTestId('builder-status').getAttribute('aria-live')).toBe('polite')
-    expect(screen.getByTestId('publish-links').querySelector('a[href="/admin/custom/ext/jobs"]')).not.toBeNull()
-    const stored = (await h.payload.find({ collection: '_custom_schemas', where: { slug: { equals: 'jobs' } }, overrideAccess: true })).docs[0]
+    expect(screen.getByTestId('publish-links').querySelector('a[href="/admin/custom/ext/job-listings"]')).not.toBeNull()
+    const stored = (await h.payload.find({ collection: '_custom_schemas', where: { slug: { equals: 'job-listings' } }, overrideAccess: true })).docs[0]
     expect(stored).toMatchObject({ status: 'published', puckTemplateSlug: 'job-post', schemaVersion: 1 })
     expect(stored.fields.find((f: any) => f.name === 'jobTitle')).toMatchObject({ required: true, liveSlotPublic: true, validation: { unique: true } })
 
@@ -180,7 +180,7 @@ describe('end-to-end schema loop', () => {
     await waitFor(() => expect(screen.getByTestId('builder-status').textContent).toMatch(/version 2/))
 
     // Someone else publishes version 3; this tab still holds version 2.
-    const latest = (await h.payload.find({ collection: '_custom_schemas', where: { slug: { equals: 'jobs' } }, overrideAccess: true })).docs[0]
+    const latest = (await h.payload.find({ collection: '_custom_schemas', where: { slug: { equals: 'job-listings' } }, overrideAccess: true })).docs[0]
     const { slug, label, storageEngine, rbacRules, puckTemplateSlug, fields } = latest
     await evolveSchema(h.payload, { definition: { slug, label, storageEngine, rbacRules, puckTemplateSlug, fields: [...fields, { name: 'other', type: 'text' }] }, expectedSchemaVersion: 2 })
     await addField('Text', 'stale')
@@ -202,18 +202,18 @@ describe('end-to-end schema loop', () => {
     expect(screen.getByText('other')).toBeTruthy()
 
     // Door 2 works immediately, without a restart.
-    const post = await fetchImpl('/api/ext/jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ slug: 'senior-eng', jobTitle: 'Senior Engineer', salary: 10, remote: true }) })
+    const post = await fetchImpl('/api/ext/job-listings', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ slug: 'senior-eng', jobTitle: 'Senior Engineer', salary: 10, remote: true }) })
     expect(post.status).toBe(201)
     const id = ((await post.json()) as any).doc.id
-    expect(((await (await fetchImpl('/api/ext/jobs?where[jobTitle][equals]=Senior%20Engineer')).json()) as any).docs).toHaveLength(1)
-    const patched = await fetchImpl(`/api/ext/jobs/${id}?by=id`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ salary: 20 }) })
+    expect(((await (await fetchImpl('/api/ext/job-listings?where[jobTitle][equals]=Senior%20Engineer')).json()) as any).docs).toHaveLength(1)
+    const patched = await fetchImpl(`/api/ext/job-listings/${id}?by=id`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ salary: 20 }) })
     expect(((await patched.json()) as any).doc.data).toMatchObject({ jobTitle: 'Senior Engineer', salary: 20 })
     cleanup()
 
     // Door 3 shows the persisted entry with its preview link.
-    const door3 = render(await CustomExtAdminPage({ params: { pluginId: 'jobs' } }))
+    const door3 = render(await CustomExtAdminPage({ params: { pluginId: 'job-listings' } }))
     const row = door3.container.querySelector(`[data-entry-id="${id}"]`) as HTMLElement
     expect(row.textContent).toContain('senior-eng')
-    expect(row.querySelector('a[href="/__preview/jobs/senior-eng"]')).not.toBeNull()
+    expect(row.querySelector('a[href="/__preview/job-listings/senior-eng"]')).not.toBeNull()
   }, 60_000)
 })

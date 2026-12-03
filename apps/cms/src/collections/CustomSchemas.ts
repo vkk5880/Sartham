@@ -152,7 +152,7 @@ function stripUndefined(data: AnyDoc): AnyDoc {
   return data;
 }
 
-export const validateCustomSchemaBeforeValidateHook: CollectionBeforeValidateHook = ({ data, originalDoc, operation }) => {
+export const validateCustomSchemaBeforeValidateHook: CollectionBeforeValidateHook = ({ data, originalDoc, operation, req }) => {
   const incoming = stripUndefined({ ...(data ?? {}) });
   const merged: AnyDoc = operation === 'update' ? { ...(originalDoc ?? {}), ...incoming } : { ...incoming };
   const candidate: AnyDoc = {};
@@ -166,6 +166,10 @@ export const validateCustomSchemaBeforeValidateHook: CollectionBeforeValidateHoo
     throw new APIError(`Invalid custom schema: ${detail}`, 400, parsed.error.issues, true);
   }
   assertPluginBoundary(parsed.data);
+  const liveCollections = req?.payload?.collections as Record<string, unknown> | undefined;
+  if (operation === 'create' && liveCollections && Object.hasOwn(liveCollections, parsed.data.slug)) {
+    throw new APIError(`"${parsed.data.slug}" collides with an existing collection.`, 409, undefined, true);
+  }
   const out: AnyDoc = { ...incoming };
   if (operation === 'create' || incoming.fields !== undefined) out.fields = parsed.data.fields;
   if (operation === 'create') {
