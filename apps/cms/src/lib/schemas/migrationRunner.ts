@@ -35,8 +35,27 @@ export function getActiveSqlDialect(payload: Pick<Payload, 'db'>): SqlDialect {
 }
 
 export function getActivePostgresSchema(payload: Pick<Payload, 'db'>): string {
-  const schema = (payload.db as { schemaName?: unknown }).schemaName;
-  return typeof schema === 'string' && schema ? schema : DEFAULT_POSTGRES_SCHEMA;
+  const db = payload.db as {
+    schemaName?: unknown;
+    pool?: { options?: { options?: unknown; connectionString?: unknown } };
+    poolOptions?: { options?: unknown; connectionString?: unknown };
+  };
+  if (typeof db.schemaName === 'string' && db.schemaName) return db.schemaName;
+  const opts = db.pool?.options ?? db.poolOptions;
+  const candidates: unknown[] = [opts?.options];
+  if (typeof opts?.connectionString === 'string') {
+    try {
+      candidates.push(new URL(opts.connectionString).searchParams.get('options'));
+    } catch {
+      // ignore unparsable connection strings
+    }
+  }
+  for (const c of candidates) {
+    if (typeof c !== 'string') continue;
+    const m = /search_path(?:=|\s*=\s*)\s*"?([A-Za-z_][A-Za-z0-9_$]*)"?/.exec(c);
+    if (m) return m[1];
+  }
+  return DEFAULT_POSTGRES_SCHEMA;
 }
 
 async function resolveHandle(payload: Pick<Payload, 'db'>, options: RawSqlOptions): Promise<any> {
