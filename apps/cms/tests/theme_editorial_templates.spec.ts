@@ -298,6 +298,7 @@ test('two authors with the same display name both resolve by trailing id', async
 })
 
 test('a renamed author returns 308 to the new slug without Set-Cookie, and an unknown id is 404', async ({ request }) => {
+  test.setTimeout(READY_TIMEOUT_MS * 3 + 60_000) // restarts the standalone server
   const newName = 'Alexandra Rivera'
   await renameAuthor(authorA.id, newName)
   await startServer()
@@ -337,6 +338,7 @@ for (const width of VIEWPORTS) {
 }
 
 test('Home renders in magazine, grid and list feed layouts', async ({ page }) => {
+  test.setTimeout(READY_TIMEOUT_MS * 3 + 60_000) // restarts the standalone server
   for (const feedLayout of FEED_LAYOUTS) {
     await setLayouts({ feedLayout })
     await startServer()
@@ -349,6 +351,7 @@ test('Home renders in magazine, grid and list feed layouts', async ({ page }) =>
 
 for (const { layout, selector } of POST_LAYOUTS) {
   test(`post page renders with ${layout} and the paid barrier hides the body sentinel`, async ({ page, request }) => {
+    test.setTimeout(READY_TIMEOUT_MS * 3 + 60_000) // restarts the standalone server
     await setLayouts({ postLayout: layout })
     await startServer()
     await page.goto(`${baseURL}/blog/${FREE_SLUG}`)

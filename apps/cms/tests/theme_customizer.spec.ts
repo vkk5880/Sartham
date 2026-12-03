@@ -235,8 +235,9 @@ test.describe('theme customizer route', () => {
       });
 
       await page.getByRole('tab', { name: 'Colors' }).click();
-      const colorInput = page.locator('input[type="color"], input[type="text"]').first();
-      await colorInput.fill('#ff0000');
+      // Token inputs accept OKLCH only and are labelled `<token> (<mode>)`.
+      const colorInput = page.getByLabel('primary (light)');
+      await colorInput.fill('oklch(0.55 0.22 25)');
 
       await expect.poll(readPrimary, { timeout: 5_000 }).not.toBe(before);
       const delta = await frame!.evaluate(() => {

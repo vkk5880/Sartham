@@ -172,10 +172,12 @@ async function setNavigationLayout(page: Page, layout: (typeof LAYOUTS)[number])
     data: { email: 'chrome-admin@example.com', password: 'Chrome-Admin-Pass-1!' },
   })
   expect(login.ok()).toBe(true)
+  // Cookie-authenticated writes must carry a same-origin Origin (proxy CSRF guard).
   const res = await page.request.post(`${baseURL}/api/globals/theme-tokens`, {
     data: { layoutSettings: { navigationLayout: layout } },
+    headers: { Origin: baseURL },
   })
-  expect(res.ok()).toBe(true)
+  expect(res.ok(), `theme-tokens update returned ${res.status()}`).toBe(true)
   await page.context().clearCookies()
 }
 
