@@ -1,0 +1,10 @@
+{
+  "slug": "plugin-hello-world",
+  "name": "Hello World",
+  "version": "1.0.0",
+  "license": "MIT",
+  "runtime": "wasm",
+  "capabilities": ["records:read", "records:write", "notify"],
+  "networkAllowlist": [],
+  "entrypoints": { "server": "dist/server.wasm", "ui": "dist/ui.esm.js" }
+}
