@@ -88,7 +88,7 @@ The main session checks a task off after its branch is merged and its self-test 
     - Commit: `fix(deploy): replicate cms.db at the real CMS_DATA_DIR path`
 
 - [ ] 4. Cross-task integration
-  - [ ] 4.1 Integration tests (wt/fix-integration)
+  - [x] 4.1 Integration tests (wt/fix-integration)
     - Files: `apps/cms/tests/deploy_integration.test.ts`, `packages/sdk/tests/deploy_hmac_vectors.json`, `apps/gateway/internal/supervisor/manifest_parity_test.go`, `deploy/tests/cross_checks.test.ts`, `deploy/tests/tool_runs.test.ts`
     - Owner notes: test files and one golden JSON only. Runs after every task and the upstream fix are merged. Real merged code, no stand-ins. It reports mismatches; it does not edit task code. Go test runs under `-race`.
     - Test: see requirement 9.1 to 9.4 and the task prompt (real packager on a synthetic tree, SDK validation, system `tar` containment, rev_43 + rev_44 coalescing, TS and Go HMAC parity vectors and handler status codes 401 and 400, name agreement across all deploy files, YAML parse, shellcheck, hadolint, `systemd-analyze verify`, PM2 `require`, no real-looking secret, `.github/workflows` untouched, real `valkey-server` PING with the cloud command arguments, real `litestream` replicate then restore round trip, `rsync` local two-pass dry run excluding `cms.db*`).
@@ -124,5 +124,6 @@ The main session checks a task off after its branch is merged and its self-test 
 - Distributed certmagic storage on Valkey or R2 (the gateway only has file storage).
 - V2-M6 analytics server (`--serve`) and its container health check.
 - Windows PowerShell execution of `cms.ps1` and `build-standalone.ps1` beyond the parser check, and a real Windows run.
+- Go `ExecRunner` default worker command `node server.js` (`apps/gateway/internal/supervisor/pool_manager.go`) does not match the standalone layout (`apps/cms/server.js`). V1-M5 code, not changed here. V2-M5 files always set `CMS_WORKER_CMD`.
 - `migrate-server` (V2-M4, `packages/cli/src/lib/migrationOrchestrator.ts`) assumes the database at `<dataDir>/data/cms.db` with default data dir `/var/cms`. The real path is `/var/cms/shared/cms.db`. Needs a V2-M4 follow-up (not changed here).
 - Mode A `./cms update` through `/internal/deploy` (cloud rolls out by replacing the `cms-worker` image).
