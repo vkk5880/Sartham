@@ -35,7 +35,7 @@ async function call(handler: Handler, path: string, init: RequestInit & { json?:
     headers.set('content-type', 'application/json');
     body = JSON.stringify(init.json);
   }
-  const slug = url.pathname.replace(/^\/api\/ext\//, '').split('/').filter(Boolean).map(decodeURIComponent);
+  const slug = url.pathname.replace(/^\/api\/ext\//, '').split('/').filter(Boolean).map((p) => { try { return decodeURIComponent(p); } catch { return p; } });
   const res = await handler(new Request(url, { ...init, headers, body }), { params: Promise.resolve({ slug }) });
   const text = await res.text();
   return { status: res.status, headers: res.headers, body: text ? JSON.parse(text) : null };
@@ -241,6 +241,9 @@ describe('request shape', () => {
     await call(DELETE, '/api/ext/properties/villa?soft=true', { method: 'DELETE', headers: auth(editorToken) });
     expect((await call(PATCH, '/api/ext/properties/villa', { method: 'PATCH', headers: auth(editorToken), json: { status: 'published' } })).status).toBe(400);
     expect((await call(GET, '/api/ext/properties/villa?by=name', { headers: auth(editorToken) })).status).toBe(400);
+    expect((await call(GET, '/api/ext/properties/villa?select=aiBatchId', { headers: auth(editorToken) })).status).toBe(400);
+    expect((await call(GET, '/api/ext/properties/villa?select=__proto__', { headers: auth(editorToken) })).status).toBe(400);
+    expect((await call(GET, '/api/ext/properties/%E0%A4%A', { headers: auth(editorToken) })).status).toBe(400);
     expect((await call(POST, '/api/ext/properties/villa', { method: 'POST', headers: auth(editorToken), json: {} })).status).toBe(405);
     expect((await call(GET, '/api/ext/missing')).status).toBe(404);
     expect((await call(GET, '/api/ext/a/b/c')).status).toBe(404);

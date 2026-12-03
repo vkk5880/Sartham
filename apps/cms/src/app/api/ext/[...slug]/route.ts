@@ -132,6 +132,14 @@ async function segments(ctx: RouteContext): Promise<{ schemaSlug: string; item?:
   return { schemaSlug: parts[0] as string, item: parts[1] };
 }
 
+function decodeItem(item: string): string {
+  try {
+    return decodeURIComponent(item);
+  } catch {
+    throw new ExtQueryError(400, 'Invalid path.');
+  }
+}
+
 function withPurgeHeader(body: unknown, status: number, headers: Record<string, string>, purgeError?: string): NextResponse {
   return NextResponse.json(body, { status, headers: purgeError ? { ...headers, 'X-Gateway-Purge-Error': purgeError } : headers });
 }
@@ -150,8 +158,9 @@ export async function GET(req: Request, ctx: RouteContext): Promise<NextResponse
     const params = new URL(req.url).searchParams;
     const headers = headersFor(authenticated, false);
     if (!item) return NextResponse.json(await listEntries(payload, schemaSlug, params, actor), { headers });
-    const target = resolveTargetSelector(decodeURIComponent(item), params.get('by'));
-    const select = params.get('select')?.split(',').map((s) => s.trim().replace(/^data\./, ''));
+    const target = resolveTargetSelector(decodeItem(item), params.get('by'));
+    const rawSelect = params.get('select');
+    const select = rawSelect === null ? undefined : rawSelect.split(',').map((s) => s.trim());
     return NextResponse.json({ doc: await getEntry(payload, schemaSlug, target, actor, select) }, { headers });
   } catch (error) {
     return errorResponse(error, authenticated, false);
@@ -196,7 +205,7 @@ async function update(req: Request, ctx: RouteContext, mode: 'patch' | 'put'): P
     const { schemaSlug, item } = await segments(ctx);
     if (!item) return NextResponse.json({ error: 'An entry identifier is required.' }, { status: 405, headers: { ...headersFor(authenticated, true), Allow: 'GET, POST' } });
     assertCsrf(req, actor);
-    const target = resolveTargetSelector(decodeURIComponent(item), new URL(req.url).searchParams.get('by'));
+    const target = resolveTargetSelector(decodeItem(item), new URL(req.url).searchParams.get('by'));
     const body = await readBody(req);
     const res = await updateEntry(payload, schemaSlug, target, body, actor, mode);
     return withPurgeHeader({ doc: res.doc }, 200, headersFor(authenticated, true), res.purgeError);
@@ -223,7 +232,7 @@ export async function DELETE(req: Request, ctx: RouteContext): Promise<NextRespo
     if (!item) return NextResponse.json({ error: 'An entry identifier is required.' }, { status: 405, headers: { ...headersFor(authenticated, true), Allow: 'GET, POST' } });
     assertCsrf(req, actor);
     const params = new URL(req.url).searchParams;
-    const target = resolveTargetSelector(decodeURIComponent(item), params.get('by'));
+    const target = resolveTargetSelector(decodeItem(item), params.get('by'));
     const res = await deleteEntry(payload, schemaSlug, target, actor, params.get('soft') === 'true');
     return withPurgeHeader({ doc: res.doc, deleted: res.deleted }, 200, headersFor(authenticated, true), res.purgeError);
   } catch (error) {

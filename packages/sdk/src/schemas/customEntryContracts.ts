@@ -402,7 +402,12 @@ function isSafeJsonValue(v: unknown, depth = 0): boolean {
 }
 
 function isNestedQuantifier(pattern: string): boolean {
-  return /\((?:[^()\\]|\\.)*[+*](?:[^()\\]|\\.)*\)[+*{]/.test(pattern) || /\([^()]*\|[^()]*\)[+*{]/.test(pattern)
+  return (
+    /\((?:[^()\\]|\\.)*[+*](?:[^()\\]|\\.)*\)[+*{]/.test(pattern) ||
+    /\([^()]*\|[^()]*\)[+*{]/.test(pattern) ||
+    /\(\?<?[=!][^()]*\)[+*{?]/.test(pattern) ||
+    /(^|[^\\])(\.|\[\^[^\]]*\]|\\[SWsdwD])[*+]\??\2[*+]/.test(pattern)
+  )
 }
 
 function validateValue(field: CustomFieldDefinition, value: unknown, path: string, errors: CustomEntryDataError[]): void {
@@ -418,7 +423,8 @@ function validateValue(field: CustomFieldDefinition, value: unknown, path: strin
       if (v?.maxLength !== undefined && value.length > v.maxLength) fail(`Must be at most ${v.maxLength} characters`)
       if (v?.format === 'email' && !EMAIL.test(value)) fail('Invalid email')
       if (v?.format === 'url' && !/^https?:\/\/[^\s]+$/i.test(value)) fail('Invalid URL')
-      if (v?.pattern && !isNestedQuantifier(v.pattern)) {
+      if (v?.pattern) {
+        if (isNestedQuantifier(v.pattern)) return fail('Unsafe pattern')
         try {
           if (!new RegExp(v.pattern).test(value)) fail('Does not match the required pattern')
         } catch {

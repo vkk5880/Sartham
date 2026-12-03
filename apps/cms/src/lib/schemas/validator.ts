@@ -34,6 +34,7 @@ interface GroupFrame {
   hasQuantified: boolean;
   startsQuantified: boolean;
   atoms: number;
+  lookaround: boolean;
 }
 
 const isQuantifierAt = (p: string, i: number): { len: number; unbounded: boolean } | null => {
@@ -62,33 +63,44 @@ export function isSafeRegexPattern(pattern: unknown): boolean {
   }
   if (/\\[1-9]/.test(pattern)) return false; // backreferences
 
-  const stack: GroupFrame[] = [{ hasAlternation: false, hasQuantified: false, startsQuantified: false, atoms: 0 }];
+  const stack: GroupFrame[] = [{ hasAlternation: false, hasQuantified: false, startsQuantified: false, atoms: 0, lookaround: false }];
   // The last completed atom: whether it is "dangerous" when quantified again.
   let last: { isGroup: boolean; frame?: GroupFrame } | null = null;
   let i = 0;
   const top = () => stack[stack.length - 1] as GroupFrame;
 
-  const markAtom = (atom: { isGroup: boolean; frame?: GroupFrame }) => {
+  // Source of the previous simple atom when it was unbounded-quantified right before the current atom.
+  let prevQuant: string | null = null;
+  let pendingPrev: string | null = null;
+  let lastSrc: string | null = null;
+  const isWide = (src: string) => src === '.' || src.startsWith('[^') || src === '\\S' || src === '\\W';
+
+  const markAtom = (atom: { isGroup: boolean; frame?: GroupFrame }, src: string | null = null) => {
     top().atoms += 1;
     last = atom;
+    pendingPrev = prevQuant;
+    prevQuant = null;
+    lastSrc = src;
   };
 
   while (i < pattern.length) {
     const c = pattern[i] as string;
     if (c === '\\') {
-      markAtom({ isGroup: false });
+      markAtom({ isGroup: false }, pattern.slice(i, i + 2));
       i += 2;
     } else if (c === '[') {
       let j = i + 1;
       if (pattern[j] === '^') j++;
       if (pattern[j] === ']') j++;
       while (j < pattern.length && pattern[j] !== ']') j += pattern[j] === '\\' ? 2 : 1;
-      markAtom({ isGroup: false });
+      markAtom({ isGroup: false }, pattern.slice(i, j + 1));
       i = j + 1;
     } else if (c === '(') {
-      stack.push({ hasAlternation: false, hasQuantified: false, startsQuantified: false, atoms: 0 });
+      stack.push({ hasAlternation: false, hasQuantified: false, startsQuantified: false, atoms: 0, lookaround: false });
       last = null;
+      prevQuant = null;
       const m = /^\(\?(?:[:=!]|<[=!]|<[A-Za-z][A-Za-z0-9]*>)/.exec(pattern.slice(i));
+      if (m && /^\(\?(?:[=!]|<[=!])/.test(m[0])) top().lookaround = true;
       i += m ? m[0].length : 1;
     } else if (c === ')') {
       const frame = stack.pop();
@@ -101,6 +113,7 @@ export function isSafeRegexPattern(pattern: unknown): boolean {
     } else if (c === '|') {
       top().hasAlternation = true;
       last = null;
+      prevQuant = null;
       i += 1;
     } else {
       const q = isQuantifierAt(pattern, i);
@@ -108,6 +121,11 @@ export function isSafeRegexPattern(pattern: unknown): boolean {
         const frame = top();
         if (last) {
           const atom = last as { isGroup: boolean; frame?: GroupFrame };
+          if (atom.isGroup && atom.frame?.lookaround) return false;
+          if (!atom.isGroup && lastSrc !== null && q.unbounded) {
+            if (pendingPrev !== null && (pendingPrev === lastSrc || isWide(pendingPrev) || isWide(lastSrc))) return false;
+            prevQuant = lastSrc;
+          }
           if (atom.isGroup && atom.frame && q.unbounded) {
             const inner = atom.frame;
             if (inner.hasAlternation) return false;
@@ -121,7 +139,7 @@ export function isSafeRegexPattern(pattern: unknown): boolean {
         last = null;
         i += q.len;
       } else {
-        markAtom({ isGroup: false });
+        markAtom({ isGroup: false }, c);
         i += 1;
       }
     }
