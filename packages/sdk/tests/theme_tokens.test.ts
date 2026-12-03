@@ -7,6 +7,7 @@ import {
   ThemeTokensPayloadSchema,
   ThemeTypographySchema,
   assertNoPrototypeKeys,
+  parseStoredThemeTokens,
   resolveThemeRuntimeSettings,
   sanitizeCssValue,
   sanitizeFontFamily,
@@ -80,6 +81,33 @@ describe('ThemeTokensPayloadSchema', () => {
     const polluted = JSON.parse('{"__proto__":"x"}')
     expect(ThemeTokensPayloadSchema.safeParse(payload({ customSettings: polluted })).success).toBe(false)
     expect(ThemeTokensPayloadSchema.safeParse(payload({ customSettings: { a: '</style>' } })).success).toBe(false)
+  })
+})
+
+describe('parseStoredThemeTokens', () => {
+  it('reads a stored global document, ignoring its bookkeeping fields and null optionals', () => {
+    const doc = {
+      ...payload(),
+      id: 1,
+      activeThemeVersion: '1.0.0',
+      activeThemeRevision: '',
+      approvedThemeBundles: [],
+      customSettings: null,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+      globalType: 'theme-tokens',
+    }
+    // The strict schema alone rejects the stored document.
+    expect(ThemeTokensPayloadSchema.safeParse(doc).success).toBe(false)
+    expect(parseStoredThemeTokens(doc)).toEqual(payload())
+  })
+
+  it('still rejects invalid token values and non-objects', () => {
+    expect(parseStoredThemeTokens({ ...payload(), radius: 9 })).toBeNull()
+    expect(parseStoredThemeTokens({ ...payload(), lightTokens: { ...tokens(), background: 'red;}' } })).toBeNull()
+    expect(parseStoredThemeTokens(null)).toBeNull()
+    expect(parseStoredThemeTokens([payload()])).toBeNull()
+    expect(parseStoredThemeTokens('tokens')).toBeNull()
   })
 })
 

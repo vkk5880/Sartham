@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { draftMode, headers } from 'next/headers';
 import { getPayload } from 'payload';
 import {
-  ThemeTokensPayloadSchema,
+  parseStoredThemeTokens,
   parseThemeManifestJson,
   resolveThemeRuntimeSettings,
   type ParsedThemeManifest,
@@ -103,8 +103,7 @@ async function loadPreviewTokens(): Promise<ThemeTokensPayload> {
       overrideAccess: false,
       user: user as never,
     });
-    const parsed = ThemeTokensPayloadSchema.safeParse(doc);
-    return parsed.success ? parsed.data : FALLBACK_TOKENS;
+    return parseStoredThemeTokens(doc) ?? FALLBACK_TOKENS;
   } catch {
     return FALLBACK_TOKENS;
   }

@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { getPayload } from 'payload';
 import {
   THEME_COLOR_TOKEN_KEYS,
-  ThemeTokensPayloadSchema,
+  parseStoredThemeTokens,
   resolveThemeRuntimeSettings,
   type ThemeTokensPayload,
 } from '@sartham/sdk/themes';
@@ -54,8 +54,8 @@ async function loadTokens(): Promise<ThemeTokensPayload> {
   try {
     const payload = await getPayload({ config });
     const doc = await payload.findGlobal({ slug: 'theme-tokens' as never });
-    const parsed = ThemeTokensPayloadSchema.safeParse(doc);
-    if (parsed.success) return parsed.data;
+    const parsed = parseStoredThemeTokens(doc);
+    if (parsed) return parsed;
   } catch {
     // Database or global not initialised yet (for example during static build): use the default.
   }
