@@ -17,6 +17,10 @@ import {
 } from '@/lib/themes/editorialMapper'
 import { Home, type HomeCategoryGroup } from '@/themes/editorial-newsroom/templates/Home'
 
+// Render per request like the other public routes: a build-time prerender would freeze the header
+// menu, settings and post list to whatever the build database held. Caching stays with the gateway.
+export const dynamic = 'force-dynamic'
+
 export interface HomePageProps {
   searchParams?: Promise<Record<string, string | string[] | undefined>>
 }

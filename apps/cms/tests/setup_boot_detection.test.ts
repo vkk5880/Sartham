@@ -201,6 +201,11 @@ describe('(frontend)/page.tsx first-boot banner', () => {
     expect(state.noStore).toHaveBeenCalledTimes(1);
   });
 
+  it('renders per request instead of being prerendered at build time', async () => {
+    const mod = await import('@/app/(frontend)/page');
+    expect(mod.dynamic).toBe('force-dynamic');
+  });
+
   it('skips the DB probe during the production build', async () => {
     process.env.NEXT_PHASE = 'phase-production-build';
     const { container } = await renderHome();
