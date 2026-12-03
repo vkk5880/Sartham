@@ -974,6 +974,7 @@ export interface _CustomSchema {
   id: number;
   slug: string;
   label: string;
+  singularLabel?: string | null;
   description?: string | null;
   storageEngine: string;
   ownerKind: 'user' | 'plugin' | 'system';
@@ -1788,6 +1789,7 @@ export interface BillingEventsSelect<T extends boolean = true> {
 export interface _CustomSchemasSelect<T extends boolean = true> {
   slug?: T;
   label?: T;
+  singularLabel?: T;
   description?: T;
   storageEngine?: T;
   ownerKind?: T;

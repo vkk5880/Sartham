@@ -125,6 +125,13 @@ export function CollectionEditor({ value, onChange, isEditingExisting = false }:
       </div>
 
       <div className="flex flex-col gap-1">
+        <label htmlFor={`${ids}-singular`} className="text-sm font-medium">
+          Singular label
+        </label>
+        <Input id={`${ids}-singular`} value={value.singularLabel ?? ''} placeholder="Derived from label when blank" onChange={(e) => emit({ singularLabel: e.target.value || undefined })} />
+      </div>
+
+      <div className="flex flex-col gap-1">
         <label htmlFor={`${ids}-slug`} className="flex items-center gap-2 text-sm font-medium">
           Slug {isEditingExisting ? <Badge variant="secondary">Locked</Badge> : null}
         </label>
