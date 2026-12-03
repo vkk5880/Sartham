@@ -18,6 +18,8 @@ export interface HydratePageBlocksInput {
   payload: Pick<Payload, 'find'>
   page: { puckData?: unknown; blocks?: unknown } | null | undefined
   draft?: boolean
+  /** Authenticated actor for draft reads (preview). Ignored for public requests. */
+  user?: unknown
 }
 
 export interface HydratePageBlocksResult {
@@ -127,6 +129,7 @@ async function runQuery(
   payload: Pick<Payload, 'find'>,
   ref: QueryRef,
   draft: boolean,
+  user?: unknown,
 ): Promise<CollectionQueryItem[]> {
   const filtered = ref.target === 'posts' && ref.categorySlug !== ''
   const result = await payload.find({
@@ -137,6 +140,7 @@ async function runQuery(
     depth: 1,
     draft,
     overrideAccess: draft,
+    ...(draft && user ? { user } : {}),
     select: (ref.target === 'posts' ? POST_SELECT : PAGE_SELECT) as never,
     populate: { media: { url: true, alt: true }, users: { name: true } } as never,
   } as never)
@@ -181,6 +185,7 @@ export async function hydratePageBlocks({
   payload,
   page,
   draft,
+  user,
 }: HydratePageBlocksInput): Promise<HydratePageBlocksResult> {
   const isDraft = Boolean(draft)
   const hydratedPuckData = cloneJson(page?.puckData)
@@ -222,7 +227,7 @@ export async function hydratePageBlocks({
   const resolved = new Map<string, CollectionQueryItem[]>()
   await Promise.all(
     [...bySignature.values()].map(async (ref) => {
-      resolved.set(ref.signature, await runQuery(payload, ref, isDraft))
+      resolved.set(ref.signature, await runQuery(payload, ref, isDraft, user))
     }),
   )
   const preloadedArticles: Record<string, CollectionQueryItem[]> = {}
@@ -241,6 +246,7 @@ export async function hydratePageBlocks({
       where: { id: { in: uniqueFormIds } },
       draft: isDraft,
       overrideAccess: isDraft,
+      ...(isDraft && user ? { user } : {}),
       depth: 0,
       limit: uniqueFormIds.length,
       pagination: false,

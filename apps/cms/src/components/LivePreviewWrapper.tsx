@@ -20,6 +20,8 @@ export interface LivePreviewWrapperProps {
   initialData: LivePreviewPageData
   /** Pre-resolved `CollectionQuery` articles keyed by block id. The client never queries the DB. */
   preloadedArticles?: Record<string, ThemeArticleData[]>
+  /** Pre-resolved public form definitions keyed by form id, applied to `ContactForm` blocks. */
+  preloadedForms?: Record<string, Record<string, unknown>>
   /** Optional override. Defaults to `resolveLivePreviewServerUrl()`. */
   serverURL?: string
 }
@@ -62,9 +64,16 @@ export function resolveLivePreviewServerUrl(): string {
 export function hydrateClientPuckData(
   puckData: unknown,
   preloadedArticles: Record<string, ThemeArticleData[]> = {},
+  preloadedForms: Record<string, Record<string, unknown>> = {},
 ): { content: PuckBlockItem[]; root: Record<string, unknown> } | null {
   if (!isRecord(puckData) || !Array.isArray(puckData.content)) return null
   const content = (puckData.content as PuckBlockItem[]).map((item) => {
+    if (isRecord(item) && item.type === 'ContactForm' && isRecord(item.props)) {
+      const form = item.props.form
+      const formId = typeof form === 'string' || typeof form === 'number' ? String(form) : isRecord(form) && form.id != null ? String(form.id) : ''
+      const def = formId ? preloadedForms[formId] : undefined
+      return def ? { ...item, props: { ...item.props, formDefinition: def } } : item
+    }
     if (!isRecord(item) || item.type !== 'CollectionQuery' || !isRecord(item.props)) return item
     const id = item.props.id
     const items = typeof id === 'string' ? preloadedArticles[id] : undefined
@@ -73,13 +82,13 @@ export function hydrateClientPuckData(
   return { ...puckData, content, root: isRecord(puckData.root) ? puckData.root : {} }
 }
 
-export function LivePreviewWrapper({ initialData, preloadedArticles, serverURL }: LivePreviewWrapperProps) {
+export function LivePreviewWrapper({ initialData, preloadedArticles, preloadedForms, serverURL }: LivePreviewWrapperProps) {
   const { data } = useLivePreview<LivePreviewPageData>({
     initialData,
     serverURL: serverURL ?? resolveLivePreviewServerUrl(),
     depth: 2,
   })
-  const hydrated = hydrateClientPuckData(data?.puckData, preloadedArticles)
+  const hydrated = hydrateClientPuckData(data?.puckData, preloadedArticles, preloadedForms)
   if (hydrated && hydrated.content.length > 0) {
     return (
       // eslint-disable-next-line @typescript-eslint/no-explicit-any

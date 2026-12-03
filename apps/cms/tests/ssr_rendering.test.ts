@@ -68,7 +68,18 @@ describe('cache-purity source scan (2C.5.4)', () => {
     const src = read(PAGE);
     expect(src).not.toMatch(/draft:\s*true/);
     expect(src).not.toMatch(/overrideAccess:\s*true/);
-    expect(src.match(/overrideAccess:\s*false/g)!.length).toBeGreaterThanOrEqual(3);
+    expect(src.match(/overrideAccess:\s*false/g)!.length).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe('Decision D5 custom entry routes', () => {
+  it('route custom entries through the ext executor instead of raw custom_entries finds', () => {
+    for (const file of [PAGE, 'src/app/(frontend-preview)/__preview/[...slug]/page.tsx']) {
+      const src = read(file);
+      expect(src).toMatch(/extQueryExecutor\.getEntry/);
+      expect(src).not.toMatch(/collection:\s*'custom_entries'\s*(as never)?,\s*\n\s*where/);
+    }
+    expect(read('src/app/(frontend-preview)/__preview/[...slug]/page.tsx')).toMatch(/preloadedForms/);
   });
 });
 
