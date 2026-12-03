@@ -1,4 +1,5 @@
 import { parseBuildCliArgs, runBuildCommand } from './commands/build';
+import { runMigrateServerCommand } from './commands/migrate-server';
 
 const USAGE = `Usage: mycms <command> [options]
 
@@ -6,6 +7,9 @@ Commands:
   build   Validate, scan and bundle a theme or plugin
           --entry <dir> --out <dir> --watch --publish-check
           --verify-import-map --sign-key <key> --minify
+  migrate-server  Zero-loss 3-phase move of a SQLite (Mode B) install
+          --source <[user@]host> --target <[user@]host> [--secret <s>] [--key <path>]
+          [--db-driver sqlite] [--dry-run]
 `;
 
 export async function runCli(argv: readonly string[]): Promise<number> {
@@ -21,14 +25,8 @@ export async function runCli(argv: readonly string[]): Promise<number> {
         return 0;
       }
       case 'migrate-server': {
-        const mod = (await import('./commands/migrate-server' as string).catch(() => null)) as {
-          runMigrateServerCommand?: (args: readonly string[]) => Promise<number>;
-        } | null;
-        if (!mod?.runMigrateServerCommand) {
-          process.stderr.write('mycms: migrate-server is not available in this release\n');
-          return 2;
-        }
-        return await mod.runMigrateServerCommand(rest);
+        const code = await runMigrateServerCommand(rest);
+        return typeof code === 'number' ? code : code.status === 'aborted' ? 1 : 0;
       }
       case undefined:
       case '--help':
