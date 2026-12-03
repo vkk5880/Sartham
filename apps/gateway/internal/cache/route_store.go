@@ -16,7 +16,7 @@ import (
 
 const routeLoadTimeout = 5 * time.Second
 
-const routeQuery = `SELECT route_pattern, cache_mode, ttl_seconds FROM template_routes`
+const routeQuery = `SELECT route_pattern, COALESCE(cache_mode, 'public_cached'), COALESCE(ttl_seconds, 86400) FROM template_routes`
 
 // RouteSource loads the `template_routes` rows.
 type RouteSource interface {
