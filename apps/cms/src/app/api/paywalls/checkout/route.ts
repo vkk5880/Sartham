@@ -4,6 +4,7 @@ import config from '@/payload.config';
 import {
   PaymentDriverNotFoundError,
   assertTrustedOrigin,
+  precheckPaywallPost,
   bindProviderCustomer,
   checkPaywallRateLimit,
   computeCheckoutIdempotencyKey,
@@ -29,6 +30,8 @@ const BodySchema = z
 
 export async function POST(request: Request): Promise<Response> {
   try {
+    const early = precheckPaywallPost(request);
+    if (early) return early;
     const payload = await getPayload({ config });
     const siteUrl = await resolveTrustedSiteUrl(payload as never);
     if (!assertTrustedOrigin(request, siteUrl)) return respond(403, { error: 'Forbidden.' });
