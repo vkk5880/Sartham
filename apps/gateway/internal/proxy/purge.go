@@ -304,7 +304,7 @@ func (h *PurgeHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	// 1. Build coordination runs before any invalidation or bump.
 	needsCoord := req.BuildID != "" || req.Revalidate ||
-		strings.Contains(req.Reason, "template_routes_updated") || strings.Contains(req.Reason, "setup_completed")
+		reasonTriggersCoordinator(req.Reason)
 	if needsCoord && h.cfg.Coordinator != nil {
 		if err := h.cfg.Coordinator(ctx, req.BuildID, req.Revalidate); err != nil {
 			writePurge(w, http.StatusBadGateway, purgeResponse{})
@@ -313,8 +313,8 @@ func (h *PurgeHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// 2. Hard revocation of the requested paths.
-	setupDone := strings.Contains(req.Reason, "setup_completed")
-	routesChanged := req.ReloadRoutes || strings.Contains(req.Reason, "template_routes_updated") || setupDone
+	setupDone := req.Reason == purgeReasonSetupCompleted
+	routesChanged := req.ReloadRoutes || req.Reason == purgeReasonRoutesUpdated || setupDone
 	var exact, patterns []string
 	for _, p := range paths {
 		if isPattern(p) {
@@ -354,4 +354,15 @@ func (h *PurgeHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writePurge(w, http.StatusOK, purgeResponse{OK: true, Mode: req.Mode, Version: h.cfg.Cache.GlobalVersion()})
+}
+
+// Reasons the CMS sends verbatim. Matching is exact so free-text reasons can
+// never start the build coordinator.
+const (
+	purgeReasonRoutesUpdated  = "template_routes_updated"
+	purgeReasonSetupCompleted = "setup_completed"
+)
+
+func reasonTriggersCoordinator(reason string) bool {
+	return reason == purgeReasonRoutesUpdated || reason == purgeReasonSetupCompleted
 }

@@ -365,3 +365,18 @@ func TestCustomResolversBindTemplate(t *testing.T) {
 		t.Fatal("an out-of-range $N must fail")
 	}
 }
+
+func TestIsMissingTableErr(t *testing.T) {
+	for msg, want := range map[string]bool{
+		`ERROR: relation "ext_products" does not exist (SQLSTATE 42P01)`: true,
+		"no such table: ext_products":                                    true,
+		"context deadline exceeded":                                      false,
+	} {
+		if got := isMissingTableErr(errors.New(msg)); got != want {
+			t.Errorf("%q: got %v", msg, got)
+		}
+	}
+	if isMissingTableErr(nil) {
+		t.Error("nil")
+	}
+}
