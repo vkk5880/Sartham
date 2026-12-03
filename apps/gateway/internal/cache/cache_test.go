@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -481,5 +482,74 @@ func BenchmarkL1StaleRead(b *testing.B) {
 	b.ReportAllocs()
 	for i := 0; i < b.N; i++ {
 		c.Lookup(context.Background(), "k", nil)
+	}
+}
+
+func TestSWRRefreshKeepsPathForInvalidation(t *testing.T) {
+	l2 := diskL2(t)
+	c := newTestCache(t, func(c *TwoTierConfig) { c.L2 = l2 })
+	key := "rsc=false:h/blog/swr?|ae=gzip"
+	mustStore(t, c, key, "/blog/swr", "v1")
+	if err := c.BumpGlobalVersion(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	refresh := func(context.Context) (*CachedResponse, time.Duration, error) {
+		return &CachedResponse{StatusCode: 200, Header: http.Header{}, Body: []byte("v2")}, time.Minute, nil
+	}
+	c.Lookup(context.Background(), key, refresh)
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		if r := c.Lookup(context.Background(), key, nil); r.Hit && !r.Stale {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	r := c.Lookup(context.Background(), key, nil)
+	if !r.Hit || r.Stale || r.Resp.Path != "/blog/swr" {
+		t.Fatalf("refreshed entry must keep its path: %+v", r)
+	}
+	if err := c.InvalidateRoutePatterns(context.Background(), []string{"/blog/*"}); err != nil {
+		t.Fatal(err)
+	}
+	if c.Lookup(context.Background(), key, nil).Hit {
+		t.Fatal("refreshed entry must be invalidated by its route pattern")
+	}
+	if _, ok, _ := l2.Get(context.Background(), key); ok {
+		t.Fatal("refreshed entry must be gone from L2")
+	}
+}
+
+func TestPatternRevocationSurvivesRestart(t *testing.T) {
+	l2 := diskL2(t)
+	c1 := newTestCache(t, func(c *TwoTierConfig) { c.L2 = l2 })
+	key := "rsc=false:h/blog/old?|ae=gzip"
+	e := page("old")
+	e.Path, e.StoredAtUnixNano = "/blog/old", time.Now().Add(-time.Second).UnixNano()
+	_ = l2.Set(context.Background(), key, e, time.Minute)
+	if err := c1.InvalidateRoutePatterns(context.Background(), []string{"/blog/*"}); err != nil {
+		t.Fatal(err)
+	}
+	// A second entry planted after the call stays visible only if the fence is lost.
+	_ = l2.Set(context.Background(), key, e, time.Minute)
+	c2 := newTestCache(t, func(c *TwoTierConfig) { c.L2 = l2 })
+	if c2.Lookup(context.Background(), key, nil).Hit {
+		t.Fatal("pattern revocation must survive a restart")
+	}
+}
+
+func TestL2PathIndexDoesNotTruncateSilently(t *testing.T) {
+	l2 := diskL2(t)
+	c := newTestCache(t, func(c *TwoTierConfig) { c.L2 = l2 })
+	n := 100
+	for i := 0; i < n; i++ {
+		mustStore(t, c, "k"+strconv.Itoa(i), "/many", "b")
+	}
+	if err := c.InvalidateURLs(context.Background(), []string{"/many"}); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < n; i++ {
+		if _, ok, _ := l2.Get(context.Background(), "k"+strconv.Itoa(i)); ok {
+			t.Fatalf("k%d survived invalidation in L2", i)
+		}
 	}
 }

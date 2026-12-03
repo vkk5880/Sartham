@@ -501,7 +501,7 @@ func (a *App) serveDynamic(w http.ResponseWriter, r *http.Request) {
 			}
 			return nil, err
 		}
-		return &cache.CachedResponse{StatusCode: cr.StatusCode, Header: stripHop(cr.Header), Body: cr.Body}, nil
+		return &cache.CachedResponse{StatusCode: cr.StatusCode, Header: stripHop(cr.Header), Body: cr.Body, Path: cache.CanonicalPath(r)}, nil
 	}
 	out, err := a.coal.ExecuteWithPolicy(r.Context(), singleflight.Request{
 		Key: key, Path: cache.CanonicalPath(r), Method: r.Method, HasQuery: r.URL.RawQuery != "",

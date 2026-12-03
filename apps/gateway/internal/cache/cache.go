@@ -19,7 +19,8 @@ const (
 	DefaultRefreshWorkers   = 64
 	DefaultRefreshTimeout   = 10 * time.Second
 	l1EntryOverhead         = 512
-	maxPathIndexKeys        = 64
+	maxPathIndexKeys        = 1024
+	patRevL2Key             = "patrevs:v1"
 	pathIndexTTL            = 24 * time.Hour
 	revocationRetention     = 24 * time.Hour
 	maxRevocations          = 4096
@@ -97,6 +98,7 @@ type TwoTierCache struct {
 	idxMu    sync.Mutex
 	pathKeys map[string]map[string]struct{}
 	l2idxMu  sync.Mutex
+	patL2Mu  sync.Mutex
 
 	refMu      sync.Mutex
 	refreshing map[string]struct{}
@@ -144,6 +146,7 @@ func NewTwoTierCache(cfg TwoTierConfig) (*TwoTierCache, error) {
 		return nil, errors.New("cache: cannot build the L1 cache")
 	}
 	c.l1 = l1
+	c.loadPersistedPatternRevocations()
 	if cfg.Versions != nil {
 		v, err := cfg.Versions.Current(context.Background())
 		if err != nil {
@@ -285,7 +288,7 @@ func (c *TwoTierCache) hit(key string, r *CachedResponse, tier string, refresh R
 	stale := r.Version < c.version.Load()
 	if stale {
 		c.swrHits.Add(1)
-		c.startRefresh(key, refresh)
+		c.startRefresh(key, r.Path, refresh)
 	}
 	return CacheLookupResult{Resp: cloneForRead(r), Hit: true, Stale: stale, Tier: tier}
 }
@@ -302,7 +305,7 @@ func (c *TwoTierCache) putL1(key string, r *CachedResponse) {
 	c.l1.Set(key, r)
 }
 
-func (c *TwoTierCache) startRefresh(key string, refresh RefreshFunc) {
+func (c *TwoTierCache) startRefresh(key, path string, refresh RefreshFunc) {
 	if refresh == nil || c.closed.Load() {
 		return
 	}
@@ -342,7 +345,12 @@ func (c *TwoTierCache) startRefresh(key string, refresh RefreshFunc) {
 		if err != nil || resp == nil {
 			return
 		}
-		_, _ = c.Store(ctx, tok, key, resp.Path, resp, ttl)
+		if resp.Path != "" {
+			path = resp.Path
+		}
+		// Keep the stale entry's path when the loader reports none, so the
+		// refreshed entry stays reachable by path and pattern invalidation.
+		_, _ = c.Store(ctx, tok, key, path, resp, ttl)
 	}()
 }
 
@@ -414,6 +422,11 @@ func (c *TwoTierCache) addL2Index(ctx context.Context, path, key string) {
 	}
 	keys = append(keys, key)
 	if len(keys) > maxPathIndexKeys {
+		// Drop the oldest variants from L2 too, so no entry stays live in L2
+		// while missing from the index that hard invalidation relies on.
+		for _, old := range keys[:len(keys)-maxPathIndexKeys] {
+			_ = c.l2.Delete(ctx, old)
+		}
 		keys = keys[len(keys)-maxPathIndexKeys:]
 	}
 	body, _ := json.Marshal(keys)
@@ -507,6 +520,9 @@ func (c *TwoTierCache) InvalidateRoutePatterns(ctx context.Context, patterns []s
 			continue
 		}
 		c.recordRevocation(pat, true)
+		if err := c.persistPatternRevocations(ctx); err != nil {
+			errs = append(errs, err)
+		}
 		c.idxMu.Lock()
 		type hit struct {
 			path string
@@ -560,6 +576,57 @@ func (c *TwoTierCache) deleteL2Variants(ctx context.Context, path string, l1Keys
 		errs = append(errs, derr)
 	}
 	return errors.Join(errs...)
+}
+
+type persistedRevocation struct {
+	Pattern string `json:"p"`
+	Stamp   int64  `json:"s"`
+}
+
+// persistPatternRevocations writes the pattern fences to L2 so they survive a
+// restart. Only the L2 store is touched, never L1.
+func (c *TwoTierCache) persistPatternRevocations(ctx context.Context) error {
+	if c.l2 == nil {
+		return nil
+	}
+	c.patL2Mu.Lock()
+	defer c.patL2Mu.Unlock()
+	c.revMu.RLock()
+	list := make([]persistedRevocation, 0, len(c.patRevs))
+	for _, p := range c.patRevs {
+		list = append(list, persistedRevocation{Pattern: p.pattern, Stamp: p.stamp})
+	}
+	c.revMu.RUnlock()
+	body, err := json.Marshal(list)
+	if err != nil {
+		return err
+	}
+	return c.l2.Set(ctx, patRevL2Key, &CachedResponse{StatusCode: http.StatusOK, Body: body}, revocationRetention)
+}
+
+// loadPersistedPatternRevocations restores pattern fences recorded before a restart.
+func (c *TwoTierCache) loadPersistedPatternRevocations() {
+	if c.l2 == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	r, ok, err := c.l2.Get(ctx, patRevL2Key)
+	if err != nil || !ok {
+		return
+	}
+	var list []persistedRevocation
+	if json.Unmarshal(r.Body, &list) != nil {
+		return
+	}
+	cutoff := time.Now().UnixNano() - int64(revocationRetention)
+	c.revMu.Lock()
+	for _, p := range list {
+		if p.Stamp >= cutoff {
+			c.patRevs = append(c.patRevs, patternRevocation{pattern: p.Pattern, stamp: p.Stamp})
+		}
+	}
+	c.revMu.Unlock()
 }
 
 func (c *TwoTierCache) recordRevocation(target string, pattern bool) {
