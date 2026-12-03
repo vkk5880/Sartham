@@ -6,6 +6,8 @@ import {
   type PermissionCache,
 } from '@cms/sandbox/permissionCache';
 import { executeSsrfPinnedFetch, type SandboxDnsLookupFn } from '@cms/sandbox/runtime';
+import { registerEmailDriver as registerCoreEmailDriver } from '@/features/paywalls/emailAdapter';
+import { registerPaymentDriver as registerCorePaymentDriver } from '@/features/paywalls/paymentRegistry';
 import {
   readContainedFileBytes,
   readContainedPluginManifest,
@@ -212,7 +214,7 @@ export function createScopedTrustedSdkContext(options: ScopedSdkOptions): Truste
     await recordPluginSecurityEvent(payload, { pluginId, event: 'plugin_capability_denied', capability, reason, actorId: options.actorId });
     throw new TrustedLoaderError(403, 'PLUGIN_CAPABILITY_DENIED', `Plugin ${pluginId} is not allowed to use ${capability}.`);
   };
-  const require = async (capability: string) => {
+  const requireCapability = async (capability: string) => {
     if (!permissionCache.hasCapability(pluginId, capability, consentVersion)) await deny(capability, 'not_consented');
   };
   const needPayload = (): Payload => {
@@ -224,7 +226,7 @@ export function createScopedTrustedSdkContext(options: ScopedSdkOptions): Truste
     if (HARD_BLOCKED_PLUGIN_COLLECTIONS.has(slug) || slug === PLUGIN_RECORDS_SLUG || slug === 'plugin-records') {
       await deny(capability, 'hard_blocked_collection');
     }
-    await require(capability);
+    await requireCapability(capability);
   };
   const assertNamespace = async (namespace: string, capability: string) => {
     if (namespace === PLUGIN_CONSENT_NAMESPACE_RESERVED) await deny(capability, 'reserved_namespace');
@@ -235,19 +237,17 @@ export function createScopedTrustedSdkContext(options: ScopedSdkOptions): Truste
     consentVersion,
 
     async registerPaymentDriver(driver) {
-      await require('payments:driver');
-      const { registerPaymentDriver } = await import('@/features/paywalls/paymentRegistry');
-      registerPaymentDriver(driver as Parameters<typeof registerPaymentDriver>[0]);
+      await requireCapability('payments:driver');
+      registerCorePaymentDriver(driver as Parameters<typeof registerCorePaymentDriver>[0]);
     },
 
     async registerEmailDriver(id, factory) {
-      await require('email:driver');
-      const { registerEmailDriver } = await import('@/features/paywalls/emailAdapter');
-      registerEmailDriver(id, factory as Parameters<typeof registerEmailDriver>[1]);
+      await requireCapability('email:driver');
+      registerCoreEmailDriver(id, factory as Parameters<typeof registerCoreEmailDriver>[1]);
     },
 
     async scheduleJob(job) {
-      if (!permissionCache.hasCapability(pluginId, 'jobs:schedule', consentVersion)) await require('jobs:enqueue');
+      if (!permissionCache.hasCapability(pluginId, 'jobs:schedule', consentVersion)) await requireCapability('jobs:enqueue');
       return needPayload().create({
         collection: 'jobs' as never,
         data: {
@@ -262,7 +262,7 @@ export function createScopedTrustedSdkContext(options: ScopedSdkOptions): Truste
     },
 
     async recordsRead(args = {}) {
-      await require('records:read');
+      await requireCapability('records:read');
       const namespace = args.namespace;
       if (namespace !== undefined) await assertNamespace(namespace, 'records:read');
       const where: Record<string, unknown> = {
@@ -283,7 +283,7 @@ export function createScopedTrustedSdkContext(options: ScopedSdkOptions): Truste
     },
 
     async recordsWrite(args) {
-      await require('records:write');
+      await requireCapability('records:write');
       const namespace = args.namespace ?? 'default';
       await assertNamespace(namespace, 'records:write');
       return upsertPluginRecord(needPayload(), { pluginId, namespace, recordKey: args.recordKey, payload: args.data });
@@ -313,7 +313,7 @@ export function createScopedTrustedSdkContext(options: ScopedSdkOptions): Truste
       } catch {
         throw new TrustedLoaderError(400, 'PLUGIN_BAD_URL', 'Invalid URL.');
       }
-      await require(`network:${host}`);
+      await requireCapability(`network:${host}`);
       try {
         return await executeSsrfPinnedFetch(url, init, {
           networkAllowlist: [host],
@@ -422,10 +422,11 @@ export async function loadTrustedPlugin(options: LoadTrustedPluginOptions): Prom
   const digest = createHash('sha256').update(readContainedFileBytes(serverPath)).digest('hex').slice(0, 16);
   // The digest query string makes a changed bundle load fresh instead of hitting the ESM cache.
   const href = `${pathToFileURL(serverPath).href}?v=${digest}`;
+  // eslint-disable-next-line no-restricted-syntax -- a signature-verified bundle from $CMS_DATA_DIR/plugins is the only non-literal import
   const mod = (await import(/* webpackIgnore: true */ /* turbopackIgnore: true */ href)) as TrustedPluginModuleShape & {
     default?: TrustedPluginModuleShape;
   };
-  const module: TrustedPluginModuleShape = mod.default && typeof mod.default === 'object' ? { ...mod, ...mod.default } : mod;
+  const pluginModule: TrustedPluginModuleShape = mod.default && typeof mod.default === 'object' ? { ...mod, ...mod.default } : mod;
 
   let sdk = options.sdkContext;
   if (!sdk) {
@@ -442,7 +443,7 @@ export async function loadTrustedPlugin(options: LoadTrustedPluginOptions): Prom
       dnsLookup: options.dnsLookup,
     });
   }
-  if (typeof module.register === 'function') await module.register(sdk);
+  if (typeof pluginModule.register === 'function') await pluginModule.register(sdk);
 
-  return { pluginId: options.pluginId, manifestPath: contained.manifestPath, serverPath, signature, trustedBy, module, sdk };
+  return { pluginId: options.pluginId, manifestPath: contained.manifestPath, serverPath, signature, trustedBy, module: pluginModule, sdk };
 }
