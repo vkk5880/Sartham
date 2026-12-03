@@ -272,9 +272,13 @@ export function MigratorConsoleClient({ schemas, initialJobs, defaultMaxUploadBy
   const [busy, setBusy] = React.useState(false)
   const [selectedJobId, setSelectedJobId] = React.useState<string | null>(null)
   const [streamKey, setStreamKey] = React.useState(0)
-  const [streamState, setStreamState] = React.useState<StreamState>('idle')
+  const [streamEntry, setStreamEntry] = React.useState<{ key: string; state: StreamState } | null>(null)
   const [progress, setProgress] = React.useState<MigratorProgressEvent | null>(null)
   const [warnings, setWarnings] = React.useState<string[]>([])
+  const currentStreamKey = selectedJobId ? `${selectedJobId}:${streamKey}` : null
+  // Derived: a stream with no frame/open/error seen yet is 'connecting'; switching job or retrying resets it.
+  const streamState: StreamState =
+    currentStreamKey === null ? 'idle' : streamEntry && streamEntry.key === currentStreamKey ? streamEntry.state : 'connecting'
 
   const rowKey = React.useRef(0)
   const mounted = React.useRef(true)
@@ -308,18 +312,21 @@ export function MigratorConsoleClient({ schemas, initialJobs, defaultMaxUploadBy
   }, [])
 
   React.useEffect(() => {
-    void refreshJobs()
+    // Defer so no state is set synchronously inside the effect body.
+    const timer = setTimeout(() => void refreshJobs(), 0)
+    return () => clearTimeout(timer)
   }, [refreshJobs])
 
   // Live progress over SSE for the selected job.
   React.useEffect(() => {
     if (!selectedJobId) return undefined
     let closed = false
-    setStreamState('connecting')
+    const key = `${selectedJobId}:${streamKey}`
+    const setStreamState = (next: StreamState) => setStreamEntry({ key, state: next })
     const source = new EventSource(`${JOBS_ENDPOINT}/${encodeURIComponent(selectedJobId)}/events`)
 
     const onOpen = () => {
-      if (!closed) setStreamState((state) => (state === 'connecting' ? 'open' : state))
+      if (!closed) setStreamEntry((entry) => (entry && entry.key === key ? entry : { key, state: 'open' }))
     }
     const onProgress = (event: Event) => {
       if (closed) return
