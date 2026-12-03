@@ -2,7 +2,7 @@ import { APIError } from 'payload';
 import type { CollectionBeforeChangeHook, CollectionBeforeDeleteHook, CollectionConfig } from 'payload';
 import { isAdmin, isInternalOrAdmin } from '@/lib/auth/access';
 
-export const AUDIT_ACTIONS = ['create', 'update', 'delete', 'login', 'quiesce', 'rollback'] as const;
+export const AUDIT_ACTIONS = ['create', 'update', 'delete', 'login', 'quiesce', 'rollback', 'backup.restore'] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
 export const AUDIT_DIFF_MAX_BYTES = 65_536;
