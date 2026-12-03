@@ -85,6 +85,17 @@ export function assertTrustedOrigin(request: Pick<Request, 'headers'>, siteUrl: 
   }
 }
 
+/** Cheap pre-DB gate: rejects cross-site/missing Origin (403) and non-JSON bodies (415) before any database work. */
+export function precheckPaywallPost(request: Pick<Request, 'headers'>): Response | null {
+  if (request.headers.get('sec-fetch-site')?.toLowerCase() === 'cross-site') return createNoStoreJsonResponse(403, { error: 'Forbidden.' });
+  const origin = request.headers.get('origin');
+  if (!origin || origin === 'null') return createNoStoreJsonResponse(403, { error: 'Forbidden.' });
+  if (!(request.headers.get('content-type') ?? '').toLowerCase().startsWith('application/json')) {
+    return createNoStoreJsonResponse(415, { error: 'Content-Type must be application/json.' });
+  }
+  return null;
+}
+
 // eslint-disable-next-line no-control-regex
 const BAD_URL_CHARS = /[\u0000-\u001f\u007f\\]/;
 

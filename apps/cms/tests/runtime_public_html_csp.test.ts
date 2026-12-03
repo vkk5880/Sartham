@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildThemeCspHeader, computeScriptSha256 } from '@/lib/runtime/importMap';
-import { appendScriptHashesToCsp, installPublicHtmlCspResponseHook } from '@/lib/runtime/publicHtmlCsp';
+import { MAX_BUFFERED_HTML_BYTES, appendScriptHashesToCsp, installPublicHtmlCspResponseHook } from '@/lib/runtime/publicHtmlCsp';
 
 const FLIGHT = 'self.__next_f.push([1,"unique-payload"])';
 const HTML = `<html><head><script src="/a.js"></script></head><body><script>${FLIGHT}</script></body></html>`;
@@ -19,6 +19,15 @@ beforeAll(async () => {
       res.setHeader('content-security-policy', buildThemeCspHeader({ plane: 'public' }));
       res.write(HTML.slice(0, 20));
       res.end(HTML.slice(20));
+    } else if (url === '/head-object') {
+      res.setHeader('content-type', 'text/html');
+      res.writeHead(200, { 'content-security-policy': buildThemeCspHeader({ plane: 'public' }), 'x-extra': '1' });
+      res.end(HTML);
+    } else if (url === '/big') {
+      res.setHeader('content-type', 'text/html');
+      res.setHeader('content-security-policy', buildThemeCspHeader({ plane: 'public' }));
+      res.write(HTML);
+      res.end('a'.repeat(MAX_BUFFERED_HTML_BYTES));
     } else if (url === '/preview') {
       res.setHeader('content-type', 'text/html');
       res.setHeader('content-security-policy', buildThemeCspHeader({ plane: 'preview', nonce: 'abcdefgh12345678' }));
@@ -47,6 +56,19 @@ describe('installPublicHtmlCspResponseHook', () => {
     expect(csp).toContain(computeScriptSha256(FLIGHT));
     expect(csp).not.toContain('nonce-');
     expect(await res.text()).toBe(HTML);
+  });
+
+  it('inspects headers passed through writeHead(status, headersObject)', async () => {
+    const res = await fetch(`${base}/head-object`);
+    expect(res.headers.get('x-extra')).toBe('1');
+    expect(res.headers.get('content-security-policy')).toContain(computeScriptSha256(FLIGHT));
+    expect(await res.text()).toBe(HTML);
+  });
+
+  it('flushes unbuffered once the 2 MiB ceiling is exceeded', async () => {
+    const res = await fetch(`${base}/big`);
+    expect(res.headers.get('content-security-policy')).not.toContain(computeScriptSha256(FLIGHT));
+    expect((await res.text()).length).toBe(HTML.length + MAX_BUFFERED_HTML_BYTES);
   });
 
   it('leaves preview HTML and non-HTML responses unchanged', async () => {

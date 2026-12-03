@@ -7,7 +7,10 @@ type ResponseProto = {
   end: (...args: unknown[]) => unknown;
 };
 
-type BufferState = { buffering: boolean; chunks: Buffer[]; status: number | null };
+type BufferState = { buffering: boolean; chunks: Buffer[]; status: number | null; size: number };
+
+/** Responses larger than this are flushed unbuffered (no hashes appended) so memory stays bounded (M2C 2C.7.4). */
+export const MAX_BUFFERED_HTML_BYTES = 2 * 1024 * 1024;
 
 const INSTALLED = Symbol.for('sartham.publicHtmlCspHook');
 
@@ -73,16 +76,36 @@ export function installPublicHtmlCspResponseHook(target: ResponseProto = ServerR
   function stateOf(res: ServerResponse): BufferState {
     let state = states.get(res);
     if (!state) {
-      state = { buffering: shouldBuffer(res), chunks: [], status: null };
+      state = { buffering: shouldBuffer(res), chunks: [], status: null, size: 0 };
       states.set(res, state);
     }
     return state;
   }
 
+  function flushUnbuffered(res: ServerResponse, state: BufferState): void {
+    state.buffering = false;
+    originalWriteHead.call(res, state.status ?? res.statusCode);
+    for (const held of state.chunks) originalWrite.call(res, held);
+    state.chunks = [];
+  }
+
   target.writeHead = function writeHead(this: ServerResponse, ...args: unknown[]) {
     const state = stateOf(this);
-    // Header objects passed to `writeHead` are not inspected, so those responses pass through untouched.
-    if (state.buffering && args.length > 1 && typeof args[args.length - 1] === 'object') state.buffering = false;
+    const last = args[args.length - 1];
+    if (!this.headersSent && state.status === null && args.length > 1 && last && typeof last === 'object') {
+      if (Array.isArray(last)) {
+        state.buffering = false;
+      } else {
+        // Apply the headers object first so the buffering decision sees the final headers.
+        for (const [name, value] of Object.entries(last as Record<string, unknown>)) {
+          if (value !== undefined) this.setHeader(name, value as string | number | string[]);
+        }
+        args = args.slice(0, -1);
+        if (typeof args[0] === 'number') this.statusCode = args[0];
+        state.buffering = shouldBuffer(this);
+        if (!state.buffering) return originalWriteHead.call(this, this.statusCode);
+      }
+    }
     if (!state.buffering) return originalWriteHead.apply(this, args);
     if (typeof args[0] === 'number') this.statusCode = args[0];
     state.status = this.statusCode;
@@ -97,7 +120,12 @@ export function installPublicHtmlCspResponseHook(target: ResponseProto = ServerR
       state.buffering = false;
       return originalWrite.apply(this, args);
     }
+    if (state.size + chunk.length > MAX_BUFFERED_HTML_BYTES) {
+      flushUnbuffered(this, state);
+      return originalWrite.apply(this, args);
+    }
     state.chunks.push(chunk);
+    state.size += chunk.length;
     const callback = args.find((arg) => typeof arg === 'function') as (() => void) | undefined;
     callback?.();
     return true;
@@ -107,6 +135,10 @@ export function installPublicHtmlCspResponseHook(target: ResponseProto = ServerR
     const state = stateOf(this);
     if (!state.buffering) return originalEnd.apply(this, args);
     const last = toBuffer(args[0], args[1]);
+    if (last && state.size + last.length > MAX_BUFFERED_HTML_BYTES) {
+      flushUnbuffered(this, state);
+      return originalEnd.apply(this, args);
+    }
     if (last) state.chunks.push(last);
     const body = Buffer.concat(state.chunks);
     state.buffering = false;

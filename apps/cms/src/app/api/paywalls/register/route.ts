@@ -4,6 +4,7 @@ import config from '@/payload.config';
 import { isPlausibleEmail, isStrongMemberPassword } from '@/components/islands/memberAuthUtils';
 import {
   assertTrustedOrigin,
+  precheckPaywallPost,
   checkPaywallRateLimit,
   createNoStoreJsonResponse as respond,
   readBoundedJsonBody,
@@ -20,6 +21,8 @@ const BodySchema = z.object({ email: z.string().max(320), password: z.string().m
 const UNIFORM_CONFLICT = { error: 'We could not create an account with those details.' };
 
 export async function POST(request: Request): Promise<Response> {
+  const early = precheckPaywallPost(request);
+  if (early) return early;
   const payload = await getPayload({ config });
   const siteUrl = await resolveTrustedSiteUrl(payload as never);
   if (!assertTrustedOrigin(request, siteUrl)) return respond(403, { error: 'Forbidden.' });
