@@ -386,18 +386,85 @@ func TestPurgeNonceStoreBoundsAndExpiry(t *testing.T) {
 	}
 }
 
-// BenchmarkPurgeBump is not part of the wave gate (target under 0.1 ms).
+// purgeBenchBatch stays below maxNonceEntries so no request is rejected as a
+// replay or a full nonce store.
+const purgeBenchBatch = maxNonceEntries / 2
+
+func newBenchPurgeHandler(b *testing.B) *PurgeHandler {
+	b.Helper()
+	h, err := NewPurgeHandler(PurgeConfig{Secret: purgeSecret, Cache: &benchPurgeCache{}, Now: func() time.Time { return time.Unix(purgeNow, 0) }})
+	if err != nil {
+		b.Fatal(err)
+	}
+	return h
+}
+
+// benchPurgeCache is a no-op cache so the benchmark does not grow call logs.
+type benchPurgeCache struct{ version uint64 }
+
+func (c *benchPurgeCache) BumpGlobalVersion(context.Context) error                 { c.version++; return nil }
+func (c *benchPurgeCache) InvalidateURLs(context.Context, []string) error          { return nil }
+func (c *benchPurgeCache) InvalidateRoutePatterns(context.Context, []string) error { return nil }
+func (c *benchPurgeCache) GlobalVersion() uint64                                   { return c.version }
+
+func signedBenchRequest(body []byte, nonce string) *http.Request {
+	r := httptest.NewRequest("POST", "http://x/internal/purge", bytes.NewReader(body))
+	for k, v := range SignInternalRequest(purgeSecret, "cache_purge", "POST", "/internal/purge", body, purgeNow, nonce) {
+		r.Header[k] = v
+	}
+	return r
+}
+
+// BenchmarkPurgeBump measures PurgeHandler.ServeHTTP only (target under 0.1 ms).
+// Signing, request and recorder allocation happen outside the timed region, in
+// batches that stay under the nonce store cap. Every response must be 200.
 func BenchmarkPurgeBump(b *testing.B) {
-	f := &fakePurgeCache{}
-	h, _ := NewPurgeHandler(PurgeConfig{Secret: purgeSecret, Cache: f, Now: func() time.Time { return time.Unix(purgeNow, 0) }})
 	body := []byte(`{"mode":"version_bump","reason":"x"}`)
 	b.ReportAllocs()
-	for i := 0; i < b.N; i++ {
-		r := httptest.NewRequest("POST", "http://x/internal/purge", bytes.NewReader(body))
-		for k, v := range SignInternalRequest(purgeSecret, "cache_purge", "POST", "/internal/purge", body, purgeNow, "n"+strconv.Itoa(i)) {
-			r.Header[k] = v
+	b.StopTimer()
+	for done := 0; done < b.N; {
+		n := b.N - done
+		if n > purgeBenchBatch {
+			n = purgeBenchBatch
 		}
-		h.ServeHTTP(httptest.NewRecorder(), r)
+		h := newBenchPurgeHandler(b)
+		reqs := make([]*http.Request, n)
+		recs := make([]*httptest.ResponseRecorder, n)
+		for i := range reqs {
+			reqs[i] = signedBenchRequest(body, "n"+strconv.Itoa(i))
+			recs[i] = httptest.NewRecorder()
+		}
+		b.StartTimer()
+		for i := range reqs {
+			h.ServeHTTP(recs[i], reqs[i])
+		}
+		b.StopTimer()
+		for i := range recs {
+			if recs[i].Code != http.StatusOK {
+				b.Fatalf("request %d: status %d", i, recs[i].Code)
+			}
+		}
+		done += n
+	}
+}
+
+// BenchmarkPurgeBumpEndToEnd includes request signing and httptest allocation in
+// the timed loop, to show how much of the old figure was harness overhead.
+func BenchmarkPurgeBumpEndToEnd(b *testing.B) {
+	body := []byte(`{"mode":"version_bump","reason":"x"}`)
+	b.ReportAllocs()
+	var h *PurgeHandler
+	for i := 0; i < b.N; i++ {
+		if i%purgeBenchBatch == 0 {
+			b.StopTimer()
+			h = newBenchPurgeHandler(b)
+			b.StartTimer()
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, signedBenchRequest(body, "n"+strconv.Itoa(i%purgeBenchBatch)))
+		if rec.Code != http.StatusOK {
+			b.Fatalf("status %d", rec.Code)
+		}
 	}
 }
 
