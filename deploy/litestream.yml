@@ -3,7 +3,7 @@
 # Boot restore is done by the entrypoint: litestream restore -if-replica-exists
 # Never run an in-place VACUUM on cms.db while Litestream replicates it.
 dbs:
-  - path: ${CMS_DATA_DIR}/data/cms.db
+  - path: ${CMS_DATA_DIR}/cms.db
     replicas:
       - type: s3
         bucket: ${LITESTREAM_BUCKET}
