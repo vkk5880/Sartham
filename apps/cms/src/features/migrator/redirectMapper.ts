@@ -26,7 +26,7 @@ export interface UpsertRedirectResult {
 
 const REDIRECTS_SLUG = 'redirects';
 const MAX_PATH_LENGTH = 2000;
-// eslint-disable-next-line no-control-regex
+// Matches ASCII control characters (intentional control-character regex).
 const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
 
 /** `post` -> `/blog/<slug>`, `page` -> `/<slug>`, mapped CPT -> `/<schema>/<slug>`, unmapped CPT -> `/<postType>/<slug>`. */
