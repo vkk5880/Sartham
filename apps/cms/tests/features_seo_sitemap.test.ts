@@ -132,6 +132,8 @@ describe('10,000 published posts on a real SQLite database', () => {
     const stream = await createSitemapStream({ payload: h.payload, siteUrl: 'https://acme.test', chunkSize: 10000, summary, chunk: 1 });
     const reader = stream.getReader();
     const head = await reader.read();
+    // Requirement 12.7: the XML header and root element arrive in under 10 ms (TTFB).
+    expect(performance.now() - start).toBeLessThan(10);
     const first = await reader.read();
     expect(performance.now() - start).toBeLessThan(250);
     const dec = new TextDecoder();
@@ -151,8 +153,8 @@ describe('10,000 published posts on a real SQLite database', () => {
       if (text.includes('draft-one') || text.includes('blog/post-1<')) leaked = true;
       tail = text;
     }
-    // Flat memory: output arrives in many small parts, never as one buffered document. A gc-enabled RSS
-    // measurement (< 5 MB) is listed under Deferred because RSS is not stable inside the vitest worker.
+    // Flat memory: output arrives in many small parts, never as one buffered document. The RSS bound
+    // is asserted in the --expose-gc case below.
     expect(reads).toBeGreaterThanOrEqual(15);
     expect(maxPart).toBeLessThan(200 * 1024);
     expect(dec.decode(head.value)).toContain('<urlset');
@@ -160,5 +162,32 @@ describe('10,000 published posts on a real SQLite database', () => {
     expect(sawHome).toBe(true);
     expect(leaked).toBe(false);
     expect(urls).toBe(summary.total);
+  });
+
+  // Requirement 12.7: RSS delta under 5 MB across the full 10,000-URL stream. RSS is only meaningful
+  // after forced collections, so this runs when the worker has --expose-gc
+  // (NODE_OPTIONS=--expose-gc pnpm --filter cms test tests/features_seo_sitemap.test.ts).
+  const gc = (globalThis as { gc?: () => void }).gc;
+  it.skipIf(typeof gc !== 'function')('keeps the RSS delta under 5 MB while streaming 10,000 URLs (--expose-gc)', async () => {
+    const summary = await getSitemapChunkSummary({ payload: h.payload, chunkSize: 10000 });
+    // Warm up so module, JIT and statement caches are already allocated.
+    await readAll(await createSitemapStream({ payload: h.payload, siteUrl: 'https://acme.test', chunkSize: 10000, summary, chunk: 1 }));
+    gc!();
+    gc!();
+    const baseline = process.memoryUsage().rss;
+    let peak = baseline;
+    const reader = (await createSitemapStream({ payload: h.payload, siteUrl: 'https://acme.test', chunkSize: 10000, summary, chunk: 1 })).getReader();
+    let urls = 0;
+    const dec = new TextDecoder();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      urls += (dec.decode(value).match(/<url>/g) ?? []).length;
+      peak = Math.max(peak, process.memoryUsage().rss);
+    }
+    gc!();
+    peak = Math.max(peak, process.memoryUsage().rss);
+    expect(urls).toBe(summary.total);
+    expect(peak - baseline).toBeLessThan(5 * 1024 * 1024);
   });
 });
