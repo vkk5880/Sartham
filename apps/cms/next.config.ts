@@ -19,7 +19,20 @@ const nextConfig: NextConfig = {
       './node_modules/quickjs-emscripten/dist/*.wasm',
       '../../node_modules/.pnpm/@jitl+quickjs-wasmfile-release-sync@*/node_modules/@jitl/quickjs-wasmfile-release-sync/dist/*.wasm',
       '../../packages/sandbox/dist/*.wasm',
+      // `/api/runtime/sandbox-shim/[pkg]` reads React's production CommonJS builds from disk.
+      './node_modules/react/cjs/react.production.js',
+      './node_modules/react/cjs/react-jsx-runtime.production.js',
+      './node_modules/react-dom/cjs/react-dom.production.js',
+      './node_modules/react-dom/cjs/react-dom-client.production.js',
+      '../../node_modules/.pnpm/scheduler@*/node_modules/scheduler/cjs/scheduler.production.js',
     ],
+  },
+  // The sandbox shim route takes one segment, so the two nested React specifiers are rewritten onto it.
+  async rewrites() {
+    return [
+      { source: '/api/runtime/sandbox-shim/react/jsx-runtime', destination: '/api/runtime/sandbox-shim/react-jsx-runtime' },
+      { source: '/api/runtime/sandbox-shim/react-dom/client', destination: '/api/runtime/sandbox-shim/react-dom-client' },
+    ];
   },
   experimental: {
     serverActions: {
