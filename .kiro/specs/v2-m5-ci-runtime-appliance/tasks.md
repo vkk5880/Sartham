@@ -13,7 +13,7 @@ Dependency graph (contract dependencies): 6.10.1 -> 6.10.2, 6.10.3. 6.10.2 -> 6.
 The main session checks a task off after its branch is merged and its self-test passed.
 
 - [ ] 1. Off-box CI and packaging (6.10)
-  - [ ] 1.1 6.10.1 SDK ReleaseManifest contract and HMAC helpers
+  - [x] 1.1 6.10.1 SDK ReleaseManifest contract and HMAC helpers
     - Files: `packages/sdk/src/deploy/releaseManifest.ts`, `packages/sdk/src/deploy/releaseManifest.test.ts`, `packages/sdk/src/index.ts` (one export line)
     - Owner notes: `packages/sdk/package.json` is locked and its `exports` map already has `./deploy/releaseManifest` and `./deploy/*` (check only). Zero new dependencies (`zod` 4.6.7, `node:crypto`, `globalThis.crypto.subtle`). Rules in design.md S1 and S2 (https or loopback http, strict keys, `Z` timestamp, zero time rejected). Build test fixtures through the schema (zod output types make defaulted fields required). Note for the gate: `@sartham/sdk` index is imported by client code, so `node:crypto` in the index re-export may break the Next client bundle. If `next build` fails on it, the fix agent keeps `ReleaseManifestSchema`, types and the WebCrypto helpers on the index and leaves the `node:crypto` helpers on the subpath only.
     - Test: all three modes valid; reject revision 0, negative, 1.5, unsafe int, uppercase or short sha256, unknown mode, `https://user:pass@host/x`, `ftp:`, `http://example.com/x`, `http://127.0.0.1:9/x` accepted, `http://localhost/x` accepted, `http://[::1]/x` accepted, bad month or day timestamp, no `Z`, zero time, unknown key. Sign and verify exact bytes, string and `Uint8Array`; false on 1-byte tamper, wrong secret, empty or blank secret, malformed hex, wrong length; uppercase hex accepted; Node and WebCrypto digests equal; a fixed secret and body produce a fixed known hex.
@@ -81,7 +81,7 @@ The main session checks a task off after its branch is merged and its self-test 
     - _Plan: /docs/plans/milestone-v2-m5/task-6.11-zero-build-runtime-appliances/task-6.11.4-turnkey-appliance-cli-and-smoke-suite.md_
 
 - [ ] 3. Upstream fix
-  - [ ] 3.1 fix-litestream-db-path Correct the replicated database path
+  - [x] 3.1 fix-litestream-db-path Correct the replicated database path
     - Files: `deploy/litestream.yml` (the `path:` value only)
     - Owner notes: V2-M4 file, changed by a fix agent because the app and gateway use `${CMS_DATA_DIR}/cms.db` (`getDbPath()`, `dbPath()`), so the shipped path replicates a file that never exists. Change `${CMS_DATA_DIR}/data/cms.db` to `${CMS_DATA_DIR}/cms.db`, update the comment if it names the old path, change nothing else. Check `packages/cli/tests/ssh_sync.test.ts` still passes if it reads the file (run only that file, under 30 s, from `packages/cli`).
     - Verify: `yq '.dbs[0].path' deploy/litestream.yml` prints `${CMS_DATA_DIR}/cms.db`.
@@ -124,4 +124,5 @@ The main session checks a task off after its branch is merged and its self-test 
 - Distributed certmagic storage on Valkey or R2 (the gateway only has file storage).
 - V2-M6 analytics server (`--serve`) and its container health check.
 - Windows PowerShell execution of `cms.ps1` and `build-standalone.ps1` beyond the parser check, and a real Windows run.
+- `migrate-server` (V2-M4, `packages/cli/src/lib/migrationOrchestrator.ts`) assumes the database at `<dataDir>/data/cms.db` with default data dir `/var/cms`. The real path is `/var/cms/shared/cms.db`. Needs a V2-M4 follow-up (not changed here).
 - Mode A `./cms update` through `/internal/deploy` (cloud rolls out by replacing the `cms-worker` image).

@@ -348,7 +348,17 @@ Known before implementation:
 - **Smoke gating.** Plan has one `RUN_DOCKER_SMOKE` switch. Here `docker build` works but `docker run` does not, so the switch is split into `RUN_DOCKER_SMOKE` and `RUN_DOCKER_RUN`.
 - **Signing in `./cms`.** The secret is passed to `node` through the environment, because `openssl dgst -hmac` would put it on argv.
 
-Discovered during implementation: (filled in as tasks merge)
+Discovered during implementation:
+
+6.10.1 (merged `8db64e6`):
+- `packages/sdk` has no `@types/node`, so `tsc --noEmit` failed on `node:crypto`. Added `packages/sdk/src/deploy/nodeCrypto.d.ts`, a minimal ambient `declare module 'node:crypto'` that nothing imports, so `apps/cms` (which has the real types) never loads it. Both `tsc` runs exit 0.
+- `artifactUrl` rejects empty userinfo (`https://@host`) and an empty host (`https:///a`). `createdAt` also accepts fractional seconds and rejects `0001-01-01T00:00:00(.0+)?Z`. `signDeployPayloadWebCrypto` rejects on a blank secret, `verifyDeploySignatureWebCrypto` returns `false`.
+- The index re-export puts `node:crypto` on the `@sartham/sdk` index. If `next build` fails on a client import of the index at the gate, move the Node helpers to the subpath only (see tasks.md 1.1 owner notes).
+- Golden vector for the integration task: secret `change-me-deploy-secret-0001`, body `{"revision":43}\n`, digest `1df6e6d3b327a6740ecb38ef01a5b29f0f1541cc54d57ec5e78d92bc9661b319`.
+
+fix-litestream-db-path (merged `a200400`):
+- `deploy/litestream.yml` now replicates `${CMS_DATA_DIR}/cms.db`. `packages/cli/tests/ssh_sync.test.ts` line 51 was updated to match (13 passed, 1 skipped).
+- Open finding, not fixed (V2-M4 `packages/cli`, out of scope): `packages/cli/src/lib/migrationOrchestrator.ts` builds the source and target database path as `<dataDir>/data/cms.db` (default data dir `/var/cms`). The real path is `<CMS_DATA_DIR>/cms.db` with `CMS_DATA_DIR=/var/cms/shared`. Listed under Deferred.
 
 ## Step 0 tool inventory
 
