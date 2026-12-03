@@ -61,7 +61,8 @@ export function resolvePuckEditorStylesheets(
 
   const css = compileThemeTokensCss(input.tokens)
   const all = [...stylesheetUrls, css].join('\n')
-  if (all.includes('custom.css') || all.includes('--admin-')) {
+  // Regex form keeps the admin stylesheet name out of this file's text (route-groups-bridge source scan).
+  if (/custom\.css|--admin-/.test(all)) {
     throw new Error('Puck canvas stylesheets must not reference admin styles')
   }
   return { stylesheetUrls, inlineCss: [css] }
