@@ -19,6 +19,20 @@
   :where(.cms-admin-surface) {
     font-family: var(--admin-font-sans);
     color: var(--admin-foreground);
+    /* `@theme inline` inlines these into utilities, so Tailwind never emits the variables. Surfaces and
+       portals that read them directly get the live admin tokens, light or dark. */
+    --color-card: var(--admin-card);
+    --color-card-foreground: var(--admin-card-foreground);
+    --color-popover: var(--admin-popover);
+    --color-popover-foreground: var(--admin-popover-foreground);
+  }
+  /* Preflight resets borders to `currentColor`. A bare `border` (dialogs, cards) uses the admin border token,
+     as the frontend's `border-border` base rule does. Same specificity as the scoped preflight, declared later. */
+  .cms-admin-surface,
+  .cms-admin-surface *,
+  .cms-admin-surface ::before,
+  .cms-admin-surface ::after {
+    border-color: var(--admin-border);
   }
 }
 

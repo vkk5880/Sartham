@@ -57,6 +57,45 @@ export function createCmsPuckPlugin(options: CreateCmsPuckPluginOptions = {}): P
   })
 }
 
+export interface CmsPuckCanvasStyles {
+  /** Raw CSS for the canvas iframe: the compiled `ThemeTokens` rules. */
+  editorCss: string
+  /** Active Zone 3 theme stylesheet, when a runtime theme is active. */
+  editorStylesheets: string[]
+}
+
+/**
+ * Theme styles for the Puck canvas iframe. Since payload-puck 0.10.2 the canvas no longer inherits the admin
+ * page's CSS, so the tokens must be handed over explicitly. Server-only. Fails closed to `null` when the
+ * `theme-tokens` global is missing or invalid, or the stylesheet resolver rejects the theme.
+ */
+export async function resolveCmsPuckCanvasStyles(): Promise<CmsPuckCanvasStyles | null> {
+  try {
+    const [{ getPayload }, { default: payloadConfig }, { getThemeRegistry }, { resolvePuckEditorStylesheets }, sdk] =
+      await Promise.all([
+        import('payload'),
+        import('@/payload.config'),
+        import('@/lib/themes/registry'),
+        import('@/features/puck/puckThemeStyles'),
+        import('@sartham/sdk/themes'),
+      ])
+    const payload = await getPayload({ config: payloadConfig })
+    const tokens = sdk.parseStoredThemeTokens(await payload.findGlobal({ slug: 'theme-tokens' as never }))
+    if (!tokens) return null
+    const theme = (await getThemeRegistry()).get(tokens.activeThemeSlug)
+    const resolved = resolvePuckEditorStylesheets({
+      activeThemeSlug: tokens.activeThemeSlug,
+      themeVersion: theme?.manifest.version ?? '0.0.0',
+      themeZone: theme?.zone === 'runtime' ? 'runtime' : 'builtin',
+      tokens,
+      gatewayConfigured: Boolean(process.env.GATEWAY_INTERNAL_URL?.trim() || process.env.GO_GATEWAY_URL?.trim()),
+    })
+    return { editorCss: resolved.inlineCss.join('\n'), editorStylesheets: resolved.stylesheetUrls }
+  } catch {
+    return null
+  }
+}
+
 /**
  * Resolves the operator-approved Zone 3 bundle of the active theme for `EsmBlockLoader`.
  * Server-only and cache-pure (no cookies, headers or draftMode). Fails closed to `null`:

@@ -7,6 +7,8 @@ import { getPayload } from 'payload';
 import type { ServerFunctionClient } from 'payload';
 import type { HtmlHTMLAttributes, ReactNode } from 'react';
 import { resolveValidAdminSkin } from '@/collections/Users';
+import { PuckAdminConfigProvider } from '@/components/admin-shell/PuckAdminConfigProvider';
+import { resolveCmsPuckCanvasStyles } from '@/features/puck/plugin';
 import { hasRole } from '@/lib/auth/access';
 import config from '@/payload.config';
 import { importMap } from './admin/importMap.js';
@@ -66,6 +68,10 @@ export default async function PayloadAdminLayout({ children }: LayoutProps) {
     }
   }
 
+  // Only the Puck editor needs the canvas theme styles, so other admin views skip the extra global read.
+  const canvas =
+    authResolved && pathname && underPrefix(pathname, '/admin/puck-editor') ? await resolveCmsPuckCanvasStyles() : null;
+
   return (
     <RootLayout
       config={config}
@@ -73,7 +79,9 @@ export default async function PayloadAdminLayout({ children }: LayoutProps) {
       serverFunction={serverFunction}
       htmlProps={{ 'data-admin-skin': skin, suppressHydrationWarning: true } as HtmlHTMLAttributes<HTMLHtmlElement>}
     >
-      {children}
+      <PuckAdminConfigProvider editorCss={canvas?.editorCss} editorStylesheets={canvas?.editorStylesheets}>
+        {children}
+      </PuckAdminConfigProvider>
     </RootLayout>
   );
 }
