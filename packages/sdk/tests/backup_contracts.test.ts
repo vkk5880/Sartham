@@ -140,6 +140,7 @@ describe('retention, S3 and targets', () => {
     expect(parsed.availableStorageDrivers).toEqual(['local', 's3'])
     expect(BackupScheduleConfigPublicDtoSchema.safeParse({ frequency: 'daily', retention: base.retention }).success).toBe(false)
     expect(BackupScheduleConfigPublicDtoSchema.safeParse({ ...base, secretAccessKey: 'x' }).success).toBe(false)
+    expect(BackupScheduleConfigPublicDtoSchema.safeParse({ ...base, credentialSource: 'env', lastSlotKey: 'daily:2026-01-01' }).success).toBe(true)
     expect(BackupOptionsSchema.parse({}).maxFiles).toBe(50_000)
   })
 

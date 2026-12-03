@@ -258,6 +258,19 @@ export function stopBackupScheduleTimer(): void {
   s.timer = undefined;
 }
 
+/**
+ * Runs the next queued backup job without blocking the caller, so manual backups do not wait for the
+ * timer tick. A no-op under Vitest unless `force` is set. Failures are logged.
+ */
+export function kickBackupJobInBackground(payload: Payload, options: { force?: boolean } = {}): void {
+  if (process.env.VITEST && !options.force) return;
+  setImmediate(() => {
+    void runNextBackupJob({ payload, resolveStorageConfig: (id) => resolveRuntimeStorageConfig(payload, id) }).catch((error) => {
+      console.error(JSON.stringify({ level: 'error', event: 'backup_kick_failed', message: (error as Error)?.message }));
+    });
+  });
+}
+
 /** At most one timer per process. Not started under Vitest unless `force` is set. */
 export function startBackupScheduleTimer(payload: Payload, options: { intervalMs?: number; force?: boolean } = {}): boolean {
   if (process.env.VITEST && !options.force) return false;

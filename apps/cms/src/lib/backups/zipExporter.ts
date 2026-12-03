@@ -18,8 +18,12 @@ import { getUploadsDir } from '@/lib/paths';
 import {
   BACKUP_FILE_MODE,
   BackupPathSecurityError,
+  assertBackupDiskSpace,
   assertSafeBackupPath,
   ensureBackupDirs,
+  DEFAULT_ARCHIVE_OVERHEAD_RATIO,
+  type DiskReservation,
+  type StatfsFn,
   getBackupArchivesDir,
 } from '@/lib/backups/diskPreflight';
 import { getBackupProvider, type BackupProvider } from '@/lib/backups/provider';
@@ -223,6 +227,8 @@ export interface CreateFullBackupArchiveOptions {
   maxFiles?: number;
   signal?: AbortSignal;
   now?: Date;
+  statfsFn?: StatfsFn;
+  headroomBytes?: number;
 }
 
 export interface CreateFullBackupArchiveResult {
@@ -298,7 +304,22 @@ export async function createFullBackupArchive(options: CreateFullBackupArchiveOp
     failed.catch(() => undefined);
     archive.pipe(out);
 
+    let reservation: DiskReservation | undefined;
     try {
+      // The snapshot step reserved its own bytes. The archive needs the snapshot copy, the uploads and zip overhead on top.
+      let uploadsBytes = 0;
+      for (const file of uploads) uploadsBytes += fs.lstatSync(file.absolute).size;
+      const snapshotBytes = fs.statSync(snapshot.snapshotPath).size;
+      reservation = assertBackupDiskSpace({
+        dbBytes: 0,
+        walBytes: 0,
+        snapshotEstimateBytes: snapshotBytes,
+        uploadsBytes,
+        archiveOverheadBytes: Math.ceil((snapshotBytes + uploadsBytes) * DEFAULT_ARCHIVE_OVERHEAD_RATIO),
+        targetDir: archives,
+        statfsFn: options.statfsFn,
+        headroomBytes: options.headroomBytes,
+      });
       const race = <T>(p: Promise<T>) => Promise.race([p, failed]);
       const db = await race(appendFile(archive, snapshot.snapshotPath, databaseFile));
       const assets: BackupManifest['assets'] = [];
@@ -349,6 +370,7 @@ export async function createFullBackupArchive(options: CreateFullBackupArchiveOp
       out.destroy();
       throw error;
     } finally {
+      reservation?.release();
       options.signal?.removeEventListener('abort', onAbort);
       fs.rmSync(partial, { force: true });
       fs.rmSync(snapshot.snapshotPath, { force: true });

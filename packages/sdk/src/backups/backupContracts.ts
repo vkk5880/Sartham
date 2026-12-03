@@ -157,6 +157,8 @@ export const BackupScheduleConfigPublicDtoSchema = z.strictObject({
   availableStorageDrivers: z.array(BackupStorageDriverIdSchema).default(['local', 's3']),
   target: BackupScheduleTargetPublicDtoSchema.optional(),
   hasCredentials: z.boolean(),
+  credentialSource: z.string().optional(),
+  lastSlotKey: z.string().optional(),
   lastRunAt: UtcIsoSchema.optional(),
   nextDueAt: UtcIsoSchema.optional(),
 })
