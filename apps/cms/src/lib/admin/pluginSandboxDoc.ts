@@ -174,7 +174,15 @@ window.addEventListener('message', (event) => {
 });
 
 window.cmsPluginRpc = rpc;
-window.parent.postMessage({ type: 'cms:plugin-ready' }, '*');
+// The frame can finish loading before the admin page hydrates and starts listening, so the ready signal
+// repeats until the host answers. The host accepts exactly one handshake per mount.
+let readyAttempts = 0;
+const announce = () => {
+  if (state.port || readyAttempts++ > 120) { clearInterval(readyTimer); return; }
+  window.parent.postMessage({ type: 'cms:plugin-ready' }, '*');
+};
+const readyTimer = setInterval(announce, 250);
+announce();
 </script>
 </body>
 </html>

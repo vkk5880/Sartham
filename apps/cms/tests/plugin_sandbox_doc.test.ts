@@ -33,6 +33,7 @@ describe('buildPluginSandboxSrcDoc', () => {
     expect(html).toContain(`"react":"${ORIGIN}/api/runtime/sandbox-shim/react"`)
     expect(html).toContain(`"react/jsx-runtime":"${ORIGIN}/api/runtime/sandbox-shim/react/jsx-runtime"`)
     expect(html).toContain("window.parent.postMessage({ type: 'cms:plugin-ready' }, '*')")
+    expect(html).toContain('setInterval(announce, 250)')
     expect(html).not.toMatch(/__CMS_REACT_HOST__|document\.cookie/)
     expect(html).toContain(`"assetBase":"${ORIGIN}/api/runtime/plugins/demo-plugin/dist/"`)
   })
