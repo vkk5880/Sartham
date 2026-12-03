@@ -13,7 +13,10 @@ APP_DIR="${APP_DIR:-/app}"
 
 CMS_DATA_DIR="${CMS_DATA_DIR:-/var/cms/shared}"
 CMS_BASE_DIR="${CMS_BASE_DIR:-/var/cms}"
-CMS_SERVER_JS="${CMS_SERVER_JS:-/var/cms/current/apps/cms/server.js}"
+# Worker mode resolves the script itself when CMS_SERVER_JS is not set (see resolve_worker_server_js);
+# this default is the baked bundle path of the runtime image.
+CMS_SERVER_JS_EXPLICIT="${CMS_SERVER_JS:-}"
+CMS_SERVER_JS="${CMS_SERVER_JS:-/app/apps/cms/server.js}"
 CMS_WORKER_CMD="${CMS_WORKER_CMD:-node apps/cms/server.js}"
 DB_DRIVER="${DB_DRIVER:-sqlite}"
 LITESTREAM_CONFIG="${LITESTREAM_CONFIG:-/etc/litestream.yml}"
@@ -227,6 +230,21 @@ run_gateway_mode() {
   exit "$gw_status"
 }
 
+# Workers are stateless replicas: they never seed releases or create links (the gateway container owns
+# CMS_BASE_DIR). An explicit CMS_SERVER_JS wins; otherwise prefer the current release, then the baked bundle.
+resolve_worker_server_js() {
+  if [[ -n "$CMS_SERVER_JS_EXPLICIT" ]]; then
+    CMS_SERVER_JS="$CMS_SERVER_JS_EXPLICIT"
+  elif [[ -f "$CMS_BASE_DIR/current/apps/cms/server.js" ]]; then
+    CMS_SERVER_JS="$CMS_BASE_DIR/current/apps/cms/server.js"
+  elif [[ -f "$APP_DIR/apps/cms/server.js" ]]; then
+    CMS_SERVER_JS="$APP_DIR/apps/cms/server.js"
+  else
+    die 66 "no CMS entry point found (looked in $CMS_BASE_DIR/current and $APP_DIR)"
+  fi
+  export CMS_SERVER_JS
+}
+
 mode="${1-gateway}"
 if [[ -z "$mode" ]]; then
   die 64 "empty mode and no command"
@@ -238,6 +256,7 @@ case "$mode" in
     ;;
   worker)
     load_file_secrets
+    resolve_worker_server_js
     log "starting worker: ${CMS_SERVER_JS}"
     exec "$NODE_BIN" "$CMS_SERVER_JS"
     ;;
