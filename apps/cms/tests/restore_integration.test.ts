@@ -5,8 +5,8 @@
  * quiesce, pre-restore safety snapshot, DB and uploads swap, rollback) -> purgeGateway version_bump.
  *
  * Notes:
- * - Row state after a restore is read through a FRESH libsql connection on the db file. The live Payload connection keeps
- *   pointing at the pre-restore inode (see the report of this task), so `payload.find` is not used after the swap.
+ * - Row state after a restore is read through a FRESH libsql connection on the db file.
+ *   (the running adapter reconnects after a successful swap, and the success test also checks `payload.find`).
  * - The known V1 quiesce.ts leak (active writer count can stay at 1 after a Local API write) is neutralised with
  *   `resetLifecycleState()` before each restore. No test asserts `getActiveWritersCount() === 0`.
  * - Only `purgeGateway` is stubbed (no gateway exists). Nothing else is mocked except the `next/*` request context.
@@ -397,6 +397,13 @@ describe('POST /api/admin/backups/restore on a real Payload instance', () => {
     expect(res.body.restoredMediaCount).toBe(Object.keys(backupUploads).length);
     expect(leftovers()).toEqual([]);
     expect(isQuiescing()).toBe(false);
+
+    // The live Payload connection was reopened: reads see the backup rows and the audit row sits in the restored file.
+    const liveDocs = (await h.payload.find({ collection: 'posts', overrideAccess: true, limit: 50 })).docs.map((d: any) => d.title).sort();
+    expect(liveDocs).toEqual(backupTitles);
+    expect(res.body.result.dbReopened).toBe(true);
+    const audit = await h.payload.find({ collection: 'audit-logs', where: { action: { equals: 'backup.restore' } }, overrideAccess: true, limit: 5 });
+    expect(audit.docs.some((d: any) => d.documentId === archiveName)).toBe(true);
 
     // The pre-restore safety snapshot is new, relative, and holds the pre-restore (mutated) state.
     expect(res.body.safetySnapshotPath).toMatch(/^snapshots\/pre-restore-[A-Za-z0-9._-]+\.zip$/);

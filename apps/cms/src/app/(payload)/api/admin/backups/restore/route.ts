@@ -17,6 +17,37 @@ const SAFE_SNAPSHOT_PATH = /^snapshots\/[A-Za-z0-9._-]{1,200}$/;
 const rateHits = new Map<string, number[]>();
 let restoreRunning = false;
 
+interface ReopenableSqliteAdapter {
+  client?: { close(): void };
+  push?: boolean;
+  connect(options?: unknown): Promise<void>;
+}
+
+/**
+ * Drop the cached libSQL client and connect again, so the adapter follows the swapped database file.
+ * `destroy()` is not used: it also clears the schema and tables. `connect()` rebuilds drizzle from the retained schema.
+ * Postgres adapters have no libSQL `client`, so they get no reopen. Schema push is turned off for the reconnect so the restored data is never altered.
+ */
+function createSqliteReopen(payload: { db: unknown }): (() => Promise<void>) | undefined {
+  const adapter = payload.db as ReopenableSqliteAdapter;
+  if (!adapter?.client || typeof adapter.connect !== 'function') return undefined;
+  return async () => {
+    const previousPush = adapter.push;
+    try {
+      try {
+        adapter.client?.close();
+      } catch {
+        // The old handle is unlinked anyway.
+      }
+      adapter.client = undefined;
+      adapter.push = false;
+      await adapter.connect({ hotReload: true });
+    } finally {
+      adapter.push = previousPush;
+    }
+  };
+}
+
 /** Test and reload helper. */
 export function resetAdminBackupRestoreRateLimits(): void {
   rateHits.clear();
@@ -139,6 +170,7 @@ export async function POST(req: Request): Promise<NextResponse> {
         createPreRestoreSnapshot: body.createPreRestoreSnapshot ?? true,
         allowUnverified: body.allowUnverified ?? false,
         payload,
+        reopenDb: createSqliteReopen(payload),
         actorId: user.id,
         ipAddress: clientIp(req),
       });
