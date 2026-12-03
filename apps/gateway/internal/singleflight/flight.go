@@ -23,6 +23,10 @@ const (
 	DefaultLeaderTimeout = 15 * time.Second
 	DefaultMicroTTL      = 2 * time.Second
 	DefaultFallbackTTL   = 60 * time.Second
+	// DefaultOversizeTTL is how long a key whose origin response exceeded MaxRespBytes skips coalescing.
+	DefaultOversizeTTL = 30 * time.Second
+	// DefaultMaxBypass bounds concurrent origin loads for oversize keys.
+	DefaultMaxBypass = 32
 )
 
 // Errors.
@@ -68,13 +72,22 @@ type Request struct {
 
 // Config tunes a RequestCoalescer.
 type Config struct {
-	MicroTTL      time.Duration
+	// MicroTTL caps the TTL of query paths. nil uses DefaultMicroTTL; a pointer to 0 (or less)
+	// disables the micro-TTL, so query paths are never cached. Use Duration to build one.
+	MicroTTL      *time.Duration
 	FallbackTTL   time.Duration
 	MaxKeys       int
 	MaxWaiters    int
 	MaxRespBytes  int
 	LeaderTimeout time.Duration
+	// OversizeTTL is how long a key stays on the bypass list after an oversize origin response.
+	OversizeTTL time.Duration
+	// MaxBypass bounds concurrent origin loads for keys on the oversize bypass list.
+	MaxBypass int
 }
+
+// Duration returns a pointer to d for Config.MicroTTL.
+func Duration(d time.Duration) *time.Duration { return &d }
 
 // ResolveTTL returns min(base, micro) for query paths and base otherwise. A
 // zero result means bypass and is never treated as infinite.
@@ -121,6 +134,7 @@ func originMaxAge(h http.Header) time.Duration {
 }
 
 type flight struct {
+	oversize  bool
 	done      chan struct{}
 	waiters   int
 	resp      *cache.CachedResponse
@@ -133,8 +147,13 @@ type RequestCoalescer struct {
 	cache *cache.TwoTierCache
 	cfg   Config
 
+	microTTL time.Duration
+
 	mu      sync.Mutex
 	flights map[string]*flight
+	// oversize holds keys whose origin response was too large to coalesce, with their expiry.
+	oversize  map[string]time.Time
+	bypassSem chan struct{}
 }
 
 // NewRequestCoalescer applies defaults to cfg.
@@ -145,8 +164,18 @@ func NewRequestCoalescer(c *cache.TwoTierCache, cfg Config) *RequestCoalescer {
 	if cfg.MaxKeys <= 0 {
 		cfg.MaxKeys = DefaultMaxKeys
 	}
-	if cfg.MicroTTL == 0 {
-		cfg.MicroTTL = DefaultMicroTTL
+	micro := DefaultMicroTTL
+	if cfg.MicroTTL != nil {
+		micro = *cfg.MicroTTL
+	}
+	if micro < 0 {
+		micro = 0
+	}
+	if cfg.OversizeTTL <= 0 {
+		cfg.OversizeTTL = DefaultOversizeTTL
+	}
+	if cfg.MaxBypass <= 0 {
+		cfg.MaxBypass = DefaultMaxBypass
 	}
 	if cfg.MaxWaiters <= 0 {
 		cfg.MaxWaiters = DefaultMaxWaiters
@@ -157,7 +186,10 @@ func NewRequestCoalescer(c *cache.TwoTierCache, cfg Config) *RequestCoalescer {
 	if cfg.LeaderTimeout <= 0 {
 		cfg.LeaderTimeout = DefaultLeaderTimeout
 	}
-	return &RequestCoalescer{cache: c, cfg: cfg, flights: map[string]*flight{}}
+	return &RequestCoalescer{
+		cache: c, cfg: cfg, microTTL: micro, flights: map[string]*flight{},
+		oversize: map[string]time.Time{}, bypassSem: make(chan struct{}, cfg.MaxBypass),
+	}
 }
 
 // ResolveRequestTTL picks the base TTL (route, then the origin's max-age, then
@@ -171,7 +203,7 @@ func (rc *RequestCoalescer) ResolveRequestTTL(routeTTL time.Duration, origin htt
 			base = rc.cfg.FallbackTTL
 		}
 	}
-	return ResolveTTL(base, hasQuery, rc.cfg.MicroTTL)
+	return ResolveTTL(base, hasQuery, rc.microTTL)
 }
 
 func (rc *RequestCoalescer) cacheable(r *cache.CachedResponse) bool {
@@ -204,6 +236,12 @@ func (rc *RequestCoalescer) ExecuteWithPolicy(ctx context.Context, req Request, 
 		return Outcome{Resp: hit.Resp, Source: SourceCache, Stale: hit.Stale}, nil
 	}
 
+	if rc.isOversize(req.Key) {
+		// A recent origin response for this key was too large to coalesce: skip the flight and run a
+		// bounded, independent load so repeated requests do not queue up MaxWaiters origin fetches.
+		return rc.boundedBypass(ctx, loader)
+	}
+
 	f, leader, err := rc.join(req.Key)
 	if err != nil {
 		return Outcome{}, err
@@ -226,6 +264,54 @@ func (rc *RequestCoalescer) ExecuteWithPolicy(ctx context.Context, req Request, 
 	// leader keeps its own, every waiter runs an independent origin request.
 	if leader {
 		return Outcome{Resp: f.resp, Source: SourceLeader}, nil
+	}
+	if f.oversize {
+		// Waiters that joined before the size was known are held to the same bypass bound.
+		return rc.boundedBypass(ctx, loader)
+	}
+	resp, err := loader(ctx)
+	return Outcome{Resp: resp, Source: SourceBypass}, err
+}
+
+func (rc *RequestCoalescer) isOversize(key string) bool {
+	rc.mu.Lock()
+	defer rc.mu.Unlock()
+	exp, ok := rc.oversize[key]
+	if !ok {
+		return false
+	}
+	if time.Now().After(exp) {
+		delete(rc.oversize, key)
+		return false
+	}
+	return true
+}
+
+// markOversize records key on the bypass list. Expired entries are dropped first and the list
+// never grows past MaxKeys, so it cannot be used to exhaust memory.
+func (rc *RequestCoalescer) markOversize(key string) {
+	now := time.Now()
+	rc.mu.Lock()
+	defer rc.mu.Unlock()
+	if len(rc.oversize) >= rc.cfg.MaxKeys {
+		for k, exp := range rc.oversize {
+			if now.After(exp) {
+				delete(rc.oversize, k)
+			}
+		}
+		if len(rc.oversize) >= rc.cfg.MaxKeys {
+			return
+		}
+	}
+	rc.oversize[key] = now.Add(rc.cfg.OversizeTTL)
+}
+
+func (rc *RequestCoalescer) boundedBypass(ctx context.Context, loader LoaderFunc) (Outcome, error) {
+	select {
+	case rc.bypassSem <- struct{}{}:
+		defer func() { <-rc.bypassSem }()
+	case <-ctx.Done():
+		return Outcome{}, ctx.Err()
 	}
 	resp, err := loader(ctx)
 	return Outcome{Resp: resp, Source: SourceBypass}, err
@@ -276,8 +362,11 @@ func (rc *RequestCoalescer) lead(callerCtx context.Context, req Request, f *flig
 		f.err = errors.New("singleflight: loader returned no response")
 	case len(resp.Body) > rc.cfg.MaxRespBytes:
 		// Too large to fan out or store: the leader keeps its response and
-		// each waiter runs its own origin request (bypass).
+		// each waiter runs its own origin request, bounded by bypassSem. The key
+		// skips coalescing for OversizeTTL so later requests do not repeat the herd.
 		f.resp = resp
+		f.oversize = true
+		rc.markOversize(req.Key)
 	default:
 		f.resp = resp
 		f.cacheable = rc.cacheable(resp)
