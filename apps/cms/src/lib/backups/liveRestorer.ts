@@ -114,6 +114,11 @@ export interface LiveRestoreInput {
   ipAddress?: string;
   auditLogger?: (entry: LiveRestoreAuditEntry) => Promise<void> | void;
   purgeGatewayFn?: typeof purgeGateway;
+  /**
+   * Called once after a successful swap, before the gateway purge and the audit write. The running process must drop
+   * and recreate its SQLite connection here: the old handle still points at the unlinked pre-restore inode.
+   */
+  reopenDb?: () => Promise<void> | void;
   sqliteClientFactory?: (url: string) => SqliteClientLike;
   pgClientFactory?: PostgresClientFactoryFn;
   spawnFn?: SpawnPgProcessFn;
@@ -142,6 +147,8 @@ export interface LiveRestoreResult {
   restoredAssetsCount: number;
   tableRowCounts: Record<string, number>;
   gatewayPurged: boolean;
+  /** False when no `reopenDb` was given or it failed. */
+  dbReopened: boolean;
   auditLogged: boolean;
   durationMs: number;
 }
@@ -593,8 +600,17 @@ export async function executeLiveBackupRestore(input: LiveRestoreInput): Promise
     if (workDir) fs.rmSync(workDir, { recursive: true, force: true });
   }
 
-  // 8. Post-restore: cache purge and audit. Neither undoes the restore.
+  // 8. Post-restore: reconnect, cache purge and audit. None of them undoes the restore.
   const safetyFilename = safetyZip ? path.basename(safetyZip) : null;
+  let dbReopened = false;
+  if (input.reopenDb) {
+    try {
+      await input.reopenDb();
+      dbReopened = true;
+    } catch {
+      dbReopened = false;
+    }
+  }
   let gatewayPurged = false;
   try {
     const purged = await (input.purgeGatewayFn ?? purgeGateway)({
@@ -656,6 +672,7 @@ export async function executeLiveBackupRestore(input: LiveRestoreInput): Promise
     restoredAssetsCount: mediaCount,
     tableRowCounts,
     gatewayPurged,
+    dbReopened,
     auditLogged,
     durationMs,
   };

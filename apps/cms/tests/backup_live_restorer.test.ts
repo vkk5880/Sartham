@@ -239,6 +239,36 @@ describe('executeLiveBackupRestore', () => {
     expect((create.mock.calls[0] as unknown[])[0]).toMatchObject({ collection: 'audit-logs', data: { action: 'backup.restore', documentId: archiveName, diffJson: { kind: 'backup.restore' } }, context: { auditAction: 'backup.restore' } });
   });
 
+  it('calls reopenDb after the swap and before the purge and audit steps', async () => {
+    await mutateLive();
+    const order: string[] = [];
+    const reopenDb = vi.fn(async () => {
+      order.push(`reopen:${(await titles()).join(',')}`);
+    });
+    const purge = vi.fn(async () => {
+      order.push('purge');
+      return { ok: true, mode: 'version_bump' as const };
+    });
+    const auditLogger = vi.fn(() => {
+      order.push('audit');
+    });
+    const result = await executeLiveBackupRestore(newInput({ archive: archiveName, reopenDb, purgeGatewayFn: purge as never, auditLogger }));
+    expect(reopenDb).toHaveBeenCalledTimes(1);
+    expect(order).toEqual([`reopen:${backupTitles.join(',')}`, 'purge', 'audit']);
+    expect(result.dbReopened).toBe(true);
+  });
+
+  it('keeps the restore and still purges and audits when reopenDb throws', async () => {
+    await mutateLive();
+    const purge = vi.fn(async () => ({ ok: true, mode: 'version_bump' as const }));
+    const auditLogger = vi.fn();
+    const result = await executeLiveBackupRestore(newInput({ archive: archiveName, reopenDb: async () => { throw new Error('reopen failed'); }, purgeGatewayFn: purge as never, auditLogger }));
+    expect(result.dbReopened).toBe(false);
+    expect(purge).toHaveBeenCalledTimes(1);
+    expect(auditLogger).toHaveBeenCalledTimes(1);
+    expect(await titles()).toEqual(backupTitles);
+  });
+
   it('rejects a tampered archive with a catalog checksum mismatch and changes nothing', async () => {
     await mutateLive();
     const before = await snapshotLive();
