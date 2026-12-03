@@ -15,6 +15,7 @@ import {
 import { createServer, type IncomingMessage, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
+import { gunzipSync } from 'node:zlib'
 import { delimiter, dirname, join, resolve } from 'node:path'
 import { after, describe, it } from 'node:test'
 import { fileURLToPath } from 'node:url'
@@ -485,6 +486,124 @@ describe('./cms CLI (always run)', () => {
   })
 })
 
+/** Default of `ARG NODE_IMAGE` in the runtime Dockerfile: the base of the final `runtime` stage. */
+function runtimeBaseImage(): string {
+  const text = readFileSync(join(repoRoot, 'deploy', 'Dockerfile.runtime'), 'utf8')
+  const match = /^ARG NODE_IMAGE=(\S+)\s*$/m.exec(text)
+  assert.ok(match?.[1], 'ARG NODE_IMAGE default not found in deploy/Dockerfile.runtime')
+  return match[1]
+}
+
+function imageHistory(image: string): string[] {
+  const res = spawnSync('docker', ['history', '--no-trunc', '--format', '{{.CreatedBy}}', image], {
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+  })
+  assert.equal(res.status, 0, res.stderr)
+  return res.stdout.split('\n').filter((line) => line.trim() !== '')
+}
+
+interface FsEntry {
+  type: string
+  uid: number
+}
+
+/** Iterates the entries of a (possibly gzipped) layer tar, honouring GNU long names and pax paths. */
+function readLayerEntries(file: string): Array<{ path: string; type: string; uid: number }> {
+  let data = readFileSync(file)
+  if (data[0] === 0x1f && data[1] === 0x8b) data = gunzipSync(data)
+  const out: Array<{ path: string; type: string; uid: number }> = []
+  const str = (buf: Buffer) => {
+    const end = buf.indexOf(0)
+    return buf.subarray(0, end === -1 ? buf.length : end).toString('utf8')
+  }
+  const num = (buf: Buffer) => {
+    if (buf[0] !== undefined && (buf[0] & 0x80) !== 0) return buf.readUIntBE(buf.length - 6, 6)
+    const text = str(buf).trim()
+    return text === '' ? 0 : Number.parseInt(text, 8)
+  }
+  let offset = 0
+  let longName: string | null = null
+  let paxPath: string | null = null
+  let paxUid: number | null = null
+  while (offset + 512 <= data.length) {
+    const header = data.subarray(offset, offset + 512)
+    if (header.every((b) => b === 0)) break
+    const size = num(header.subarray(124, 136))
+    const type = String.fromCharCode(header[156] ?? 0x30).replace('\0', '0')
+    const body = data.subarray(offset + 512, offset + 512 + size)
+    offset += 512 + Math.ceil(size / 512) * 512
+    if (type === 'L') {
+      longName = str(body)
+      continue
+    }
+    if (type === 'x') {
+      for (const record of body.toString('utf8').split('\n')) {
+        const eq = record.indexOf('=')
+        const space = record.indexOf(' ')
+        if (eq === -1 || space === -1) continue
+        const key = record.slice(space + 1, eq)
+        const value = record.slice(eq + 1)
+        if (key === 'path') paxPath = value
+        if (key === 'uid') paxUid = Number(value)
+      }
+      continue
+    }
+    if (type === 'g' || type === 'K') continue
+    const prefix = str(header.subarray(345, 500))
+    const name = paxPath ?? longName ?? (prefix ? `${prefix}/${str(header.subarray(0, 100))}` : str(header.subarray(0, 100)))
+    const uid = paxUid ?? num(header.subarray(108, 116))
+    longName = null
+    paxPath = null
+    paxUid = null
+    const path = name.replace(/^(\.\/|\/)+/, '').replace(/\/+$/, '')
+    if (path !== '' && path !== '.') out.push({ path, type, uid })
+  }
+  return out
+}
+
+/**
+ * Builds the merged filesystem of an image without running it: `docker image save`, then apply
+ * the manifest layers in order, with `.wh.<name>` deleting from lower layers and `.wh..wh..opq`
+ * making a directory opaque.
+ */
+function imageFilesystem(image: string, workDir: string): Map<string, FsEntry> {
+  const archive = join(workDir, 'img.tar')
+  const save = spawnSync('docker', ['image', 'save', image, '-o', archive], { encoding: 'utf8' })
+  assert.equal(save.status, 0, save.stderr)
+  const extracted = join(workDir, 'img')
+  mkdirSync(extracted)
+  const untar = spawnSync('tar', ['-xf', archive, '-C', extracted], { encoding: 'utf8' })
+  assert.equal(untar.status, 0, untar.stderr)
+  rmSync(archive, { force: true })
+  const manifest = JSON.parse(readFileSync(join(extracted, 'manifest.json'), 'utf8')) as Array<{ Layers: string[] }>
+  const layers = manifest[0]?.Layers ?? []
+  assert.ok(layers.length > 0, 'manifest.json lists no layers')
+  const fs = new Map<string, FsEntry>()
+  const removeTree = (path: string) => {
+    for (const key of [...fs.keys()]) if (key === path || key.startsWith(`${path}/`)) fs.delete(key)
+  }
+  for (const layer of layers) {
+    const entries = readLayerEntries(join(extracted, layer))
+    for (const { path } of entries) {
+      const slash = path.lastIndexOf('/')
+      const dir = slash === -1 ? '' : path.slice(0, slash)
+      const base = path.slice(slash + 1)
+      if (base === '.wh..wh..opq') {
+        for (const key of [...fs.keys()]) if (dir === '' || key.startsWith(`${dir}/`)) fs.delete(key)
+      } else if (base.startsWith('.wh.')) {
+        removeTree(dir === '' ? base.slice(4) : `${dir}/${base.slice(4)}`)
+      }
+    }
+    for (const { path, type, uid } of entries) {
+      if (path.slice(path.lastIndexOf('/') + 1).startsWith('.wh.')) continue
+      fs.set(path, { type, uid })
+    }
+  }
+  rmSync(extracted, { recursive: true, force: true })
+  return fs
+}
+
 const dockerSmoke = process.env.RUN_DOCKER_SMOKE === '1'
 const dockerRun = process.env.RUN_DOCKER_RUN === '1'
 const benchmarks = Boolean(process.env.RUN_BENCHMARKS)
@@ -523,11 +642,53 @@ describe('runtime image hygiene (RUN_DOCKER_SMOKE=1, build and inspect only)', (
     assert.ok((config.Healthcheck?.Test ?? []).length > 0)
   })
 
-  it('has no pnpm, tsc, next or gcc in its history', { skip: skipReason }, () => {
+  it('has no pnpm, tsc, next or gcc in the runtime stage history', { skip: skipReason }, () => {
     assert.ok(built, 'image was not built')
-    const res = spawnSync('docker', ['history', '--no-trunc', '--format', '{{.CreatedBy}}', tag], { encoding: 'utf8' })
-    assert.equal(res.status, 0, res.stderr)
-    assert.ok(!/\b(pnpm|tsc|gcc|g\+\+|next build)\b|@tailwindcss\/cli/.test(res.stdout))
+    const ours = imageHistory(tag)
+    const base = imageHistory(runtimeBaseImage())
+    // The base image's own entries (it compiles with .build-deps and deletes them) are its business;
+    // only the entries the `runtime` stage added on top of it are checked.
+    assert.ok(ours.length > base.length, 'runtime image has no layers of its own')
+    assert.deepEqual(ours.slice(ours.length - base.length), base, 'runtime image history does not end with the base image history')
+    const added = ours.slice(0, ours.length - base.length)
+    const tools = /(^|[^\w-])(pnpm|tsc|gcc|g\+\+)(?![\w+-])|next build|go build|npm install|@tailwindcss\/cli/
+    for (const entry of added) assert.ok(!tools.test(entry), `build tool in runtime history: ${entry}`)
+    const strip = added.find((entry) => /\brm -rf\b/.test(entry) && entry.includes('/usr/local/lib/node_modules'))
+    assert.ok(strip, 'runtime history has no step removing the package managers')
+    for (const name of ['npm', 'npx', 'corepack', 'yarn', 'yarnpkg']) {
+      assert.match(strip, new RegExp(`/usr/local/bin/${name}(\\s|$)`), `strip step does not remove ${name}`)
+    }
+  })
+
+  it('ships no build tools, package managers or .env files in its filesystem', { skip: skipReason, timeout: 600_000 }, () => {
+    assert.ok(built, 'image was not built')
+    const fs = imageFilesystem(tag, scratch('cms-image-fs-'))
+    const paths = [...fs.keys()]
+    for (const name of ['npm', 'npx', 'corepack', 'yarn', 'yarnpkg', 'pnpm', 'tsc']) {
+      assert.ok(!fs.has(`usr/local/bin/${name}`), `/usr/local/bin/${name} is present`)
+    }
+    assert.ok(!paths.some((p) => p === 'usr/local/lib/node_modules' || p.startsWith('usr/local/lib/node_modules/')), '/usr/local/lib/node_modules is present')
+    const compiler = /^(gcc|cc|c\+\+|g\+\+|go|gofmt)$|-(gcc|g\+\+)(-[\d.]+)?$/
+    for (const p of paths) {
+      const dir = p.slice(0, p.lastIndexOf('/'))
+      const base = p.slice(p.lastIndexOf('/') + 1)
+      if ((dir === 'usr/bin' || dir === 'usr/local/bin') && compiler.test(base)) assert.fail(`compiler or go toolchain binary /${p}`)
+      assert.ok(p !== 'usr/local/go' && !p.startsWith('usr/local/go/'), `/${p} is present`)
+      if (!p.startsWith('app/')) continue
+      assert.ok(!/(^|\/)node_modules\/\.bin\/next$/.test(p), `next CLI /${p}`)
+      assert.ok(!/(^|\/)typescript\/bin\/tsc$/.test(p), `TypeScript compiler /${p}`)
+      assert.ok(!/(^|\/)@tailwindcss\/cli(\/|$)/.test(p), `@tailwindcss/cli package /${p}`)
+      assert.ok(!base.startsWith('.env'), `env file /${p}`)
+    }
+    for (const p of ['usr/local/bin/node', 'usr/local/bin/gateway', 'usr/local/bin/litestream', 'usr/local/bin/entrypoint.sh', 'app/apps/cms/server.js', 'etc/litestream.yml']) {
+      assert.ok(fs.has(p), `/${p} is missing`)
+    }
+    for (const p of ['app', 'var/cms/shared', 'var/cms/releases']) {
+      const entry = fs.get(p)
+      assert.ok(entry, `/${p} is missing`)
+      assert.equal(entry.type, '5', `/${p} is not a directory`)
+      assert.equal(entry.uid, 10001, `/${p} is owned by uid ${entry.uid}`)
+    }
   })
 
   after(() => {
