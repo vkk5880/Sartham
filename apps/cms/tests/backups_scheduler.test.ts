@@ -1,6 +1,22 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bootPayload, type PayloadHarness } from './helpers/payloadHarness';
-import { claimNextJob } from '@/lib/jobs/lease';
+import {
+  assertSafeTestPostgresUri,
+  createIsolatedPostgresSchema,
+  createPostgresPayloadDb,
+  hasTestPostgres,
+  usePostgresEnv,
+  type IsolatedPostgresSchema,
+} from './helpers/postgresTestSchema';
+import { runMigrations } from '@/db/migrations';
+import { JobLeaseConflictError, claimNextJob, renewLease } from '@/lib/jobs/lease';
+import { getDbPath } from '@/lib/paths';
 import { setQuiescing } from '@/lib/lifecycle/quiesce';
 import { executeRawSql } from '@/lib/schemas/migrationRunner';
 import { clearActiveDiskReservations } from '@/lib/backups/diskPreflight';
@@ -14,12 +30,71 @@ import {
   getBackupJobStatus,
   isArchiveReferencedByActiveJob,
   listRecentBackupJobs,
+  releaseBackupJobForQuiesce,
   runNextBackupJob,
 } from '@/lib/backups/scheduler';
 import { registerBackupStorageDriver, resetBackupStorageDrivers } from '@/lib/backups/storageRegistry';
 import { getTrustedBackupArchive, listTrustedBackupArchives } from '@/lib/backups/zipExporter';
 
 let h: PayloadHarness;
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const cmsRoot = path.resolve(here, '..');
+const leaseModuleUrl = pathToFileURL(path.join(cmsRoot, 'src', 'lib', 'jobs', 'lease.ts')).href;
+const requireHere = createRequire(import.meta.url);
+const resolveFromAdapter = (pkg: string, adapter: string): string => createRequire(requireHere.resolve(adapter)).resolve(pkg);
+
+/** A separate worker process: opens its own connection and races for the next backup job at `startAt`. */
+const CLAIM_CHILD = `
+import { createRequire } from 'node:module';
+const cfg = JSON.parse(process.argv[2]);
+const req = createRequire(import.meta.url);
+const lease = await import(cfg.leaseModuleUrl);
+let db, close;
+if (cfg.driver === 'sqlite') {
+  const { createClient } = req(cfg.libsql);
+  const client = createClient({ url: cfg.url });
+  await client.execute('PRAGMA busy_timeout = 5000;');
+  db = { client };
+  close = async () => client.close();
+} else {
+  const { Pool } = req(cfg.pg);
+  const pool = new Pool({ connectionString: cfg.uri, options: cfg.options, max: 1 });
+  await pool.query('SELECT 1');
+  db = { pool };
+  close = async () => pool.end();
+}
+while (Date.now() < cfg.startAt) { /* spin until the shared start time */ }
+const job = await lease.claimNextJob({ db, driver: cfg.driver, workerId: cfg.workerId, leaseDurationMs: 60000, types: ['backup'] });
+process.stdout.write(JSON.stringify(job ? { id: job.id, workerId: job.workerId, leaseToken: job.leaseToken } : null) + '\\n');
+await close();
+`;
+
+type ClaimResult = { id: number | string; workerId: string; leaseToken: string } | null;
+
+function runClaimChild(script: string, cfg: Record<string, unknown>): Promise<ClaimResult> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, ['--import', 'tsx', script, JSON.stringify(cfg)], { cwd: cmsRoot, stdio: ['ignore', 'pipe', 'pipe'] });
+    let out = '';
+    let err = '';
+    child.stdout.on('data', (c: Buffer) => (out += c.toString()));
+    child.stderr.on('data', (c: Buffer) => (err += c.toString()));
+    child.on('error', reject);
+    child.on('exit', (code) => {
+      if (code !== 0) return reject(new Error(`claim child exited ${code}: ${err}`));
+      resolve(JSON.parse(out.trim().split('\n').pop() as string) as ClaimResult);
+    });
+  });
+}
+
+async function raceClaimChildren(script: string, cfg: Record<string, unknown>, workers: string[]): Promise<ClaimResult[]> {
+  const startAt = Date.now() + 2000;
+  const common = { ...cfg, leaseModuleUrl, startAt, libsql: resolveFromAdapter('@libsql/client', '@payloadcms/db-sqlite'), pg: resolveFromAdapter('pg', '@payloadcms/db-postgres') };
+  return Promise.all(workers.map((workerId) => runClaimChild(script, { ...common, workerId })));
+}
+
+let claimDir = '';
+let claimScript = '';
 const uploads: string[] = [];
 const prunes: number[] = [];
 let uploadBehaviour: 'ok' | 'config' | 'transient' = 'ok';
@@ -45,10 +120,14 @@ const job = async (id: string | number) => (await h.payload.findByID({ collectio
 
 beforeAll(async () => {
   h = await bootPayload('cms-m4-sched-');
+  claimDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cms-sched-claim-'));
+  claimScript = path.join(claimDir, 'claim.mjs');
+  fs.writeFileSync(claimScript, CLAIM_CHILD);
 }, 120_000);
 afterAll(async () => {
   setQuiescing(false);
   await h?.cleanup();
+  if (claimDir) fs.rmSync(claimDir, { recursive: true, force: true });
 });
 afterEach(async () => {
   setQuiescing(false);
@@ -223,5 +302,91 @@ describe('runNextBackupJob', () => {
     expect(text).not.toMatch(/AKIA|shh|archivePath/);
     expect(await getBackupJobStatus(h.payload, jobs[0]!.id)).toMatchObject({ id: jobs[0]!.id });
     expect(await getBackupJobStatus(h.payload, 999_999)).toBeNull();
+  });
+});
+
+describe('multi-process worker claim (SQLite)', () => {
+  it('lets exactly one of three worker processes claim a queued backup job', async () => {
+    const queued = await enqueueBackupJob(h.payload, { storageDriverId: 'local' });
+    const results = await raceClaimChildren(claimScript, { driver: 'sqlite', url: pathToFileURL(getDbPath()).href }, ['proc-a', 'proc-b', 'proc-c']);
+    const winners = results.filter((r): r is NonNullable<ClaimResult> => r !== null);
+    expect(winners).toHaveLength(1);
+    expect(results.filter((r) => r === null)).toHaveLength(2);
+    expect(String(winners[0]!.id)).toBe(String(queued.id));
+    const row = await job(queued.id);
+    expect(row).toMatchObject({ status: 'processing', workerId: winners[0]!.workerId, leaseToken: winners[0]!.leaseToken, attempts: 1 });
+    // The in-process runner sees the live lease held by the other process and backs off.
+    expect(await runNextBackupJob({ payload: h.payload, workerId: 'in-process' })).toEqual({ status: 'no_job' });
+  }, 60_000);
+});
+
+describe.skipIf(!hasTestPostgres)('worker claim and lease fencing on PostgreSQL (TEST_POSTGRES_URI)', () => {
+  let pg: IsolatedPostgresSchema;
+  let restoreEnv: () => void = () => undefined;
+
+  beforeEach(async () => {
+    const uri = assertSafeTestPostgresUri(process.env);
+    pg = await createIsolatedPostgresSchema('sched_lease', uri);
+    restoreEnv = usePostgresEnv(uri);
+    // The real jobs table from the committed migrations, not hand-written DDL.
+    await runMigrations({ driver: 'postgres', schema: pg.schema });
+  }, 120_000);
+  afterEach(async () => {
+    restoreEnv();
+    await pg?.drop();
+  });
+
+  const insertJob = async (type: string) =>
+    Number(
+      (
+        await pg.pool.query(
+          `INSERT INTO jobs (type, status, attempts, payload, checkpoint_json) VALUES ($1, 'queued', 0, $2::jsonb, $3::jsonb) RETURNING id`,
+          [type, JSON.stringify({ kind: 'backup', storageDriverId: 'local' }), JSON.stringify({ stage: 'queued' })],
+        )
+      ).rows[0]!.id,
+    );
+  const row = async (id: number) => (await pg.pool.query('SELECT * FROM jobs WHERE id = $1', [id])).rows[0]!;
+
+  it('lets exactly one of three worker processes claim the backup job and leaves other types alone', async () => {
+    const importId = await insertJob('import');
+    const backupId = await insertJob('backup');
+    const results = await raceClaimChildren(
+      claimScript,
+      { driver: 'postgres', uri: pg.uri, options: pg.searchPathOption },
+      ['pg-a', 'pg-b', 'pg-c'],
+    );
+    const winners = results.filter((r): r is NonNullable<ClaimResult> => r !== null);
+    expect(winners).toHaveLength(1);
+    expect(Number(winners[0]!.id)).toBe(backupId);
+    const claimed = await row(backupId);
+    expect(claimed).toMatchObject({ status: 'processing', worker_id: winners[0]!.workerId, lease_token: winners[0]!.leaseToken });
+    expect(Number(claimed.attempts)).toBe(1);
+    expect(await row(importId)).toMatchObject({ status: 'queued', worker_id: null, lease_token: null });
+  }, 60_000);
+
+  it('reclaims an expired lease, fences the stale worker and releases for quiesce only with the live token', async () => {
+    const id = await insertJob('backup');
+    const db = { pool: pg.pool };
+    const first = (await claimNextJob({ db, driver: 'postgres', workerId: 'slow', leaseDurationMs: 60_000, types: ['backup'] }))!;
+    expect(first.id).toBe(id);
+    expect(await claimNextJob({ db, driver: 'postgres', workerId: 'thief', leaseDurationMs: 60_000, types: ['backup'] })).toBeNull();
+
+    await pg.pool.query(`UPDATE jobs SET lease_until = now() - interval '1 minute' WHERE id = $1`, [id]);
+    const thief = (await claimNextJob({ db, driver: 'postgres', workerId: 'thief', leaseDurationMs: 60_000, types: ['backup'] }))!;
+    expect(thief.id).toBe(id);
+    expect(thief.leaseToken).not.toBe(first.leaseToken);
+    expect(thief.attempts).toBe(2);
+    await expect(renewLease({ db, driver: 'postgres', jobId: id, workerId: 'slow', leaseToken: first.leaseToken, leaseDurationMs: 60_000 })).rejects.toBeInstanceOf(
+      JobLeaseConflictError,
+    );
+
+    const payload = createPostgresPayloadDb(pg) as never;
+    const checkpointJson = { stage: 'verified' as const, filename: 'cms_backup_x.zip' };
+    expect(await releaseBackupJobForQuiesce(payload, { jobId: id, workerId: 'slow', leaseToken: first.leaseToken, checkpointJson })).toBe(false);
+    expect((await row(id)).worker_id).toBe('thief');
+    expect(await releaseBackupJobForQuiesce(payload, { jobId: id, workerId: 'thief', leaseToken: thief.leaseToken, checkpointJson })).toBe(true);
+    const released = await row(id);
+    expect(released).toMatchObject({ status: 'queued', worker_id: null, lease_token: null, lease_until: null, checkpoint_json: checkpointJson });
+    expect(Number(released.attempts)).toBe(1);
   });
 });

@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -16,6 +17,14 @@ import {
 } from '@/lib/backups/restoreVerifier';
 import { computeFileSha256 } from '@/lib/backups/diskPreflight';
 import { createFullBackupArchive } from '@/lib/backups/zipExporter';
+import { createPostgresBackupProvider } from '@/lib/backups/postgresSnapshot';
+import { resolveRuntimeDbModule } from '@/db/resolveRuntimeDbModule';
+
+type PgClient = {
+  connect(): Promise<unknown>;
+  query(text: string, values?: unknown[]): Promise<{ rows: Array<Record<string, unknown>> }>;
+  end(): Promise<void>;
+};
 
 /** Test-only fake child process for pg_restore. */
 class FakeChild extends EventEmitter {
@@ -179,7 +188,56 @@ describe('verifyPostgresBackupArchive', () => {
     await expect(verifyPostgresBackupArchive({ archivePath, spawnFn: okToc, testPostgresUri: uri, pgClientFactory: factory('42501') })).rejects.toThrow(/CREATEDB/);
   });
 
-  it.skipIf(!savedEnv.TEST_POSTGRES_URI)('restores into a live isolated database (TEST_POSTGRES_URI)', async () => {
-    expect(savedEnv.TEST_POSTGRES_URI).not.toBe(savedEnv.DATABASE_URI);
-  });
+  // Needs pg_dump/pg_restore 17+ on PATH and a TEST_POSTGRES_URI role with CREATEDB. The source data
+  // lives in its own throwaway database because pg_restore verification restores a whole database.
+  it.skipIf(!savedEnv.TEST_POSTGRES_URI)(
+    'dumps a seeded throwaway database with pg_dump and restores it with pg_restore into an isolated database (TEST_POSTGRES_URI)',
+    async () => {
+      const testUri = assertSafeTestPostgresUri(savedEnv.TEST_POSTGRES_URI!.trim(), { env: savedEnv });
+      const { Client } = resolveRuntimeDbModule<{ Client: new (c: { connectionString: string }) => PgClient }>('pg', '@payloadcms/db-postgres');
+      const admin = new Client({ connectionString: testUri });
+      await admin.connect();
+      const sourceDb = `cms_restore_src_${randomBytes(6).toString('hex')}`;
+      const verifyDbs = async () =>
+        (await admin.query("SELECT datname FROM pg_database WHERE datname LIKE 'cms_restore_verify_%'")).rows.map((r) => String(r.datname));
+      try {
+        await admin.query(`CREATE DATABASE "${sourceDb}"`);
+        const sourceUrl = new URL(testUri);
+        sourceUrl.pathname = `/${sourceDb}`;
+        const source = new Client({ connectionString: sourceUrl.toString() });
+        await source.connect();
+        try {
+          await source.query('CREATE TABLE posts (id serial PRIMARY KEY, title text NOT NULL)');
+          await source.query(`INSERT INTO posts (title) VALUES ('a'), ('b'), ('c')`);
+          await source.query('CREATE TABLE ext_events (id serial PRIMARY KEY, slug text NOT NULL UNIQUE)');
+          await source.query(`INSERT INTO ext_events (slug) VALUES ('e1'), ('e2')`);
+        } finally {
+          await source.end();
+        }
+
+        const before = await verifyDbs();
+        const { record, manifest } = await createFullBackupArchive({ provider: createPostgresBackupProvider({ databaseUri: sourceUrl.toString() }) });
+        expect(manifest.driver).toBe('postgres');
+        const res = await verifyPostgresBackupArchive({
+          archivePath: record.archivePath,
+          testPostgresUri: testUri,
+          expectedRowCounts: { posts: 3, ext_events: 2 },
+        });
+        expect(res).toMatchObject({ verified: true, driver: 'postgres', isolatedRestore: 'passed', verifiedAssetsCount: 1 });
+        expect(res.tocEntries).toBeGreaterThan(0);
+        expect(res.tableRowCounts).toMatchObject({ posts: 3, ext_events: 2 });
+        // The verification database is always dropped.
+        expect(await verifyDbs()).toEqual(before);
+
+        await expect(
+          verifyPostgresBackupArchive({ archivePath: record.archivePath, testPostgresUri: testUri, expectedRowCounts: { posts: 4 } }),
+        ).rejects.toThrow(/Row count for posts is 3, expected 4/);
+        expect(await verifyDbs()).toEqual(before);
+      } finally {
+        await admin.query(`DROP DATABASE IF EXISTS "${sourceDb}" WITH (FORCE)`).catch(() => undefined);
+        await admin.end();
+      }
+    },
+    180_000,
+  );
 });

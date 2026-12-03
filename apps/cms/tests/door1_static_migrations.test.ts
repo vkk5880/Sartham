@@ -6,6 +6,15 @@ import { resolveRuntimeDbModule } from '@/db/resolveRuntimeDbModule';
 import { assertSchemaCurrent, rollbackLastMigration, runMigrations } from '@/db/migrations';
 import { migrations as sqliteMigrations } from '../migrations/sqlite/index';
 import { migrations as postgresMigrations } from '../migrations/postgres/index';
+import {
+  assertSafeTestPostgresUri,
+  createIsolatedPostgresSchema,
+  hasTestPostgres,
+  listPostgresUniqueIndexColumns,
+  pgErrorCode,
+  usePostgresEnv,
+  type IsolatedPostgresSchema,
+} from './helpers/postgresTestSchema';
 
 type Client = { execute(sql: string): Promise<{ rows: Array<Record<string, unknown>> }>; close(): void };
 const { createClient } = resolveRuntimeDbModule<{ createClient(c: { url: string }): Client }>('@libsql/client', '@payloadcms/db-sqlite');
@@ -103,10 +112,71 @@ describe('Door 1 migrations on SQLite', () => {
   });
 });
 
-describe('Door 1 migrations on PostgreSQL (TEST_POSTGRES_URI)', () => {
-  const uri = process.env.TEST_POSTGRES_URI?.trim();
-  it.skipIf(!uri)('refuses DATABASE_URI and runs against the isolated database only', () => {
-    expect(uri).not.toBe(process.env.DATABASE_URI);
-    expect(uri).not.toBe(process.env.DATABASE_URL);
+describe.skipIf(!hasTestPostgres)('Door 1 migrations on PostgreSQL (TEST_POSTGRES_URI)', () => {
+  let pg: IsolatedPostgresSchema;
+  let restoreEnv: () => void = () => undefined;
+
+  beforeEach(async () => {
+    // Checked before the env is pointed at the test database, so a live DATABASE_URI is refused.
+    const uri = assertSafeTestPostgresUri(process.env);
+    pg = await createIsolatedPostgresSchema('door1_mig', uri);
+    restoreEnv = usePostgresEnv(uri);
+  });
+  afterEach(async () => {
+    restoreEnv();
+    await pg?.drop();
+  });
+
+  const tables = async () =>
+    (await pg.admin.query('SELECT table_name FROM information_schema.tables WHERE table_schema = $1', [pg.schema])).rows.map((r) => String(r.table_name));
+
+  it('applies on an isolated schema, creates the four tables and passes readiness', async () => {
+    const result = await runMigrations({ driver: 'postgres', schema: pg.schema });
+    expect(result.applied).toContain(M4_POSTGRES);
+    expect(result.applied).toEqual(postgresMigrations.map((m) => m.name));
+    const t = await tables();
+    for (const name of DOOR1_TABLES) expect(t, name).toContain(name);
+    const applied = await pg.admin.query(`SELECT name FROM "${pg.schema}".payload_migrations ORDER BY id`);
+    expect(applied.rows.map((r) => String(r.name)).at(-1)).toBe(M4_POSTGRES);
+    const status = await assertSchemaCurrent({ driver: 'postgres', schema: pg.schema });
+    expect(status).toMatchObject({ driver: 'postgres', ready: true, latestMigration: M4_POSTGRES });
+    expect(status.appliedCount).toBe(status.expectedCount);
+    expect((await runMigrations({ driver: 'postgres', schema: pg.schema })).applied).toEqual([]);
+  });
+
+  it('creates the composite unique indexes and enforces them with SQLSTATE 23505', async () => {
+    await runMigrations({ driver: 'postgres', schema: pg.schema });
+    expect(await listPostgresUniqueIndexColumns(pg.admin, pg.schema, 'custom_entries')).toContain('schema_slug,slug');
+    expect(await listPostgresUniqueIndexColumns(pg.admin, pg.schema, 'custom_entry_unique_keys')).toContain('schema_slug,field_name,value_hash');
+    expect(await listPostgresUniqueIndexColumns(pg.admin, pg.schema, 'plugin_records')).toContain('plugin_id,namespace,record_key');
+    expect(await listPostgresUniqueIndexColumns(pg.admin, pg.schema, 'custom_schemas')).toContain('slug');
+
+    const entry = `INSERT INTO custom_entries (schema_slug, slug, data) VALUES ($1, $2, '{}'::jsonb)`;
+    await pg.pool.query(entry, ['jobs', 'a']);
+    await pg.pool.query(entry, ['events', 'a']);
+    expect(await pgErrorCode(pg.pool.query(entry, ['jobs', 'a']))).toBe('23505');
+
+    const key = 'INSERT INTO custom_entry_unique_keys (schema_slug, field_name, value_hash, entry_id) VALUES ($1, $2, $3, $4)';
+    await pg.pool.query(key, ['jobs', 'title', 'h1', '1']);
+    await pg.pool.query(key, ['jobs', 'code', 'h1', '2']);
+    expect(await pgErrorCode(pg.pool.query(key, ['jobs', 'title', 'h1', '3']))).toBe('23505');
+
+    const rec = `INSERT INTO plugin_records (plugin_id, namespace, record_key, payload) VALUES ($1, $2, $3, '{}'::jsonb)`;
+    await pg.pool.query(rec, ['p', 'n', 'k']);
+    await pg.pool.query(rec, ['p', 'n', 'k2']);
+    expect(await pgErrorCode(pg.pool.query(rec, ['p', 'n', 'k']))).toBe('23505');
+  });
+
+  it('leaves a pre-seeded ext_events table untouched through up, down and up', async () => {
+    await runMigrations({ driver: 'postgres', schema: pg.schema });
+    await pg.pool.query('CREATE TABLE "ext_events" ("id" serial PRIMARY KEY, "slug" text NOT NULL UNIQUE)');
+    await pg.pool.query(`INSERT INTO "ext_events" ("slug") VALUES ('a'), ('b')`);
+    const rolled = await rollbackLastMigration({ driver: 'postgres', schema: pg.schema });
+    expect(rolled.rolledBack).toContain(M4_POSTGRES);
+    expect(await tables()).not.toContain('custom_entries');
+    expect(Number((await pg.pool.query('SELECT COUNT(*)::int AS n FROM "ext_events"')).rows[0]!.n)).toBe(2);
+    await runMigrations({ driver: 'postgres', schema: pg.schema });
+    expect(Number((await pg.pool.query('SELECT COUNT(*)::int AS n FROM "ext_events"')).rows[0]!.n)).toBe(2);
+    await expect(assertSchemaCurrent({ driver: 'postgres', schema: pg.schema })).resolves.toMatchObject({ ready: true });
   });
 });

@@ -33,7 +33,11 @@ const before = (data: any, opts: { operation?: string; originalDoc?: any; docs?:
     context: {},
   });
 
-beforeEach(() => purgeGateway.mockReset());
+// Block body on purpose: Vitest treats a function returned from beforeEach as a teardown and
+// calls it after each test, which would invoke the (possibly rejecting) purgeGateway mock.
+beforeEach(() => {
+  purgeGateway.mockReset();
+});
 
 describe('TemplateRoutes config and RBAC', () => {
   it('uses the template-routes slug and template_routes table', () => {
@@ -175,7 +179,10 @@ describe('purge hooks', () => {
     await expect(
       (purgeTemplateRoutesAfterChange as any)({ doc, previousDoc: undefined, operation: 'create', req: reqFor() }),
     ).resolves.toBe(doc);
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     purgeGateway.mockRejectedValue(new Error('boom'));
     await expect((purgeTemplateRoutesAfterDelete as any)({ doc, req: reqFor(), id: 1 })).resolves.toBe(doc);
+    expect(errSpy).toHaveBeenCalledWith(expect.stringContaining('template_routes_purge_failed'));
+    errSpy.mockRestore();
   });
 });

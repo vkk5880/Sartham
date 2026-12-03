@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bootPayload, type PayloadHarness } from './helpers/payloadHarness';
 
 const schedule = vi.hoisted(() => vi.fn());
@@ -14,7 +14,13 @@ vi.mock('@/lib/cache/purge', async (importOriginal) => {
 });
 
 import { setQuiescing } from '@/lib/lifecycle/quiesce';
-import { executeRawSql, introspectTableColumns, introspectTableExists } from '@/lib/schemas/migrationRunner';
+import {
+  archiveSchemaTableStorage,
+  executeRawSql,
+  introspectTableColumns,
+  introspectTableExists,
+  provisionSchemaStorage,
+} from '@/lib/schemas/migrationRunner';
 import {
   SCHEMA_STAGING_PREFIX,
   SchemaLifecycleError,
@@ -34,6 +40,14 @@ import {
   type StorageEngineDriver,
 } from '@/lib/schemas/storageRegistry';
 import { schemaCompiler } from '@/lib/schemas/validator';
+import {
+  assertSafeTestPostgresUri,
+  createIsolatedPostgresSchema,
+  createPostgresPayloadDb,
+  hasTestPostgres,
+  listPostgresUniqueIndexColumns,
+  type IsolatedPostgresSchema,
+} from './helpers/postgresTestSchema';
 
 const rbac = { read: 'editor', create: 'editor', update: 'editor', delete: 'superadmin' };
 const f = (name: string, type: string, extra: Record<string, unknown> = {}) => ({ name, type, ...extra });
@@ -258,10 +272,97 @@ describe('table lifecycle', () => {
   });
 });
 
-describe('PostgreSQL lifecycle (TEST_POSTGRES_URI)', () => {
-  const uri = process.env.TEST_POSTGRES_URI?.trim();
-  it.skipIf(!uri)('refuses a TEST_POSTGRES_URI that equals DATABASE_URI or DATABASE_URL', () => {
-    expect(uri).not.toBe(process.env.DATABASE_URI);
-    expect(uri).not.toBe(process.env.DATABASE_URL);
+describe.skipIf(!hasTestPostgres)('PostgreSQL table storage lifecycle (TEST_POSTGRES_URI)', () => {
+  let pg: IsolatedPostgresSchema;
+  let fake: ReturnType<typeof createPostgresPayloadDb>;
+
+  beforeEach(async () => {
+    pg = await createIsolatedPostgresSchema('ext_storage', assertSafeTestPostgresUri(process.env));
+    fake = createPostgresPayloadDb(pg);
+  });
+  afterEach(async () => {
+    await pg?.drop();
+  });
+
+  const def = (fields: Array<Record<string, unknown>>) => ({ slug: 'pg_jobs', fields: fields as never });
+  const columnTypes = async (table: string) =>
+    Object.fromEntries(
+      (
+        await pg.admin.query('SELECT column_name, data_type FROM information_schema.columns WHERE table_schema = $1 AND table_name = $2', [pg.schema, table])
+      ).rows.map((r) => [String(r.column_name), String(r.data_type)]),
+    );
+
+  it('creates ext_<slug> in the active schema with dialect column types and indexes', async () => {
+    const res = await provisionSchemaStorage(fake as never, def([f('title', 'text', { validation: { unique: true } }), f('salary', 'number'), f('remote', 'boolean'), f('tags', 'tags')]));
+    expect(res.table).toBe('ext_pg_jobs');
+    expect(res.statements[0]).toContain(`"${pg.schema}"."ext_pg_jobs"`);
+    expect(res.statements.join('\n')).not.toMatch(/\bDROP\b/i);
+    expect(await introspectTableExists(fake as never, 'ext_pg_jobs')).toBe(true);
+    expect(await introspectTableColumns(fake as never, 'ext_pg_jobs')).toEqual(['id', 'slug', 'status', 'ai_batch_id', 'created_at', 'updated_at', 'title', 'salary', 'remote', 'tags']);
+    expect(await columnTypes('ext_pg_jobs')).toMatchObject({
+      id: 'bigint',
+      salary: 'double precision',
+      remote: 'boolean',
+      tags: 'jsonb',
+      created_at: 'timestamp with time zone',
+    });
+    const unique = await listPostgresUniqueIndexColumns(pg.admin, pg.schema, 'ext_pg_jobs');
+    expect(unique).toEqual(expect.arrayContaining(['slug', 'title']));
+    const publicCopy = await pg.admin.query("SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'ext_pg_jobs'");
+    expect(publicCopy.rows).toHaveLength(0);
+  });
+
+  it('enforces unique columns and binds values as parameters', async () => {
+    await provisionSchemaStorage(fake as never, def([f('title', 'text', { validation: { unique: true } })]));
+    const hostile = `x'); DROP TABLE "ext_pg_jobs"; --`;
+    await executeRawSql(fake as never, 'INSERT INTO "ext_pg_jobs" ("slug", "title") VALUES (?, ?)', ['a', hostile]);
+    expect((await executeRawSql(fake as never, 'SELECT "title" FROM "ext_pg_jobs" WHERE "slug" = ?', ['a'])).rows[0]!.title).toBe(hostile);
+    const dupSlug = await executeRawSql(fake as never, 'INSERT INTO "ext_pg_jobs" ("slug", "title") VALUES (?, ?)', ['a', 'other']).catch((e) => e);
+    expect(isUniqueConstraintError(dupSlug)).toBe(true);
+    const dupTitle = await executeRawSql(fake as never, 'INSERT INTO "ext_pg_jobs" ("slug", "title") VALUES (?, ?)', ['b', hostile]).catch((e) => e);
+    expect(isUniqueConstraintError(dupTitle)).toBe(true);
+    expect(await introspectTableExists(fake as never, 'ext_pg_jobs')).toBe(true);
+  });
+
+  it('evolves with ADD COLUMN only and keeps existing rows', async () => {
+    await provisionSchemaStorage(fake as never, def([f('title', 'text')]));
+    await executeRawSql(fake as never, 'INSERT INTO "ext_pg_jobs" ("slug", "title") VALUES (?, ?)', ['keep', 'Kept']);
+    const evolved = await provisionSchemaStorage(fake as never, def([f('title', 'text'), f('level', 'number', { required: true, defaultValue: 1 })]));
+    expect(evolved.statements.filter((x) => /^ALTER TABLE/.test(x))).toEqual([
+      `ALTER TABLE "${pg.schema}"."ext_pg_jobs" ADD COLUMN "level" DOUBLE PRECISION NOT NULL DEFAULT 1;`,
+    ]);
+    expect(evolved.statements.some((x) => /^CREATE TABLE/.test(x))).toBe(false);
+    const row = (await executeRawSql(fake as never, 'SELECT "title", "level" FROM "ext_pg_jobs" WHERE "slug" = ?', ['keep'])).rows[0]!;
+    expect(row).toMatchObject({ title: 'Kept', level: 1 });
+    const again = await provisionSchemaStorage(fake as never, def([f('title', 'text'), f('level', 'number', { required: true, defaultValue: 1 })]));
+    expect(again.statements.some((x) => /^(CREATE TABLE|ALTER TABLE)/.test(x))).toBe(false);
+  });
+
+  it('archives by RENAME inside the same schema, never DROP, and a missing table is a no-op', async () => {
+    await provisionSchemaStorage(fake as never, def([f('title', 'text')]));
+    await executeRawSql(fake as never, 'INSERT INTO "ext_pg_jobs" ("slug", "title") VALUES (?, ?)', ['s1', 'One']);
+    const ts = new Date('2026-12-02T18:00:00.000Z');
+    const archived = await archiveSchemaTableStorage(fake as never, 'pg_jobs', { timestamp: ts });
+    expect(archived.statements).toHaveLength(1);
+    expect(archived.statements[0]).toMatch(/^ALTER TABLE .* RENAME TO "ext_pg_jobs_arch_20261202180000";$/);
+    expect(await introspectTableExists(fake as never, 'ext_pg_jobs')).toBe(false);
+    expect(await introspectTableExists(fake as never, 'ext_pg_jobs_arch_20261202180000')).toBe(true);
+    expect(Number((await pg.pool.query('SELECT COUNT(*)::int AS n FROM "ext_pg_jobs_arch_20261202180000"')).rows[0]!.n)).toBe(1);
+    expect((await archiveSchemaTableStorage(fake as never, 'pg_jobs', { timestamp: ts })).statements).toEqual([]);
+  });
+
+  it('rolls back DDL and data together inside a transaction', async () => {
+    const client = await pg.pool.connect();
+    try {
+      await client.query('BEGIN');
+      // A drizzle handle over this one connection, like a Payload transaction session.
+      const tx = createPostgresPayloadDb({ ...pg, pool: client as never }).db.drizzle;
+      await provisionSchemaStorage(fake as never, def([f('title', 'text')]), { txClient: tx });
+      expect(await introspectTableExists(fake as never, 'ext_pg_jobs', { txClient: tx })).toBe(true);
+      await client.query('ROLLBACK');
+    } finally {
+      client.release();
+    }
+    expect(await introspectTableExists(fake as never, 'ext_pg_jobs')).toBe(false);
   });
 });

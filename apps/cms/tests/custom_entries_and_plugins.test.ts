@@ -1,6 +1,16 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { formatCustomEntryUniqueKey, NON_LOCALIZED_UNIQUE_LOCALE } from '@/collections/CustomEntryUniqueKeys';
 import { bootPayload, createUser, type PayloadHarness } from './helpers/payloadHarness';
+import { runMigrations } from '@/db/migrations';
+import {
+  assertSafeTestPostgresUri,
+  createIsolatedPostgresSchema,
+  hasTestPostgres,
+  listPostgresUniqueIndexColumns,
+  pgErrorCode,
+  usePostgresEnv,
+  type IsolatedPostgresSchema,
+} from './helpers/postgresTestSchema';
 
 const schedule = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/cache/purge', async (importOriginal) => {
@@ -42,6 +52,7 @@ beforeAll(async () => {
 afterAll(async () => h?.cleanup());
 beforeEach(() => schedule.mockClear());
 
+// 'jobs' is a reserved collection slug since FIX-06, so the fixtures use 'careers'.
 describe('Door 1 entry collections', () => {
   it('registers the three slugs, hidden and without GraphQL', () => {
     for (const slug of ['custom_entries', 'custom_entry_unique_keys', 'plugin_records']) {
@@ -57,7 +68,7 @@ describe('Door 1 entry collections', () => {
       const user = users[role];
       expect(await statusOf(h.payload.find({ collection: 'custom_entries', user, overrideAccess: false })), role).toBe(403);
       expect(
-        await statusOf(h.payload.create({ collection: 'custom_entries', data: { schemaSlug: 'jobs', slug: 'x', data: {} }, user, overrideAccess: false })),
+        await statusOf(h.payload.create({ collection: 'custom_entries', data: { schemaSlug: 'careers', slug: 'x', data: {} }, user, overrideAccess: false })),
         role,
       ).toBe(403);
       expect(await statusOf(h.payload.find({ collection: 'custom_entry_unique_keys', user, overrideAccess: false })), role).toBe(403);
@@ -66,10 +77,10 @@ describe('Door 1 entry collections', () => {
   });
 
   it('accepts executor calls and enforces (schemaSlug, slug) uniqueness at the database', async () => {
-    const a = await h.payload.create({ collection: 'custom_entries', data: { schemaSlug: 'jobs', slug: 'senior-eng', data: { t: 1 } }, overrideAccess: false, context: exec });
+    const a = await h.payload.create({ collection: 'custom_entries', data: { schemaSlug: 'careers', slug: 'senior-eng', data: { t: 1 } }, overrideAccess: false, context: exec });
     await h.payload.create({ collection: 'custom_entries', data: { schemaSlug: 'events', slug: 'senior-eng', data: {} }, overrideAccess: true });
     expect(a.status).toBe('draft');
-    expect(await failed(h.payload.create({ collection: 'custom_entries', data: { schemaSlug: 'jobs', slug: 'senior-eng', data: {} }, overrideAccess: true }))).toBe(true);
+    expect(await failed(h.payload.create({ collection: 'custom_entries', data: { schemaSlug: 'careers', slug: 'senior-eng', data: {} }, overrideAccess: true }))).toBe(true);
   });
 
   it('defines composite indexes on custom_entries', async () => {
@@ -85,8 +96,8 @@ describe('Door 1 entry collections', () => {
   });
 
   it('enforces the unique-key ledger per schema and field', async () => {
-    const key = formatCustomEntryUniqueKey({ schemaSlug: 'jobs', fieldName: 'title', value: 'Engineer' });
-    expect(formatCustomEntryUniqueKey({ schemaSlug: 'jobs', fieldName: 'title', value: ' engineer ' }).valueHash).toBe(key.valueHash);
+    const key = formatCustomEntryUniqueKey({ schemaSlug: 'careers', fieldName: 'title', value: 'Engineer' });
+    expect(formatCustomEntryUniqueKey({ schemaSlug: 'careers', fieldName: 'title', value: ' engineer ' }).valueHash).toBe(key.valueHash);
     expect(NON_LOCALIZED_UNIQUE_LOCALE).toBe('*');
     await h.payload.create({ collection: 'custom_entry_unique_keys', data: { ...key, entryId: '1' }, overrideAccess: false, context: exec });
     expect(await failed(h.payload.create({ collection: 'custom_entry_unique_keys', data: { ...key, entryId: '2' }, overrideAccess: true }))).toBe(true);
@@ -106,22 +117,22 @@ describe('Door 1 entry collections', () => {
 
   it('rejects non-plain objects and prototype keys in data and payload', async () => {
     const polluted = JSON.parse('{"a":{"__proto__":{"x":1}}}');
-    expect(await statusOf(h.payload.create({ collection: 'custom_entries', data: { schemaSlug: 'jobs', slug: 'p1', data: polluted }, overrideAccess: true }))).toBe(400);
-    expect(await statusOf(h.payload.create({ collection: 'custom_entries', data: { schemaSlug: 'jobs', slug: 'p2', data: [1, 2] }, overrideAccess: true }))).toBe(400);
+    expect(await statusOf(h.payload.create({ collection: 'custom_entries', data: { schemaSlug: 'careers', slug: 'p1', data: polluted }, overrideAccess: true }))).toBe(400);
+    expect(await statusOf(h.payload.create({ collection: 'custom_entries', data: { schemaSlug: 'careers', slug: 'p2', data: [1, 2] }, overrideAccess: true }))).toBe(400);
     expect(
       await statusOf(h.payload.create({ collection: 'plugin_records', data: { pluginId: 'bookings-pro', namespace: 'n', recordKey: 'p', payload: JSON.parse('{"constructor":1}') }, overrideAccess: true })),
     ).toBe(400);
   });
 
   it('purges previous and current entry paths after commit and not on rollback', async () => {
-    const doc = await h.payload.create({ collection: 'custom_entries', data: { schemaSlug: 'jobs', slug: 'old-slug', data: {} }, overrideAccess: true });
+    const doc = await h.payload.create({ collection: 'custom_entries', data: { schemaSlug: 'careers', slug: 'old-slug', data: {} }, overrideAccess: true });
     schedule.mockClear();
     await h.payload.update({ collection: 'custom_entries', id: doc.id, data: { slug: 'new-slug' }, overrideAccess: true });
     const changed = schedule.mock.calls.find(([o]) => o.reason === 'custom_entry_changed')?.[0];
-    expect(changed.paths).toEqual(['/jobs/old-slug', '/jobs/new-slug']);
+    expect(changed.paths).toEqual(['/careers/old-slug', '/careers/new-slug']);
     schedule.mockClear();
     await h.payload.delete({ collection: 'custom_entries', id: doc.id, overrideAccess: true });
-    expect(schedule.mock.calls.find(([o]) => o.reason === 'custom_entry_deleted')?.[0].paths).toEqual(['/jobs/new-slug']);
+    expect(schedule.mock.calls.find(([o]) => o.reason === 'custom_entry_deleted')?.[0].paths).toEqual(['/careers/new-slug']);
 
     schedule.mockClear();
     const dispatched: string[] = [];
@@ -129,15 +140,78 @@ describe('Door 1 entry collections', () => {
     const req = { payload: h.payload, context: {}, transactionID: undefined } as any;
     const txId = await h.payload.db.beginTransaction();
     req.transactionID = txId;
-    await h.payload.create({ collection: 'custom_entries', data: { schemaSlug: 'jobs', slug: 'rolled', data: {} }, overrideAccess: true, req });
+    await h.payload.create({ collection: 'custom_entries', data: { schemaSlug: 'careers', slug: 'rolled', data: {} }, overrideAccess: true, req });
     await h.payload.db.rollbackTransaction(txId);
     dispatched.push(...(await flushPendingPostCommitPurges(String(txId))).map((r) => r.payload.paths.join(',')));
     expect(dispatched).toEqual([]);
     expect((await h.payload.find({ collection: 'custom_entries', where: { slug: { equals: 'rolled' } }, overrideAccess: true })).totalDocs).toBe(0);
   });
 
-  it.skipIf(!process.env.TEST_POSTGRES_URI)('defines the same indexes on PostgreSQL (TEST_POSTGRES_URI)', () => {
-    // Runs only with an isolated PostgreSQL database; reported as skipped otherwise.
-    expect(process.env.TEST_POSTGRES_URI).not.toBe(process.env.DATABASE_URI);
+});
+
+describe.skipIf(!hasTestPostgres)('Door 1 entry indexes on PostgreSQL (TEST_POSTGRES_URI)', () => {
+  let pg: IsolatedPostgresSchema;
+  let restoreEnv: () => void = () => undefined;
+
+  beforeAll(async () => {
+    const uri = assertSafeTestPostgresUri(process.env);
+    pg = await createIsolatedPostgresSchema('door1_entries', uri);
+    restoreEnv = usePostgresEnv(uri);
+    try {
+      await runMigrations({ driver: 'postgres', schema: pg.schema });
+    } finally {
+      // The SQLite Payload harness above keeps using DB_DRIVER=sqlite.
+      restoreEnv();
+    }
+  }, 120_000);
+  afterAll(async () => {
+    restoreEnv();
+    await pg?.drop();
+  });
+
+  const sqliteUniqueColumns = async (table: string) => {
+    const rows = (await h.payload.db.client.execute(`PRAGMA index_list("${table}")`)).rows as any[];
+    const out: string[] = [];
+    for (const r of rows) {
+      if (Number(r.unique) !== 1) continue;
+      out.push(((await h.payload.db.client.execute(`PRAGMA index_info("${r.name}")`)).rows as any[]).map((c) => c.name).join(','));
+    }
+    return out;
+  };
+
+  it.each([
+    ['custom_entries', 'schema_slug,slug'],
+    ['custom_entry_unique_keys', 'schema_slug,field_name,value_hash'],
+    ['plugin_records', 'plugin_id,namespace,record_key'],
+  ])('defines the same composite unique index on %s as SQLite', async (table, columns) => {
+    const onPg = await listPostgresUniqueIndexColumns(pg.admin, pg.schema, table);
+    expect(onPg).toContain(columns);
+    expect(await sqliteUniqueColumns(table)).toContain(columns);
+    const composite = (list: string[]) => list.filter((c) => c.includes(',')).sort();
+    expect(composite(onPg)).toEqual(composite(await sqliteUniqueColumns(table)));
+  });
+
+  it('keeps the (schema_slug, status, slug) list index on PostgreSQL', async () => {
+    const res = await pg.admin.query('SELECT indexdef FROM pg_indexes WHERE schemaname = $1 AND tablename = $2', [pg.schema, 'custom_entries']);
+    expect(res.rows.some((r) => /\("?schema_slug"?, "?status"?, "?slug"?\)/.test(String(r.indexdef)))).toBe(true);
+  });
+
+  it('rejects duplicates at the database and allows the same key in another scope', async () => {
+    const entry = `INSERT INTO custom_entries (schema_slug, slug, data) VALUES ($1, $2, '{}'::jsonb)`;
+    await pg.pool.query(entry, ['careers', 'senior-eng']);
+    await pg.pool.query(entry, ['events', 'senior-eng']);
+    expect(await pgErrorCode(pg.pool.query(entry, ['careers', 'senior-eng']))).toBe('23505');
+
+    const key = formatCustomEntryUniqueKey({ schemaSlug: 'careers', fieldName: 'title', value: 'Engineer' });
+    const ins = 'INSERT INTO custom_entry_unique_keys (schema_slug, field_name, value_hash, entry_id) VALUES ($1, $2, $3, $4)';
+    await pg.pool.query(ins, [key.schemaSlug, key.fieldName, key.valueHash, '1']);
+    expect(await pgErrorCode(pg.pool.query(ins, [key.schemaSlug, key.fieldName, key.valueHash, '2']))).toBe('23505');
+    await pg.pool.query(ins, [key.schemaSlug, 'code', key.valueHash, '3']);
+    await pg.pool.query(ins, ['events', key.fieldName, key.valueHash, '4']);
+
+    const rec = `INSERT INTO plugin_records (plugin_id, namespace, record_key, payload) VALUES ($1, $2, $3, '{"a":1}'::jsonb)`;
+    await pg.pool.query(rec, ['bookings-pro', 'settings', 'main']);
+    expect(await pgErrorCode(pg.pool.query(rec, ['bookings-pro', 'settings', 'main']))).toBe('23505');
+    await pg.pool.query(rec, ['bookings-pro', 'other', 'main']);
   });
 });
