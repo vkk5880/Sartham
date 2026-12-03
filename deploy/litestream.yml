@@ -1,0 +1,14 @@
+# Litestream v0.5.7 continuous SQLite WAL (LTX) replication for the CMS database.
+# Values are interpolated from the environment by litestream (${VAR}); no secrets live here.
+# Boot restore is done by the entrypoint: litestream restore -if-replica-exists
+# Never run an in-place VACUUM on cms.db while Litestream replicates it.
+dbs:
+  - path: ${CMS_DATA_DIR}/data/cms.db
+    replicas:
+      - type: s3
+        bucket: ${LITESTREAM_BUCKET}
+        endpoint: ${LITESTREAM_ENDPOINT}
+        access-key-id: ${LITESTREAM_ACCESS_KEY_ID}
+        secret-access-key: ${LITESTREAM_SECRET_ACCESS_KEY}
+        sync-interval: 1s
+        retention: 72h
