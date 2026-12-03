@@ -62,6 +62,8 @@ export const MOUNTED_ADMIN_ROUTES: Set<AdminFeatureFlag> = new Set<AdminFeatureF
   'plugins',
   // `/admin/custom/undo` (V2-M2 6.8.3).
   'undo',
+  // `/admin/custom/migrator` (V2-M3 6.4.7).
+  'migrator',
 ]);
 
 export function isAdminRouteMounted(flag: AdminFeatureFlag): boolean {
