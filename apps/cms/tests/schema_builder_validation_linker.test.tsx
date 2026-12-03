@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CustomFieldDefinition, CustomSchemaDefinition } from '@sartham/sdk/schemas/customEntryContracts'
 import { ValidationRules, buildZodPreviewExpression, validateRegexDraft } from '@/components/schema-builder/ValidationRules'
 import { TemplateLinker, formatCustomLiveSlotToken, formatEntryRoutePattern } from '@/components/schema-builder/TemplateLinker'
+import { SchemaBuilderShell } from '@/components/schema-builder/SchemaBuilderShell'
 
 afterEach(() => {
   cleanup()
@@ -69,6 +70,47 @@ describe('ValidationRules', () => {
     expect(sw.hasAttribute('disabled') || sw.getAttribute('aria-disabled') === 'true' || sw.hasAttribute('data-disabled')).toBe(true)
     expect(screen.getByTestId('unique-explanation')).toBeTruthy()
     expect(buildZodPreviewExpression({ type: 'number', required: true, validation: { min: 0 } })).toBe('z.number().min(0)')
+  })
+})
+
+describe('ValidationRules state reset in the schema builder (FIX-15)', () => {
+  async function addField(type: string, name: string) {
+    fireEvent.click(screen.getByRole('button', { name: `Add ${type} field` }))
+    const input = (await screen.findByLabelText('Field name')) as HTMLInputElement
+    fireEvent.change(input, { target: { value: name } })
+  }
+  const patternInput = () => screen.getByLabelText('Pattern') as HTMLInputElement
+  const closeInspector = () => fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
+  // The open inspector is modal, so the field list behind it is aria-hidden; click it directly.
+  const editWhileOpen = (name: string) => fireEvent.click(screen.getByRole('button', { name: `Edit ${name}`, hidden: true }))
+
+  it('does not carry a draft pattern from one field into the next selected field', async () => {
+    render(<SchemaBuilderShell schemas={[]} fetchImpl={vi.fn() as never} />)
+    await addField('Text', 'alpha')
+    fireEvent.change(patternInput(), { target: { value: '^A$' } })
+    closeInspector()
+    await addField('Text', 'beta')
+    expect((screen.getByLabelText('Field name') as HTMLInputElement).value).toBe('beta')
+    expect(patternInput().value).toBe('')
+
+    // Switch selection while the inspector stays open: ValidationRules must remount for the new field.
+    editWhileOpen('alpha')
+    expect((screen.getByLabelText('Field name') as HTMLInputElement).value).toBe('alpha')
+    expect(patternInput().value).toBe('^A$')
+    editWhileOpen('beta')
+    expect(patternInput().value).toBe('')
+  })
+
+  it('drops an invalid unsaved pattern draft when another field is selected', async () => {
+    render(<SchemaBuilderShell schemas={[]} fetchImpl={vi.fn() as never} />)
+    await addField('Text', 'alpha')
+    closeInspector()
+    await addField('Text', 'beta')
+    fireEvent.change(patternInput(), { target: { value: '[unclosed' } })
+    expect(screen.getByRole('alert').textContent).toMatch(/not a valid/)
+    editWhileOpen('alpha')
+    expect(patternInput().value).toBe('')
+    expect(screen.queryByText(/not a valid regular expression/)).toBeNull()
   })
 })
 
