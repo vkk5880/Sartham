@@ -55,7 +55,12 @@ describe('deploy/litestream.yml', () => {
     expect(has('access-key-id: ${LITESTREAM_ACCESS_KEY_ID}')).toBe(true);
     expect(has('secret-access-key: ${LITESTREAM_SECRET_ACCESS_KEY}')).toBe(true);
     expect(has('sync-interval: 1s')).toBe(true);
-    expect(has('retention: 72h')).toBe(true);
+    const snapIdx = lines.findIndex((l) => l === 'snapshot:');
+    const dbsIdx = lines.findIndex((l) => l === 'dbs:');
+    expect(snapIdx).toBeGreaterThanOrEqual(0);
+    expect(snapIdx).toBeLessThan(dbsIdx);
+    expect(lines.slice(snapIdx + 1, dbsIdx).some((l) => l.trim() === 'retention: 72h')).toBe(true);
+    expect(lines.slice(dbsIdx).some((l) => l.trim().startsWith('retention'))).toBe(false);
   });
 
   it('has no hardcoded secrets', () => {

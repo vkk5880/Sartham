@@ -2,6 +2,10 @@
 # Values are interpolated from the environment by litestream (${VAR}); no secrets live here.
 # Boot restore is done by the entrypoint: litestream restore -if-replica-exists
 # Never run an in-place VACUUM on cms.db while Litestream replicates it.
+# Retention applies to snapshots (72h) and is validated by litestream under the top-level snapshot block.
+snapshot:
+  interval: 24h
+  retention: 72h
 dbs:
   - path: ${CMS_DATA_DIR}/cms.db
     replicas:
@@ -11,4 +15,3 @@ dbs:
         access-key-id: ${LITESTREAM_ACCESS_KEY_ID}
         secret-access-key: ${LITESTREAM_SECRET_ACCESS_KEY}
         sync-interval: 1s
-        retention: 72h
