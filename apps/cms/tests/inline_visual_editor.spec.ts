@@ -189,16 +189,27 @@ test('editor in draft preview sees data-pve regions on PostHero, Header and Foot
 })
 
 test('editor edits the PostHero title inline and the change persists', async ({ page }) => {
+  test.setTimeout(120_000)
   await login(page.request)
+  // Inline editing needs draft mode (explicit editor opt-in) and the admin visual-editor iframe handshake:
+  // the site SDK is inert in a top-level window.
   await enableDraft(page.request)
-  await page.goto(`${baseURL}/blog/${SLUG}`)
-  const title = page.locator('[data-slot="post-hero"] [data-pve-field="title"]')
-  await expect(title).toBeVisible()
-  await title.dblclick()
-  await page.keyboard.press('ControlOrMeta+A')
-  await page.keyboard.type(EDITED_TITLE)
-  await page.keyboard.press('Enter')
-  await page.locator('body').click({ position: { x: 1, y: 1 } })
+  await page.goto(`${baseURL}/admin/visual-editor/posts/${postId}`)
+  const frame = page.frameLocator('iframe')
+  const title = frame.locator('[data-slot="post-hero"] [data-pve-field="title"]')
+  await expect(title).toBeVisible({ timeout: 30_000 })
+  // Double-click selects the region; the admin opens a field popover bound to the document form.
+  // Retry until the admin handshake has registered the regions (earlier clicks are ignored).
+  const field = page.locator('.pve-popover').locator('input, textarea').first()
+  await expect(async () => {
+    await title.hover()
+    await title.dblclick()
+    await expect(field).toBeVisible({ timeout: 2_000 })
+  }).toPass({ timeout: 30_000 })
+  await field.fill(EDITED_TITLE)
+  const saveDraft = page.getByRole('button', { name: 'Save Draft' })
+  await expect(saveDraft).toBeEnabled({ timeout: 15_000 })
+  await saveDraft.click()
 
   await expect
     .poll(
@@ -211,7 +222,7 @@ test('editor edits the PostHero title inline and the change persists', async ({ 
     )
     .toBe(EDITED_TITLE)
 
-  await page.reload()
+  await page.goto(`${baseURL}/blog/${SLUG}`)
   await expect(page.locator('[data-slot="post-hero"] [data-pve-field="title"]')).toHaveText(EDITED_TITLE)
 })
 
