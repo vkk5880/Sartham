@@ -73,6 +73,7 @@ describe('Door 1 migration files', () => {
       }
     }
     expect(read('postgres', M4_POSTGRES)).not.toContain('"public".');
+    expect(read('postgres', '20261202_182009_m3_m4_schemas_and_door1')).not.toContain('"public".');
   });
 });
 

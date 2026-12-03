@@ -1,7 +1,7 @@
 import type { Payload } from 'payload';
 import { RetentionPolicySchema, type S3SyncConfig } from '@sartham/sdk/backups/backupContracts';
 import { isQuiescing } from '@/lib/lifecycle/quiesce';
-import { executeRawSql } from '@/lib/schemas/migrationRunner';
+import { executeRawSql, getActiveSqlDialect } from '@/lib/schemas/migrationRunner';
 import { buildPublicCredentialStatus, encryptDriverCredentials, resolveEffectiveDriverCredentials, type CredentialSource } from '@/lib/backups/secretCrypto';
 import { BackupSchedulerConfigError, enqueueScheduledBackupSlot, runNextBackupJob, type ResolvedStorageConfig } from '@/lib/backups/scheduler';
 import { validateS3SyncConfig } from '@/lib/backups/s3Sync';
@@ -222,9 +222,10 @@ export interface ReconcileOnBootResult {
 export async function reconcileBackupScheduleOnBoot(payload: Payload, options: { now?: Date } = {}): Promise<ReconcileOnBootResult> {
   const now = options.now ?? new Date();
   const nowIso = now.toISOString();
+  const ts = getActiveSqlDialect(payload) === 'postgres' ? '?::timestamptz' : '?';
   const failed = await executeRawSql(
     payload,
-    `UPDATE "jobs" SET "status" = 'failed', "error" = 'Lease expired after the last attempt.', "worker_id" = NULL, "lease_token" = NULL, "lease_until" = NULL, "updated_at" = ? WHERE "type" = 'backup' AND "status" = 'processing' AND COALESCE("attempts", 0) >= COALESCE("max_attempts", 3) AND "lease_until" IS NOT NULL AND "lease_until" <= ? RETURNING "id"`,
+    `UPDATE "jobs" SET "status" = 'failed', "error" = 'Lease expired after the last attempt.', "worker_id" = NULL, "lease_token" = NULL, "lease_until" = NULL, "updated_at" = ${ts} WHERE "type" = 'backup' AND "status" = 'processing' AND COALESCE("attempts", 0) >= COALESCE("max_attempts", 3) AND "lease_until" IS NOT NULL AND "lease_until" <= ${ts} RETURNING "id"`,
     [nowIso, nowIso],
   );
   const record = await findRecord(payload);

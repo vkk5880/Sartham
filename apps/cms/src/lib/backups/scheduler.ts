@@ -212,7 +212,7 @@ export async function releaseBackupJobForQuiesce(
     () =>
       executeRawSql(
         payload,
-        `UPDATE "jobs" SET "status" = 'queued', "worker_id" = NULL, "lease_token" = NULL, "lease_until" = NULL, "attempts" = CASE WHEN COALESCE("attempts", 0) > 0 THEN "attempts" - 1 ELSE 0 END, "checkpoint_json" = ${driver === 'postgres' ? '?::jsonb' : '?'}, "updated_at" = ? WHERE "id" = ? AND "worker_id" = ? AND "lease_token" = ? AND "status" = 'processing' RETURNING "id"`,
+        `UPDATE "jobs" SET "status" = 'queued', "worker_id" = NULL, "lease_token" = NULL, "lease_until" = NULL, "attempts" = CASE WHEN COALESCE("attempts", 0) > 0 THEN "attempts" - 1 ELSE 0 END, "checkpoint_json" = ${driver === 'postgres' ? '?::jsonb' : '?'}, "updated_at" = ${driver === 'postgres' ? '?::timestamptz' : '?'} WHERE "id" = ? AND "worker_id" = ? AND "lease_token" = ? AND "status" = 'processing' RETURNING "id"`,
         [JSON.stringify(fence.checkpointJson), now, fence.jobId, fence.workerId, fence.leaseToken],
       ),
     { allowDuringQuiesce: true },
