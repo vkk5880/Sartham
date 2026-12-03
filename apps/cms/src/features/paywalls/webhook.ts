@@ -166,6 +166,8 @@ async function applyEvent(ctx: { payload: any; req: any; event: NormalizedBillin
           ...common,
         });
       }
+      // invoice.paid can arrive before checkout.completed. Retry later instead of consuming the dedup key.
+      if (!subscription && !user && (subKey || event.customerId)) return 'unresolved';
       if (subscription || user) notify = 'receipt';
       break;
     }

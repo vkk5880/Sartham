@@ -92,6 +92,15 @@ describe('JSON-LD', () => {
     expect(buildArticleJsonLd).toBe(m2c.buildArticleJsonLd);
     expect(serializeJsonLd).toBe(m2c.serializeJsonLd);
   });
+  it('does not mark an article with an omitted isPaid as paywalled', () => {
+    const ld = buildNewsArticleJsonLd({
+      article: { id: '1', slug: 's', title: 'T', excerpt: '', publishedAt: '2026-01-01T00:00:00.000Z' } as never,
+      canonicalUrl: 'https://acme.test/blog/s',
+      siteName: 'S',
+    });
+    expect(ld.isAccessibleForFree).toBeUndefined();
+    expect(ld.hasPart).toBeUndefined();
+  });
   it('escapes < as \\u003c', () => {
     const ld = buildNewsArticleJsonLd({
       article: { id: '1', slug: 's', title: 'x</script><script>alert(1)', excerpt: '', publishedAt: '2026-01-01T00:00:00.000Z', isPaid: false } as never,

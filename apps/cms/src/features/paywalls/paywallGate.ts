@@ -4,7 +4,7 @@
  */
 import type { CollectionAfterReadHook, FieldAccess } from 'payload';
 import { SUBSCRIPTION_STATUSES, normalizeSubscriptionStatus } from '@sartham/sdk/features/paywalls';
-import { extractUserRoles, isEditorOrAdmin, type UserRole } from '@/lib/auth/access';
+import { extractUserRoles, type UserRole } from '@/lib/auth/access';
 
 type Rec = Record<string, unknown>;
 const isRec = (v: unknown): v is Rec => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -68,9 +68,8 @@ export async function hasActiveSubscription(req: GateReq | undefined | null): Pr
   return resolveAuthoritativeEntitlement(req);
 }
 
-/** Field access for `Posts.content`. Free posts and editors pass synchronously; everyone else is checked in the DB. */
+/** Field access for `Posts.content`. Free posts pass synchronously; everyone else, editors included, is checked in the DB. */
 export const canReadPaidPostContent: FieldAccess = async ({ req, doc, siblingData }) => {
-  if (isEditorOrAdmin({ req })) return true;
   const source = (doc ?? siblingData) as { isPaid?: unknown } | undefined;
   if (source?.isPaid === false) return true;
   return hasActiveSubscription(req as unknown as GateReq);
