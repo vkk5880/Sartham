@@ -214,7 +214,9 @@ describe('first-boot orchestrator (sequential lifecycle on one SQLite DB)', () =
     fs.rmSync(getInstalledLockPath());
     const status = await getSetupStatus({ payload: h.payload });
     expect(status).toMatchObject({ installed: true, requiresBootstrapToken: false, metadata: { siteName: 'Northstar' } });
-    await expect(executeFirstBootSetup({ payload: h.payload, input: body() })).rejects.toBeInstanceOf(SetupAlreadyInstalledError);
+    // The token was consumed by the first setup. Validation now runs before the DB state check, so mint a fresh one.
+    const fresh = await getOrCreateBootstrapToken();
+    await expect(executeFirstBootSetup({ payload: h.payload, input: body({ bootstrapToken: fresh }) })).rejects.toBeInstanceOf(SetupAlreadyInstalledError);
     expect(await count('users')).toBe(1);
   });
 

@@ -150,15 +150,13 @@ export function validateStrongPassword(password: string): StrongPasswordValidati
 const CONTROL_CHARS = /[\u0000-\u001F\u007F]/;
 const NO_CONTROL_MESSAGE = 'Must not contain control characters';
 
-function plainText(min: number, max: number) {
+function plainText(min: number, max: number, options: { stripAngle?: boolean } = {}) {
+  // Control characters are rejected before trimming so leading or trailing \t and \n are never silently dropped.
   return z
     .string()
-    .trim()
-    .min(min)
-    .max(max)
     .refine((v) => !CONTROL_CHARS.test(v), NO_CONTROL_MESSAGE)
-    .transform((v) => v.replace(/[<>]/g, '').trim())
-    .pipe(z.string().min(min, `Must be at least ${min} characters`));
+    .transform((v) => (options.stripAngle ? v.replace(/[<>]/g, '') : v).trim())
+    .pipe(z.string().min(min, `Must be at least ${min} characters`).max(max));
 }
 
 function isSafeSiteUrl(value: string): boolean {
@@ -205,11 +203,12 @@ export const SetupPayloadSchema = z
       .refine((v) => EMAIL_PATTERN.test(v), 'Enter a valid email address'),
     adminPassword: AdminPasswordSchema,
     bootstrapToken: BootstrapTokenSchema,
-    siteName: plainText(2, 100),
-    tagline: plainText(0, 180).optional(),
+    siteName: plainText(2, 100, { stripAngle: true }),
+    tagline: plainText(0, 180, { stripAngle: true }).optional(),
     siteUrl: z
       .string()
       .max(2048)
+      .trim()
       .refine(isSafeSiteUrl, 'Enter an http or https URL without credentials, query or fragment')
       .optional(),
     archetype: SetupArchetypeIdSchema,
