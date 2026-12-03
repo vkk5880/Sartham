@@ -152,12 +152,12 @@ describe.skipIf(!live)('live postgres migrations (isolated TEST_POSTGRES_URI)', 
     expect(again.applied).toEqual([]);
 
     const down = await rollbackLastMigration({ schema });
-    expect(down).toMatchObject({ driver: 'postgres', rolledBack: [BASELINE], batch: 1 });
+    expect(down).toMatchObject({ driver: 'postgres', rolledBack: migrations.map((m) => m.name).reverse(), batch: 1 });
     expect(await tables()).not.toContain('users');
     await expect(assertSchemaCurrent({ schema })).rejects.toThrow(/\[SCHEMA (NOT READY|OUTDATED)\]/);
 
     const re = await runMigrations({ schema });
-    expect(re.applied).toEqual([BASELINE]);
+    expect(re.applied).toEqual(migrations.map((m) => m.name));
     await expect(assertSchemaCurrent({ schema })).resolves.toMatchObject({ ready: true });
   });
 

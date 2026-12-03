@@ -600,7 +600,11 @@ describe('anonymous (frontend) cache purity', () => {
 
   it('(frontend) layout renders zero dock markup', async () => {
     const layout = await import('@/app/(frontend)/layout');
-    const html = renderToStaticMarkup(createElement(layout.default, null, createElement('p', null, 'public')));
+    // The layout is an async server component: resolve it to an element, then render.
+    const element = await (layout.default as unknown as (props: { children: unknown }) => Promise<React.ReactElement>)({
+      children: createElement('p', null, 'public'),
+    });
+    const html = renderToStaticMarkup(element);
     expect(html).not.toContain('data-admin-frontend-dock');
     expect(html).not.toContain('data-preview-shell');
   });

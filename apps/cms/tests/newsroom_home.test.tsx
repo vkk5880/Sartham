@@ -161,7 +161,8 @@ describe('HomePage first-boot detection and queries', () => {
     state.usersCount = new Error('db down')
     const { default: HomePage } = await import('@/app/(frontend)/page')
     const { container } = render(await HomePage())
-    expect(state.noStore).not.toHaveBeenCalled()
+    // An unknown state is never cached (it would bake the failure into static output) and never shows the prompt.
+    expect(state.noStore).toHaveBeenCalledTimes(1)
     expect(container.querySelector('[data-testid="first-boot-onboarding-prompt"]')).toBeNull()
   })
 
@@ -169,7 +170,8 @@ describe('HomePage first-boot detection and queries', () => {
     state.installed = new Error('lockfile unreadable')
     const { default: HomePage } = await import('@/app/(frontend)/page')
     const { container } = render(await HomePage())
-    expect(state.noStore).not.toHaveBeenCalled()
+    // An unknown state is never cached (it would bake the failure into static output) and never shows the prompt.
+    expect(state.noStore).toHaveBeenCalledTimes(1)
     expect(container.querySelector('[data-testid="first-boot-onboarding-prompt"]')).toBeNull()
   })
 

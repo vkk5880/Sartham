@@ -119,8 +119,12 @@ describe('preventUnauthorizedAdminSkinHook', () => {
 
 describe('skin migrations (2B.1.3)', () => {
   it('register in sorted order after the baselines', () => {
-    expect(sqliteMigrations.map((m) => m.name)).toEqual(['20261128_224002_baseline_v1_m1', '20261129_080407_users_admin_skin']);
-    expect(postgresMigrations.map((m) => m.name)).toEqual(['20261129_002153_baseline_v1_m1', '20261129_080437_users_admin_skin']);
+    expect(sqliteMigrations.map((m) => m.name).slice(0, 2)).toEqual(['20261128_224002_baseline_v1_m1', '20261129_080407_users_admin_skin']);
+    expect(postgresMigrations.map((m) => m.name).slice(0, 2)).toEqual(['20261129_002153_baseline_v1_m1', '20261129_080437_users_admin_skin']);
+    for (const list of [sqliteMigrations, postgresMigrations]) {
+      const names = list.map((m) => m.name);
+      expect(names).toEqual([...names].sort());
+    }
   });
 
   it('are hand-written: no Drizzle snapshot, text column and enum type, down drops', () => {

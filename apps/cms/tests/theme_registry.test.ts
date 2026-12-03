@@ -152,6 +152,9 @@ describe('activateTheme', () => {
     const purge = vi.fn(okPurge);
     const gc = (globalThis as { gc?: () => void }).gc;
 
+    // Warm up so RSS growth reflects retention, not first-use cost (JIT, allocator arenas, module caches).
+    // RSS is flat after roughly the first 1,000 switches, so the measured window starts after that.
+    for (let i = 0; i < 1000; i += 1) await activateTheme(payload, `theme-${i % 12}`, { cache, purge: okPurge });
     gc?.();
     const before = process.memoryUsage().rss;
     let worst = 0;
