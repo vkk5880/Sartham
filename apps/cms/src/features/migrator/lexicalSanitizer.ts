@@ -233,9 +233,7 @@ function decodeEntities(value: string): string {
   });
 }
 
-// eslint-disable-next-line no-control-regex
 const INVISIBLE_OR_SPACE = /[\u0000-\u0020\u007f-\u009f\u00ad\u200b-\u200f\u2028\u2029\u2060\ufeff]/g;
-// eslint-disable-next-line no-control-regex
 const CONTROL_CHARS = /[\u0000-\u001f\u007f-\u009f\u00ad\u200b-\u200f\u2028\u2029\u2060\ufeff]/g;
 const ALLOWED_SCHEMES = new Set(['http', 'https', 'mailto', 'tel']);
 
@@ -316,7 +314,6 @@ function scrubText(value: string, ctx: Ctx): string {
   } else if (text.indexOf('>') !== -1) {
     text = text.replace(/>/g, '');
   }
-  // eslint-disable-next-line no-control-regex
   text = text.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '');
   const count = () => {
     ctx.stripped++;
