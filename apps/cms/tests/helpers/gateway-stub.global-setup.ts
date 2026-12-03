@@ -6,11 +6,31 @@
  * would throw. The stub accepts any purge with `200`, binds an ephemeral loopback port and exports
  * `GATEWAY_INTERNAL_URL` and `INTERNAL_HMAC_SECRET` so spawned servers and workers inherit them.
  * Operator-provided values win, so a real gateway can still be targeted.
+ *
+ * It also mirrors the deploy image for specs that spawn `.next/standalone/apps/cms/server.js`: Next's
+ * standalone output omits `.next/static` and `public`, so they are copied in when missing.
  */
+import fs from 'node:fs';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const CMS_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+
+function prepareStandaloneAssets(): void {
+  const standalone = path.join(CMS_ROOT, '.next/standalone/apps/cms');
+  if (!fs.existsSync(path.join(standalone, 'server.js'))) return;
+  for (const [src, dest] of [
+    [path.join(CMS_ROOT, '.next/static'), path.join(standalone, '.next/static')],
+    [path.join(CMS_ROOT, 'public'), path.join(standalone, 'public')],
+  ] as const) {
+    if (fs.existsSync(src) && !fs.existsSync(dest)) fs.cpSync(src, dest, { recursive: true });
+  }
+}
 
 export default async function globalSetup(): Promise<() => Promise<void>> {
+  prepareStandaloneAssets();
   if (process.env.GATEWAY_INTERNAL_URL?.trim()) return async () => {};
 
   const server = http.createServer((req, res) => {
