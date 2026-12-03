@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resolveRuntimeDbModule } from '@/db/resolveRuntimeDbModule';
@@ -159,7 +160,9 @@ describe('takeSqliteSnapshot', () => {
     durations.sort((a, b) => a - b);
     const p95 = durations[Math.ceil(durations.length * 0.95) - 1] as number;
     const dbBytes = fs.statSync(path.join(dir, 'cms.db')).size;
-    console.info(JSON.stringify({ benchmark: 'sqlite_vacuum_into', p95Ms: Math.round(p95), dbBytes, rows: await countRows(path.join(dir, 'cms.db')), writeRatePerSec: Math.round(2000 / writeSeconds), platform: process.platform, arch: process.arch, cpu: os.cpus()[0]?.model, cpus: os.cpus().length, node: process.version }));
+    const walPath = path.join(dir, 'cms.db-wal');
+    const libsqlVersion = JSON.parse(fs.readFileSync(path.join(path.dirname(createRequire(import.meta.url).resolve('@libsql/client')), '..', 'package.json'), 'utf8')).version;
+    console.info(JSON.stringify({ benchmark: 'sqlite_vacuum_into', p95Ms: Math.round(p95 * 10) / 10, maxMs: Math.round(durations[durations.length - 1]! * 10) / 10, snapshots: durations.length, sqliteBusy: busy, failedWrites: failed, dbBytes, walBytes: fs.existsSync(walPath) ? fs.statSync(walPath).size : 0, rows: await countRows(path.join(dir, 'cms.db')), writeRatePerSec: Math.round(2000 / writeSeconds), concurrentWrites: 2000, platform: process.platform, arch: process.arch, cpu: os.cpus()[0]?.model, cpus: os.cpus().length, ramBytes: os.totalmem(), node: process.version, libsqlClient: libsqlVersion }));
     expect(busy).toBe(0);
     expect(failed).toBe(0);
     expect(p95).toBeLessThan(200);

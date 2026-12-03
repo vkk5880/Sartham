@@ -92,7 +92,8 @@ describe('createFullBackupArchive', () => {
     const { record, manifest } = await createFullBackupArchive({ now: new Date('2026-12-02T10:11:12Z') });
     clearInterval(timer);
     peak = Math.max(peak, process.memoryUsage().rss);
-    console.info(JSON.stringify({ benchmark: 'zip_export_rss', uploadsBytes: 50 * 1024 * 1024, files: 50, rssGrowthMb: Math.round((peak - base) / 1048576) }));
+    const archiverVersion = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'node_modules/archiver/package.json'), 'utf8')).version;
+    console.info(JSON.stringify({ benchmark: 'zip_export_rss', uploadsBytes: 50 * 1024 * 1024, files: 50, dbBytes: fs.statSync(path.join(dir, 'cms.db')).size, baseRssMb: Math.round(base / 1048576), peakRssMb: Math.round(peak / 1048576), rssGrowthMb: Math.round(((peak - base) / 1048576) * 10) / 10, node: process.version, archiver: archiverVersion, ramBytes: os.totalmem() }));
     expect(peak - base).toBeLessThan(128 * 1024 * 1024);
 
     const assetReads = spy.mock.calls.filter(([, o]) => typeof (o as any)?.fd === 'number');
