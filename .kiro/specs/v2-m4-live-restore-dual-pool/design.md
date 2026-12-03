@@ -473,7 +473,58 @@ Known before implementation:
 - **Deploy HMAC vs internal HMAC.** `/internal/deploy` uses `X-Gateway-HMAC` (body HMAC under `GATEWAY_HMAC_SECRET`). `/internal/barrier*` and worker quiesce use the v1 envelope under `INTERNAL_HMAC_SECRET`.
 - **`OUTPUTS.md` plan steps** to edit `OUTPUTS.md` or `git add docs/...` are dropped.
 
-Discovered during implementation: appended here by the main session after each merge.
+Discovered during implementation:
+
+5.5.1 `supervisor` manifest:
+- `artifactUrl` must be https for any host, or http only for loopback hosts. A zero `createdAt` is invalid. Unknown fields are rejected strictly.
+- Signatures: `SignDeployHMAC(secret, body) (string, error)`, `VerifyDeployHMAC(secret, header, body) bool`, `VerifyArtifactSHA256(r, hex) (int64, error)`.
+
+5.6.1 `barrier`:
+- `BarrierConfig` gains `QuiescePollInterval` (default 100 ms). A secret shorter than 32 bytes does not fail the constructor: control handlers return 401 and `QuiescePool` errors.
+- `HandleEngage` returns 503 `ok:false` when the in-flight wait or the quiesce fails, and the barrier stays active (the caller must release).
+- The quiesce call is `POST {worker}/api/internal/quiesce` with body `{}`, signed with the bare path.
+- `Release()` returns immediately. A goroutine wakes parked writes one at a time in arrival order.
+- Only writes outside the bypass list count as in-flight. The package imports `proxy`, not `supervisor`.
+
+4.5.1 `liveRestorer`:
+- `db?` is `unknown` instead of `JobLeaseDb`. `payload` is typed `Pick<Payload, 'find' | 'create'>`.
+- Extra rejections: `archive_checksum_mismatch` (400), `driver_mismatch` (400), `node_quiescing` (503).
+- `allowUnverified` skips only the DB-level checks. The staged SHA-256 and Zip-Slip checks always run.
+- `liveRestorer` writes the pre-restore zip itself (not `createFullBackupArchive`).
+- Rollback uses rename-aside copies of db, WAL, SHM and uploads. Postgres rollback re-runs `pg_restore` from the safety dump.
+- Audit action is `backup.restore` with `diffJson.kind` kept. Added `reopenDb` (called after the swap, before purge and audit) and `dbReopened` after the integration test showed a stale libsql connection.
+
+4.5.2 route and client:
+- The request accepts the task-file and `OUTPUTS.md` shapes (`filename` | `archiveName` | `archiveId`; `confirmFilename === filename` or `confirmRestore: 'RESTORE'`). Success carries flat fields and `result`. Errors are `{ ok: false, error, message }`.
+- Check order: `requireAdminRole(['superadmin'])`, `assertSameOriginMutation`, 415, rate limit 5 per 60 s per admin (429 `Retry-After`), 16 KB body cap (413). 503 `Retry-After` while a restore is running or quiescing. 409 for an active job. `Cache-Control: private, no-store`.
+- The UI Restore button is disabled for unverified archives.
+
+4.5.3 `sshSync` and `litestream.yml`:
+- `ZONE3_EXCLUDED_PATTERNS` also contains `cms.db*`. `runSshCommand` is async. Exit code 24 is accepted on pass 1. Host, user, port and path are validated.
+- `auto-recover` is left out of `litestream.yml` (v0.5.7 key unconfirmed). `sync-interval` and `retention` are unverified against the v0.5.7 docs.
+
+4.5.4 `migrationOrchestrator`:
+- Source and target format is `[user@]host[:port]`. Data dir default `/var/cms`, db path `<dataDir>/data/cms.db`, litestream config path `/etc/litestream.yml` (assumed). Theme check URL `/_themes/<path after themes/>` (assumed, verify).
+- Quiesce is skipped without `--source-workers`. The barrier is left engaged on success (Host A stays write-held) and released after any failure once engage was attempted. Mode A rejection exits 1. `index.ts` uses a static import.
+
+5.5.2 `deployer`:
+- Added `ErrArtifactTooLarge`, `ErrReleaseExists`, `DefaultDeployBaseDir`. `HealthClient` is a plain client (the egress client blocks loopback). `PullAndUnpack` refuses an existing `rev_N`. `PruneOldReleases` keeps the newest N plus current. Port ranges allow at most 10 workers per pool.
+
+5.5.4 `rollback`:
+- `RollbackConfig` gains `After`, `SwapUpstream`, `BumpCacheVersion`, `SwitchCurrentSymlink`, `Barrier`. Fixed window counters replace the bucketed ring. A 5xx trip needs at least 20 samples and more than 5%. A crash trip fires at 2 crashes on the active pool.
+
+5.5.3 `supervisor`:
+- Probation blocks new deploys with 409 until the 60 s window ends. The swap adds new nodes next to the old ones and probes before the final O(1) `SwapPool`.
+- Error codes: 400 (sha, tar-slip, unsupported entry), 409 (`ErrReleaseExists`, deploy in progress), 413 (too large), 502 (download, health), 503 (missing barrier, pool or cache).
+- Extra config fields `DisableAutoProbe`, `MaxBodyBytes`, `DeployTimeout`, `KeepReleases`. `RegisterDeployRoutes(mux)` is a method on `*DeploySupervisor`.
+
+5.6.2 `gateway` wiring:
+- `/internal/barrier`, `/internal/barrier/engage` and `/internal/barrier/release` are registered without method patterns (405 for non-POST, 401 for an invalid HMAC). `/internal/deploy` is registered only when the gateway supervises its workers (no `CMS_UPSTREAM_URLS`).
+- Middleware order: internalGuard, barrier, ResponseStatusMiddleware, cache, proxy.
+- `/internal/metrics` is a wrapper that appends barrier and supervisor collectors via `prometheus/common/expfmt` (indirect in `go.mod`, which is untouched, so a future `go mod tidy` promotes it to direct).
+- `OnPoolChange` of the initial `PoolManager` is skipped after a cutover. Shutdown order: `bar.Release`, `StopWatchdog`, `sup.Close`, then `pm.Stop`. Barrier worker URLs follow `a.pool.Nodes()`.
+
+Integration findings (restore): the live libsql connection went stale after a restore, fixed by `reopenDb` (see 4.5.1). 4.5.1 reported `AuditLogs` without `backup.restore`, fixed with `audit-approvals.test.ts` updated. Gate: the V1 test `backups_api_routes` "has no restore route" was inverted, and the build regenerated `payload-types.ts` with `backup.restore`.
 
 ## Deferred
 
@@ -484,3 +535,7 @@ Discovered during implementation: appended here by the main session after each m
 - Real multi-process worker pools (Next.js standalone on `:3010` and `:3020`), a real artifact from the V2-M5 build workflow and a real `/var/cms` tree.
 - Playwright: the plan names no V2-M4 spec.
 - `quiesce.ts` (V1-M1): after a Local API `payload.update` the active-writer count can stay at 1. Tests do not assert 0 afterwards.
+- Live `ssh` and `rsync` binaries were absent, only injected runners were tested. `litestream.yml` `sync-interval`, `retention` and `auto-recover` are unverified against v0.5.7.
+- Postgres live restore ran only through an injected `pg_restore` hook. The default `PoolManager` spawner and `ExecRunner` path is not unit-tested, and a full cutover through `gateway.App` with real workers was not run.
+- `migrate-server` theme URL mapping and the `/etc/litestream.yml` path are assumptions.
+- `OUTPUTS.md` under `docs/` was not updated (read-only). Optional follow-up: `telemetry.GatewayMetrics.Register`.
