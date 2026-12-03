@@ -47,7 +47,11 @@ function portIsFree(port: number): Promise<boolean> {
 }
 
 async function freePortInRange(): Promise<number> {
-  for (let port = PORT_RANGE.from; port <= PORT_RANGE.to; port += 1) {
+  // Start each worker at a different port so parallel workers do not race for the same free port.
+  const size = PORT_RANGE.to - PORT_RANGE.from + 1;
+  const offset = test.info().workerIndex % size;
+  for (let i = 0; i < size; i += 1) {
+    const port = PORT_RANGE.from + ((offset + i) % size);
     if (await portIsFree(port)) return port;
   }
   throw new Error(`No free port in ${PORT_RANGE.from}..${PORT_RANGE.to}.`);
@@ -159,11 +163,16 @@ test.afterEach(async () => {
 
 async function trackCspViolations(page: Page): Promise<string[]> {
   const violations: string[] = [];
+  // axe-core is injected via `page.evaluate` (no source URL) and fetches third-party stylesheets to
+  // build its CSSOM. Those fetches are blocked by `connect-src 'self'` and are not application traffic,
+  // so violations without a source file are ignored. Every app script, inline or external, has a URL.
   page.on('console', (msg) => {
+    if (!msg.location().url) return;
     if (/Content Security Policy|Refused to (execute|load|apply)/i.test(msg.text())) violations.push(msg.text());
   });
   await page.addInitScript(() => {
     document.addEventListener('securitypolicyviolation', (event) => {
+      if (!event.sourceFile) return;
       (window as unknown as { __cspViolations: string[] }).__cspViolations ??= [];
       (window as unknown as { __cspViolations: string[] }).__cspViolations.push(`${event.violatedDirective} ${event.blockedURI}`);
     });

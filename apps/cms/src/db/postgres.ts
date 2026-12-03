@@ -3,6 +3,7 @@ import path from 'node:path';
 import tls from 'node:tls';
 import { fileURLToPath } from 'node:url';
 import { postgresAdapter } from '@payloadcms/db-postgres';
+import { resolveRuntimeDbModule } from '@/db/resolveRuntimeDbModule';
 
 export const DEFAULT_DB_POOL_MIN = 2;
 export const DEFAULT_DB_POOL_MAX = 10;
@@ -248,6 +249,61 @@ export function getPostgresAdapterConfig(env: Env = process.env): PostgresAdapte
   };
 }
 
+type PgProbeClient = {
+  connect(): Promise<void>;
+  query(text: string): Promise<{ rows: Array<Record<string, unknown>> }>;
+  end(): Promise<void>;
+};
+
+/** `true` when `payload_migrations` (on the connection's `search_path`) holds a committed batch. A missing table means `false`. */
+async function hasCommittedPostgresMigrations(pool: ReturnType<typeof getPostgresAdapterConfig>['pool']): Promise<boolean> {
+  const { Client } = resolveRuntimeDbModule<{ Client: new (config: Record<string, unknown>) => PgProbeClient }>(
+    'pg',
+    '@payloadcms/db-postgres',
+  );
+  const client = new Client({
+    connectionString: pool?.connectionString,
+    connectionTimeoutMillis: pool?.connectionTimeoutMillis,
+    ...(pool?.ssl ? { ssl: pool.ssl } : {}),
+  });
+  await client.connect();
+  try {
+    const result = await client.query('SELECT COUNT(*)::int AS n FROM payload_migrations WHERE batch > 0');
+    return Number(result.rows[0]?.n ?? 0) > 0;
+  } catch (error) {
+    // 42P01 undefined_table: nothing has been migrated yet.
+    if ((error as { code?: string }).code === '42P01') return false;
+    throw error;
+  } finally {
+    await client.end().catch(() => undefined);
+  }
+}
+
+/**
+ * Mirrors the SQLite adapter: once migrations are committed, Drizzle dev push is turned off so it cannot
+ * race or conflict with the migration-managed schema. Production never pushes.
+ */
 export function createPostgresAdapter(): ReturnType<typeof postgresAdapter> {
-  return postgresAdapter(getPostgresAdapterConfig());
+  const config = getPostgresAdapterConfig();
+  const base = postgresAdapter(config);
+  return {
+    ...base,
+    init: (args) => {
+      const adapter = base.init(args) as unknown as { push?: boolean; connect: (options?: unknown) => Promise<void> };
+      const originalConnect = adapter.connect;
+      adapter.connect = async function connect(connectOptions?: unknown) {
+        if (
+          process.env.NODE_ENV !== 'production' &&
+          adapter.push !== false &&
+          process.env.PAYLOAD_MIGRATING !== 'true' &&
+          process.env.PAYLOAD_DROP_DATABASE !== 'true' &&
+          (await hasCommittedPostgresMigrations(config.pool))
+        ) {
+          adapter.push = false;
+        }
+        return originalConnect.call(adapter, connectOptions);
+      };
+      return adapter as unknown as ReturnType<ReturnType<typeof postgresAdapter>['init']>;
+    },
+  } as ReturnType<typeof postgresAdapter>;
 }

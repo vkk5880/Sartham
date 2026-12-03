@@ -12,9 +12,18 @@ const HEADERS = { 'Cache-Control': 'private, no-store', 'Content-Type': 'applica
 const json = (status: number, body: unknown, extra: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status, headers: { ...HEADERS, ...extra } });
 
+let warnedUntrustedProxy = false;
+
 function clientKey(request: Request, formId: string): string {
   const trusted = process.env.TRUST_PROXY_HEADERS === 'true';
-  const ip = (trusted ? request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() : '') || 'direct';
+  const forwarded = request.headers.get('x-forwarded-for');
+  if (!trusted && forwarded && !warnedUntrustedProxy) {
+    // Every proxied client shares the 'direct' bucket until TRUST_PROXY_HEADERS=true is set behind a trusted proxy.
+    warnedUntrustedProxy = true;
+    console.warn('[forms] x-forwarded-for is present but TRUST_PROXY_HEADERS is not "true": all clients share one rate-limit bucket.');
+  }
+  const connection = (request as unknown as { ip?: string }).ip?.trim();
+  const ip = (trusted ? forwarded?.split(',')[0]?.trim() : '') || connection || 'direct';
   return `${ip}|${formId}`;
 }
 
