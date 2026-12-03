@@ -345,6 +345,8 @@ func TestPurgeBadRequestsAndMethods(t *testing.T) {
 		"dotdot":       `{"mode":"url","paths":["/a/../b"]}`,
 		"control":      `{"mode":"url","paths":["/a\u0000b"]}`,
 		"trailing":     `{"mode":"version_bump"} {"mode":"url"}`,
+		"url no paths": `{"mode":"url"}`,
+		"url empty":    `{"mode":"url","paths":[]}`,
 	} {
 		if code, _ := servePurge(f, signedPurge(body, nil)); code != 400 {
 			t.Errorf("%s: %d", name, code)
@@ -399,14 +401,8 @@ func BenchmarkPurgeBump(b *testing.B) {
 	}
 }
 
-func TestPurgeURLWithoutPathsMeansAllAndReasonTriggersCoordinator(t *testing.T) {
+func TestPurgeExactReasonTriggersCoordinator(t *testing.T) {
 	f := newPurgeFixture(t, nil)
-	if code, _ := servePurge(f, signedPurge(`{"mode":"url"}`, nil)); code != 200 {
-		t.Fatalf("url without paths: %d", code)
-	}
-	if strings.Join(f.cache.patterns, ",") != "/*" {
-		t.Fatalf("patterns: %v", f.cache.patterns)
-	}
 	for _, reason := range []string{"template_routes_updated", "setup_completed"} {
 		calls := 0
 		f = newPurgeFixture(t, func(c *PurgeConfig, _ *purgeFixture) {

@@ -298,7 +298,8 @@ func (h *PurgeHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if req.Mode == "url" && len(paths) == 0 {
-		paths = []string{"/*"}
+		writePurge(w, http.StatusBadRequest, purgeResponse{})
+		return
 	}
 	ctx := r.Context()
 
