@@ -432,6 +432,9 @@ func BenchmarkSingleflightHerd(b *testing.B) {
 		if dropped.Load() != 0 || loads.Load() != 1 {
 			b.Fatalf("dropped=%d loads=%d", dropped.Load(), loads.Load())
 		}
+		b.ReportMetric(10000/float64(loads.Load()), "collapse_ratio")
+		b.ReportMetric(float64(dropped.Load()), "dropped")
+		b.ReportMetric(float64(loads.Load()), "origin_loads")
 		c.Close()
 	}
 }
