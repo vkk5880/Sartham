@@ -1,0 +1,129 @@
+# Sartham zero-build runtime appliance.
+#
+# Build from the repository root with explicit COPY paths only:
+#   docker build -f deploy/Dockerfile.runtime \
+#     --build-arg RELEASE_TARBALL=dist/release/rev_N.tar.gz \
+#     [--build-arg BUILD_ANALYTICS=true --target analytics-runtime] \
+#     -t sartham/cms-runtime:rev_N .
+#
+# RELEASE_TARBALL comes from scripts/package-standalone.ts. The image holds no
+# compiler, package manager or build CLI: the Go gateway is built in a throwaway
+# stage and the CMS is a pre-built Next.js standalone bundle.
+
+ARG GO_IMAGE=golang:1.27.4-alpine3.24
+ARG NODE_IMAGE=node:24.22.1-alpine3.24
+ARG ANALYTICS_GO_IMAGE=golang:1.27.4-bookworm
+ARG ANALYTICS_NODE_IMAGE=node:24.22.1-bookworm-slim
+
+# ---------------------------------------------------------------------------
+FROM ${GO_IMAGE} AS gateway-build
+WORKDIR /src/apps/gateway
+COPY apps/gateway/go.mod apps/gateway/go.sum ./
+RUN go mod download
+COPY apps/gateway/ ./
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/gateway ./cmd/gateway
+
+# ---------------------------------------------------------------------------
+# Only built for --target analytics-runtime (glibc, CGO enabled).
+FROM ${ANALYTICS_GO_IMAGE} AS analytics-build
+ARG BUILD_ANALYTICS=false
+WORKDIR /src/apps/analytics
+RUN if [ "${BUILD_ANALYTICS}" != "true" ]; then \
+      echo "analytics-build requires --build-arg BUILD_ANALYTICS=true" >&2; \
+      exit 1; \
+    fi
+COPY apps/analytics/go.mod apps/analytics/go.sum ./
+RUN go mod download
+COPY apps/analytics/ ./
+RUN CGO_ENABLED=1 go build -trimpath -ldflags="-s -w" -o /out/analytics ./cmd/analytics
+
+# ---------------------------------------------------------------------------
+FROM ${NODE_IMAGE} AS litestream-fetch
+ARG TARGETARCH
+ARG LITESTREAM_VERSION=0.5.7
+ARG LITESTREAM_SHA256_AMD64=e62260ec49343272bea635ea8462d36d00fff0bbef27835dcfabd667ddf184c5
+ARG LITESTREAM_SHA256_ARM64=fb53828660808a8a03dfd511b2c6bf498cfc73691ca888cf8beb7b4c435e150d
+WORKDIR /tmp/litestream
+RUN set -eu; \
+    case "${TARGETARCH:-amd64}" in \
+      amd64) asset="litestream-${LITESTREAM_VERSION}-linux-x86_64.tar.gz"; sum="${LITESTREAM_SHA256_AMD64}" ;; \
+      arm64) asset="litestream-${LITESTREAM_VERSION}-linux-arm64.tar.gz"; sum="${LITESTREAM_SHA256_ARM64}" ;; \
+      *) echo "unsupported TARGETARCH: ${TARGETARCH}" >&2; exit 1 ;; \
+    esac; \
+    wget -q -O litestream.tar.gz "https://github.com/benbjohnson/litestream/releases/download/v${LITESTREAM_VERSION}/${asset}"; \
+    echo "${sum}  litestream.tar.gz" > litestream.sha256; \
+    sha256sum -c litestream.sha256; \
+    tar -xzf litestream.tar.gz litestream; \
+    install -m 0755 litestream /usr/local/bin/litestream-verified
+
+# ---------------------------------------------------------------------------
+FROM ${NODE_IMAGE} AS release-extract
+ARG RELEASE_TARBALL
+RUN if [ -z "${RELEASE_TARBALL}" ]; then \
+      echo "RELEASE_TARBALL is required: --build-arg RELEASE_TARBALL=<repo-relative path to rev_N.tar.gz>" >&2; \
+      exit 1; \
+    fi
+COPY ${RELEASE_TARBALL} /tmp/release.tar.gz
+RUN mkdir -p /app \
+    && tar -xzf /tmp/release.tar.gz -C /app --no-same-owner \
+    && test -f /app/apps/cms/server.js \
+    && chown -R 10001:10001 /app
+
+# ---------------------------------------------------------------------------
+FROM ${ANALYTICS_NODE_IMAGE} AS analytics-runtime
+ARG BUILD_ANALYTICS=false
+RUN if [ "${BUILD_ANALYTICS}" != "true" ]; then \
+      echo "analytics-runtime requires --build-arg BUILD_ANALYTICS=true" >&2; \
+      exit 1; \
+    fi
+# hadolint ignore=DL3008
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends bash ca-certificates tzdata \
+    && rm -rf /var/lib/apt/lists/* \
+    && rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx \
+       /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn-* \
+    && groupadd --gid 10001 sartham \
+    && useradd --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin sartham \
+    && mkdir -p /var/cms/shared /var/cms/releases \
+    && chown 10001:10001 /var/cms /var/cms/shared /var/cms/releases
+COPY --from=gateway-build --chown=10001:10001 /out/gateway /usr/local/bin/gateway
+COPY --from=analytics-build --chown=10001:10001 /out/analytics /usr/local/bin/analytics
+COPY --from=litestream-fetch --chown=10001:10001 /usr/local/bin/litestream-verified /usr/local/bin/litestream
+COPY --chown=10001:10001 --chmod=0755 deploy/entrypoint.sh /usr/local/bin/entrypoint.sh
+COPY --chown=10001:10001 deploy/litestream.yml /etc/litestream.yml
+COPY --from=release-extract --chown=10001:10001 /app /app
+WORKDIR /app
+USER 10001:10001
+EXPOSE 80 443
+STOPSIGNAL SIGTERM
+# The analytics CLI has no listener (V2-M6 adds one); Compose defines its check.
+HEALTHCHECK NONE
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
+CMD ["gateway"]
+
+# ---------------------------------------------------------------------------
+# Default target: Alpine, Node runtime plus the gateway and Litestream.
+FROM ${NODE_IMAGE} AS runtime
+# hadolint ignore=DL3018
+RUN apk add --no-cache bash ca-certificates tzdata libstdc++ \
+    && rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx \
+       /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn-* \
+       /var/cache/apk/* \
+    && addgroup -g 10001 -S sartham \
+    && adduser -S -D -H -u 10001 -G sartham -s /sbin/nologin sartham \
+    && mkdir -p /var/cms/shared /var/cms/releases \
+    && chown 10001:10001 /var/cms /var/cms/shared /var/cms/releases
+COPY --from=gateway-build --chown=10001:10001 /out/gateway /usr/local/bin/gateway
+COPY --from=litestream-fetch --chown=10001:10001 /usr/local/bin/litestream-verified /usr/local/bin/litestream
+COPY --chown=10001:10001 --chmod=0755 deploy/entrypoint.sh /usr/local/bin/entrypoint.sh
+COPY --chown=10001:10001 deploy/litestream.yml /etc/litestream.yml
+COPY --from=release-extract --chown=10001:10001 /app /app
+WORKDIR /app
+USER 10001:10001
+EXPOSE 80 443
+STOPSIGNAL SIGTERM
+# Shell form is required so ${GATEWAY_HTTP_PORT:-80} expands at run time.
+# hadolint ignore=DL3025
+HEALTHCHECK --interval=15s --timeout=3s --start-period=45s --retries=3 CMD wget -q -O /dev/null "http://127.0.0.1:${GATEWAY_HTTP_PORT:-80}/api/health" || exit 1
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
+CMD ["gateway"]
