@@ -170,7 +170,7 @@ function makeZip(entries: Array<{ name: string; data?: Buffer; symlink?: boolean
     locals.push(local, name, data)
     const central = Buffer.alloc(46)
     central.writeUInt32LE(0x02014b50, 0)
-    central.writeUInt16LE(20, 4)
+    central.writeUInt16LE((3 << 8) | 20, 4) // host byte 3 = Unix, so the external attributes carry the mode
     central.writeUInt16LE(20, 6)
     central.writeUInt32LE(data.length, 20)
     central.writeUInt32LE(data.length, 24)
@@ -325,6 +325,25 @@ describe('POST /api/migrator/upload', () => {
     expect(filesOutsideStaging()).toEqual([])
   })
 
+  it('rejects double-encoded and raw traversal names', async () => {
+    for (const header of ['..%252F..%252Fevil.xml', '..\\..\\evil.xml', '%2e%2e%2fevil.xml', '..']) {
+      const res = await uploadPost(
+        req('/api/migrator/upload', { method: 'POST', body: XML, headers: { 'x-migrator-filename': header, 'content-type': 'text/xml' } }),
+      )
+      expect([400, 415]).toContain(res.status)
+    }
+    expect(stagedFiles()).toEqual([])
+    expect(filesOutsideStaging()).toEqual([])
+  })
+
+  it('accepts legitimate names, plain or percent-encoded', async () => {
+    const plain = await uploadPost(
+      req('/api/migrator/upload', { method: 'POST', body: XML, headers: { 'x-migrator-filename': 'my site export (1).xml', 'content-type': 'text/xml' } }),
+    )
+    expect(plain.status).toBe(201)
+    expect((await uploadPost(rawUpload('100% café export.xml', XML))).status).toBe(201)
+  })
+
   it('rejects a multipart filename with traversal', async () => {
     const payload = multipartBody('B2', [{ name: 'file', filename: '../../evil.xml', data: XML }])
     const res = await uploadPost(multipartReq(payload, 'B2'))
@@ -370,7 +389,7 @@ describe('POST /api/migrator/upload', () => {
     const link = makeZip([{ name: 'export.xml', data: XML }, { name: 'link.xml', data: Buffer.from('/etc/passwd'), symlink: true }])
     expect((await uploadPost(rawUpload('link.zip', link, 'application/zip'))).status).toBe(400)
     const noXml = makeZip([{ name: 'readme.txt', data: Buffer.from('hi') }])
-    expect((await uploadPost(rawUpload('none.zip', noXml, 'application/zip'))).status).toBe(400)
+    expect((await uploadPost(rawUpload('none.zip', noXml, 'application/zip'))).status).toBe(415)
     expect((await uploadPost(rawUpload('fake.zip', Buffer.from('not a zip at all'), 'application/zip'))).status).toBe(415)
     expect(stagedFiles()).toEqual([])
     expect(filesOutsideStaging()).toEqual([])
@@ -520,9 +539,9 @@ describe('/api/migrator/jobs', () => {
   })
 
   it('POST maps staging errors from enqueue to 400/404', async () => {
-    h.enqueue.mockRejectedValueOnce(new MigratorStagingError(404, 'NOT_FOUND', 'x'))
+    h.enqueue.mockRejectedValueOnce(new MigratorStagingError('NOT_FOUND', 'x', 404))
     expect((await jobsPost(jsonReq('POST', '/api/migrator/jobs', WXR))).status).toBe(404)
-    h.enqueue.mockRejectedValueOnce(new MigratorStagingError(403, 'PATH_TRAVERSAL', 'x'))
+    h.enqueue.mockRejectedValueOnce(new MigratorStagingError('PATH_TRAVERSAL', 'x', 403))
     expect((await jobsPost(jsonReq('POST', '/api/migrator/jobs', WXR))).status).toBe(400)
   })
 

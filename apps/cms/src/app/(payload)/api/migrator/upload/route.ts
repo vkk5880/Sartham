@@ -52,10 +52,27 @@ function isAllowedMime(contentType: string | null | undefined): boolean {
 }
 
 function decodeHeaderFilename(value: string): string {
-  try {
-    return decodeURIComponent(value)
-  } catch {
-    return value
+  let current = value
+  for (let round = 0; round < 2; round += 1) {
+    try {
+      const next = decodeURIComponent(current)
+      if (next === current) break
+      current = next
+    } catch {
+      break
+    }
+  }
+  return current
+}
+
+/** Rejects traversal, separators and control characters before the name is reduced to a base name. */
+function assertSafeUploadName(name: string): void {
+  const hasControl = Array.from(name).some((ch) => {
+    const code = ch.charCodeAt(0)
+    return code < 0x20 || code === 0x7f
+  })
+  if (hasControl || name.includes('/') || name.includes('\\') || name.split(/[\\/]/).includes('..')) {
+    throw new UploadError(400, 'Invalid filename.')
   }
 }
 
@@ -242,7 +259,7 @@ export async function POST(req: Request): Promise<NextResponse> {
     if (isMultipart) {
       const boundary = parseBoundary(requestType)
       const file = await openMultipartFile(source as AsyncIterable<Buffer>, boundary)
-      rawFilename = file.filename
+      rawFilename = decodeHeaderFilename(file.filename)
       partMime = file.contentType
       content = file.content
     } else {
@@ -254,6 +271,7 @@ export async function POST(req: Request): Promise<NextResponse> {
     }
 
     // Everything below this line may touch the disk: validate the name and the type first.
+    assertSafeUploadName(rawFilename)
     const { sanitizedFilename, extension } = sanitizeMigratorUploadFilename(rawFilename)
     if (!isAllowedMime(partMime)) throw new UploadError(415, genericMessage(415))
 
