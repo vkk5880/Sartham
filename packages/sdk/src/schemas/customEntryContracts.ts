@@ -139,13 +139,138 @@ export const CustomFieldOptionSchema = z.strictObject({
   value: z.string().min(1).max(200),
 })
 
+export const MAX_SAFE_REGEX_LENGTH = 512
+
+/** ReDoS guard: see isSafeRegexPattern below. Declared first so schema refinements can use it. */
+interface GroupFrame {
+  hasAlternation: boolean;
+  hasQuantified: boolean;
+  startsQuantified: boolean;
+  atoms: number;
+  lookaround: boolean;
+}
+
+const isQuantifierAt = (p: string, i: number): { len: number; unbounded: boolean } | null => {
+  const c = p[i];
+  if (c === '*' || c === '+') return { len: p[i + 1] === '?' ? 2 : 1, unbounded: true };
+  if (c === '?') return { len: p[i + 1] === '?' ? 2 : 1, unbounded: false };
+  if (c === '{') {
+    const m = /^\{(\d+)(,(\d*))?\}\??/.exec(p.slice(i));
+    if (!m) return null;
+    const repeats = m[2] !== undefined && (m[3] === '' || Number(m[3]) > 1);
+    return { len: m[0].length, unbounded: repeats };
+  }
+  return null;
+};
+
+/**
+ * Rejects patterns longer than 512 characters, malformed syntax, quantified groups containing
+ * alternation, and quantified groups that start with a quantified atom (`(a+)+`, `([a-z]+)*`).
+ */
+export function isSafeRegexPattern(pattern: unknown): boolean {
+  if (typeof pattern !== 'string' || pattern.length === 0 || pattern.length > MAX_SAFE_REGEX_LENGTH) return false;
+  try {
+    new RegExp(pattern);
+  } catch {
+    return false;
+  }
+  if (/\\[1-9]/.test(pattern)) return false; // backreferences
+
+  const stack: GroupFrame[] = [{ hasAlternation: false, hasQuantified: false, startsQuantified: false, atoms: 0, lookaround: false }];
+  // The last completed atom: whether it is "dangerous" when quantified again.
+  let last: { isGroup: boolean; frame?: GroupFrame } | null = null;
+  let i = 0;
+  const top = () => stack[stack.length - 1] as GroupFrame;
+
+  // Source of the previous simple atom when it was unbounded-quantified right before the current atom.
+  let prevQuant: string | null = null;
+  let pendingPrev: string | null = null;
+  let lastSrc: string | null = null;
+  const isWide = (src: string) => src === '.' || src.startsWith('[^') || src === '\\S' || src === '\\W';
+
+  const markAtom = (atom: { isGroup: boolean; frame?: GroupFrame }, src: string | null = null) => {
+    top().atoms += 1;
+    last = atom;
+    pendingPrev = prevQuant;
+    prevQuant = null;
+    lastSrc = src;
+  };
+
+  while (i < pattern.length) {
+    const c = pattern[i] as string;
+    if (c === '\\') {
+      markAtom({ isGroup: false }, pattern.slice(i, i + 2));
+      i += 2;
+    } else if (c === '[') {
+      let j = i + 1;
+      if (pattern[j] === '^') j++;
+      if (pattern[j] === ']') j++;
+      while (j < pattern.length && pattern[j] !== ']') j += pattern[j] === '\\' ? 2 : 1;
+      markAtom({ isGroup: false }, pattern.slice(i, j + 1));
+      i = j + 1;
+    } else if (c === '(') {
+      stack.push({ hasAlternation: false, hasQuantified: false, startsQuantified: false, atoms: 0, lookaround: false });
+      last = null;
+      prevQuant = null;
+      const m = /^\(\?(?:[:=!]|<[=!]|<[A-Za-z][A-Za-z0-9]*>)/.exec(pattern.slice(i));
+      if (m && /^\(\?(?:[=!]|<[=!])/.test(m[0])) top().lookaround = true;
+      i += m ? m[0].length : 1;
+    } else if (c === ')') {
+      const frame = stack.pop();
+      if (!frame || stack.length === 0) return false;
+      const parent = top();
+      if (frame.hasQuantified) parent.hasQuantified = true;
+      if (parent.atoms === 0 && frame.startsQuantified) parent.startsQuantified = true;
+      markAtom({ isGroup: true, frame });
+      i += 1;
+    } else if (c === '|') {
+      top().hasAlternation = true;
+      last = null;
+      prevQuant = null;
+      i += 1;
+    } else {
+      const q = isQuantifierAt(pattern, i);
+      if (q) {
+        const frame = top();
+        if (last) {
+          const atom = last as { isGroup: boolean; frame?: GroupFrame };
+          if (atom.isGroup && atom.frame?.lookaround) return false;
+          if (!atom.isGroup && lastSrc !== null && q.unbounded) {
+            if (pendingPrev !== null && (pendingPrev === lastSrc || (isWide(pendingPrev) && isWide(lastSrc)))) return false;
+            prevQuant = lastSrc;
+          }
+          if (atom.isGroup && atom.frame && q.unbounded) {
+            const inner = atom.frame;
+            if (inner.hasAlternation) return false;
+            if (inner.hasQuantified && (inner.startsQuantified || inner.atoms <= 1)) return false;
+          }
+          if (q.unbounded || q.len > 0) {
+            frame.hasQuantified = true;
+            if (frame.atoms === 1) frame.startsQuantified = true;
+          }
+        }
+        last = null;
+        i += q.len;
+      } else {
+        markAtom({ isGroup: false }, c);
+        i += 1;
+      }
+    }
+  }
+  return stack.length === 1;
+}
+
 export const CustomFieldValidationSchema = z.strictObject({
   required: z.boolean().optional(),
   minLength: z.number().int().min(0).optional(),
   maxLength: z.number().int().min(0).optional(),
   min: z.number().optional(),
   max: z.number().optional(),
-  pattern: z.string().max(500).optional(),
+  pattern: z
+    .string()
+    .max(500)
+    .refine(isSafeRegexPattern, 'Unsafe or invalid regex pattern (possible catastrophic backtracking)')
+    .optional(),
   format: z.enum(['email', 'url']).optional(),
   unique: z.boolean().optional(),
 })
@@ -405,15 +530,6 @@ function isSafeJsonValue(v: unknown, depth = 0): boolean {
   return false
 }
 
-function isNestedQuantifier(pattern: string): boolean {
-  return (
-    /\((?:[^()\\]|\\.)*[+*](?:[^()\\]|\\.)*\)[+*{]/.test(pattern) ||
-    /\([^()]*\|[^()]*\)[+*{]/.test(pattern) ||
-    /\(\?<?[=!][^()]*\)[+*{?]/.test(pattern) ||
-    /(^|[^\\])(\.|\[\^[^\]]*\]|\\[SWsdwD])[*+]\??\2[*+]/.test(pattern)
-  )
-}
-
 function validateValue(field: CustomFieldDefinition, value: unknown, path: string, errors: CustomEntryDataError[]): void {
   const fail = (message: string): void => {
     errors.push({ path, message })
@@ -428,7 +544,7 @@ function validateValue(field: CustomFieldDefinition, value: unknown, path: strin
       if (v?.format === 'email' && !EMAIL.test(value)) fail('Invalid email')
       if (v?.format === 'url' && !/^https?:\/\/[^\s]+$/i.test(value)) fail('Invalid URL')
       if (v?.pattern) {
-        if (isNestedQuantifier(v.pattern)) return fail('Unsafe pattern')
+        if (!isSafeRegexPattern(v.pattern)) return fail('Unsafe pattern')
         try {
           if (!new RegExp(v.pattern).test(value)) fail('Does not match the required pattern')
         } catch {
