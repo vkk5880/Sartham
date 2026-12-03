@@ -130,6 +130,7 @@ export interface Config {
     'seo-settings': SeoSetting;
     'billing-settings': BillingSetting;
     'email-settings': EmailSetting;
+    'ai-settings': AiSetting;
   };
   globalsSelect: {
     'theme-tokens': ThemeTokensSelect<false> | ThemeTokensSelect<true>;
@@ -140,6 +141,7 @@ export interface Config {
     'seo-settings': SeoSettingsSelect<false> | SeoSettingsSelect<true>;
     'billing-settings': BillingSettingsSelect<false> | BillingSettingsSelect<true>;
     'email-settings': EmailSettingsSelect<false> | EmailSettingsSelect<true>;
+    'ai-settings': AiSettingsSelect<false> | AiSettingsSelect<true>;
   };
   locale: null;
   widgets: {
@@ -2234,6 +2236,69 @@ export interface EmailSetting {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ai-settings".
+ */
+export interface AiSetting {
+  id: number;
+  provider?: ('gemini' | 'openai' | 'anthropic' | 'ollama') | null;
+  defaultModel?: string | null;
+  ollamaBaseUrl?: string | null;
+  apiKeys?: {
+    /**
+     * AES-256-GCM encrypted. Submit a new key to replace it; "***" keeps the stored key.
+     */
+    gemini?:
+      | {
+          [k: string]: unknown;
+        }
+      | unknown[]
+      | string
+      | number
+      | boolean
+      | null;
+    /**
+     * AES-256-GCM encrypted. Submit a new key to replace it; "***" keeps the stored key.
+     */
+    openai?:
+      | {
+          [k: string]: unknown;
+        }
+      | unknown[]
+      | string
+      | number
+      | boolean
+      | null;
+    /**
+     * AES-256-GCM encrypted. Submit a new key to replace it; "***" keeps the stored key.
+     */
+    anthropic?:
+      | {
+          [k: string]: unknown;
+        }
+      | unknown[]
+      | string
+      | number
+      | boolean
+      | null;
+    /**
+     * AES-256-GCM encrypted. Submit a new key to replace it; "***" keeps the stored key.
+     */
+    ollama?:
+      | {
+          [k: string]: unknown;
+        }
+      | unknown[]
+      | string
+      | number
+      | boolean
+      | null;
+  };
+  settingsVersion?: number | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "theme-tokens_select".
  */
 export interface ThemeTokensSelect<T extends boolean = true> {
@@ -2380,6 +2445,27 @@ export interface EmailSettingsSelect<T extends boolean = true> {
   fromName?: T;
   fromAddress?: T;
   replyTo?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ai-settings_select".
+ */
+export interface AiSettingsSelect<T extends boolean = true> {
+  provider?: T;
+  defaultModel?: T;
+  ollamaBaseUrl?: T;
+  apiKeys?:
+    | T
+    | {
+        gemini?: T;
+        openai?: T;
+        anthropic?: T;
+        ollama?: T;
+      };
+  settingsVersion?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;
