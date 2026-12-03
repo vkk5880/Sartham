@@ -1,7 +1,14 @@
-import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import cmsPackageJson from '../../../apps/cms/package.json'
 import * as migrator from '../src/features/migrator'
 import * as barrel from '../src/index'
+
+// The SDK has no @types/node, so fs is obtained via process.getBuiltinModule
+// (Node 22.3+) with a minimal local type instead of a `node:` import.
+const fs = (
+  globalThis as unknown as { process: { getBuiltinModule(id: string): unknown } }
+).process.getBuiltinModule('node:fs') as { readFileSync(path: URL | string, encoding: 'utf8'): string }
+const readFileSync = fs.readFileSync
 
 const {
   MIGRATOR_JOB_STATUSES,
@@ -276,7 +283,7 @@ describe('browser safety', () => {
 })
 
 describe('apps/cms migrator pins', () => {
-  const pkg = JSON.parse(readFileSync(new URL('../../../apps/cms/package.json', import.meta.url), 'utf8')) as {
+  const pkg = cmsPackageJson as unknown as {
     dependencies: Record<string, string>
     devDependencies: Record<string, string>
   }
