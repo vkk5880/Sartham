@@ -58,6 +58,8 @@ export const MOUNTED_ADMIN_ROUTES: Set<AdminFeatureFlag> = new Set<AdminFeatureF
   'custom-ext',
   // `/admin/custom/backups` (V1-M4 4.4.5).
   'backups',
+  // `/admin/custom/plugins` (V2-M1 6.2.3).
+  'plugins',
 ]);
 
 export function isAdminRouteMounted(flag: AdminFeatureFlag): boolean {
