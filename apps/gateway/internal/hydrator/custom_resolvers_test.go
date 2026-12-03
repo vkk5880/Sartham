@@ -272,6 +272,32 @@ func TestCustomResolversOnlyActiveThemeVersionIsCallable(t *testing.T) {
 	}
 }
 
+func TestCustomResolversCommerceBuiltinsResolveRows(t *testing.T) {
+	reg, _, _, w := resolverFixture(t)
+	for _, q := range []string{
+		`CREATE TABLE ext_products (id integer, title text, price real, stock integer, catalog_status text, sku text)`,
+		`INSERT INTO ext_products VALUES (1,'Kit',19.5,7,'active','starter-kit'),(2,'Old',5,0,'draft','old-kit')`,
+		`CREATE TABLE products (id integer, slug text, price real, stock integer, status text)`,
+		`INSERT INTO products VALUES (9,'legacy',3.25,4,'published')`,
+	} {
+		if _, err := w.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := reg.ResolveBatch(context.Background(), keysOf(t, "custom:commerce_price:starter-kit", "custom:commerce_stock:1", "custom:commerce_price:old-kit", "custom:commerce_price:legacy", "custom:commerce_stock:9"), "")
+	if len(got) != 4 {
+		t.Fatalf("want 4 resolved slots, got %v", got)
+	}
+	for raw, want := range map[string]any{"custom:commerce_price:starter-kit": 19.5, "custom:commerce_stock:1": int64(7), "custom:commerce_price:legacy": 3.25, "custom:commerce_stock:9": int64(4)} {
+		if got[raw] != want {
+			t.Fatalf("%s = %v (%T), want %v", raw, got[raw], got[raw], want)
+		}
+	}
+	if _, ok := got["custom:commerce_price:old-kit"]; ok {
+		t.Fatal("non-active product must not resolve")
+	}
+}
+
 func TestCustomResolversBuiltinsAndMissingCommerceTables(t *testing.T) {
 	reg, _, _, _ := resolverFixture(t)
 	ctx := context.Background()

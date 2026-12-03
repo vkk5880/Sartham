@@ -62,6 +62,9 @@ type CustomSlot struct {
 	Name         string
 	SQLTemplate  string
 	RequiresAuth bool
+	// FallbackSQL runs when SQLTemplate fails (for example a missing table) or
+	// returns no rows. Only built-in slots set it.
+	FallbackSQL string
 }
 
 func (s CustomSlot) authBound() bool {
@@ -70,8 +73,10 @@ func (s CustomSlot) authBound() bool {
 
 // builtinSlots are registered for every site. Missing commerce tables omit the slot.
 var builtinSlots = []CustomSlot{
-	{Name: "commerce_price", SQLTemplate: `SELECT "price" FROM "products" WHERE ("slug" = ? OR "id" = ?) AND "status" = 'published'`},
-	{Name: "commerce_stock", SQLTemplate: `SELECT "stock" FROM "products" WHERE ("slug" = ? OR "id" = ?) AND "status" = 'published'`},
+	{Name: "commerce_price", SQLTemplate: `SELECT "price" FROM "ext_products" WHERE ("sku" = $1 OR CAST("id" AS TEXT) = $1) AND "catalog_status" = 'active'`,
+		FallbackSQL: `SELECT "price" FROM "products" WHERE ("slug" = $1 OR CAST("id" AS TEXT) = $1) AND "status" = 'published'`},
+	{Name: "commerce_stock", SQLTemplate: `SELECT "stock" FROM "ext_products" WHERE ("sku" = $1 OR CAST("id" AS TEXT) = $1) AND "catalog_status" = 'active'`,
+		FallbackSQL: `SELECT "stock" FROM "products" WHERE ("slug" = $1 OR CAST("id" AS TEXT) = $1) AND "status" = 'published'`},
 	{Name: "cart_badge", SQLTemplate: `SELECT COALESCE(SUM("quantity"), 0) FROM "cart_items" WHERE "user_id" = :auth`, RequiresAuth: true},
 }
 
@@ -266,13 +271,14 @@ func (r *CustomSlotRegistry) runSlot(ctx context.Context, slot CustomSlot, encod
 		}
 		userArgs = []string{dec}
 	}
-	q, args, err := bindTemplate(slot.SQLTemplate, r.reader.Dialect(), userArgs, authUserID)
-	if err != nil {
-		return nil, err
-	}
 	qctx, cancel := context.WithTimeout(ctx, customSlotTimeout)
 	defer cancel()
-	rows, err := r.reader.QueryRows(qctx, q, customSlotMaxRows, args...)
+	rows, err := r.queryTemplate(qctx, slot.SQLTemplate, userArgs, authUserID)
+	if slot.FallbackSQL != "" && (err != nil || len(rows) == 0) {
+		if frows, ferr := r.queryTemplate(qctx, slot.FallbackSQL, userArgs, authUserID); ferr == nil && len(frows) > 0 {
+			rows, err = frows, nil
+		}
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -297,6 +303,14 @@ func (r *CustomSlotRegistry) runSlot(ctx context.Context, slot CustomSlot, encod
 		return nil, ErrCustomSlotResultTooLarge
 	}
 	return v, nil
+}
+
+func (r *CustomSlotRegistry) queryTemplate(ctx context.Context, tpl string, userArgs []string, authUserID string) ([]map[string]any, error) {
+	q, args, err := bindTemplate(tpl, r.reader.Dialect(), userArgs, authUserID)
+	if err != nil {
+		return nil, err
+	}
+	return r.reader.QueryRows(ctx, q, customSlotMaxRows, args...)
 }
 
 // singleRow returns the scalar for a one-column row and the map otherwise.
