@@ -65,9 +65,15 @@ func ValidTracestate(v string) bool {
 	}
 	members := 0
 	for _, m := range strings.Split(v, ",") {
-		if strings.TrimSpace(m) != "" {
-			members++
+		m = strings.TrimSpace(m)
+		if m == "" {
+			continue
 		}
+		k, val, ok := strings.Cut(m, "=")
+		if !ok || k == "" || val == "" || strings.ContainsAny(m, " \t") {
+			return false
+		}
+		members++
 	}
 	return members >= 1 && members <= maxTracestateMem
 }

@@ -93,11 +93,11 @@ func (m *GatewayMetrics) syncWAL() {
 	m.walBytes.Set(n)
 }
 
-// ObserveDuration records one hydration. Only the bounded modes "html" and
-// "api" are labels; anything else is "other".
+// ObserveDuration records one hydration. Only the bounded modes "html", "api",
+// "auth" and "custom" are labels; anything else is "other".
 func (m *GatewayMetrics) ObserveDuration(mode string, d time.Duration) {
 	switch mode {
-	case "html", "api":
+	case "html", "api", "auth", "custom":
 	default:
 		mode = "other"
 	}

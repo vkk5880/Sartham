@@ -195,3 +195,26 @@ func TestMetricsNoUnboundedLabels(t *testing.T) {
 		t.Fatal("mode label expected")
 	}
 }
+
+func TestTracestateRequiresKeyValueMembers(t *testing.T) {
+	for _, v := range []string{"novalue", "a=", "=b", "a=1,junk", "a b=1"} {
+		if ValidTracestate(v) {
+			t.Errorf("%q must be invalid", v)
+		}
+	}
+	if !ValidTracestate("vendor=1, other=2") {
+		t.Fatal("key=value list must be valid")
+	}
+}
+
+func TestObserveDurationKeepsAuthAndCustomLabels(t *testing.T) {
+	m := NewGatewayMetrics(nil, "")
+	m.ObserveDuration("auth", time.Millisecond)
+	m.ObserveDuration("custom", time.Millisecond)
+	_, body := scrape(t, m, "GET")
+	for _, w := range []string{`{mode="auth"}`, `{mode="custom"}`} {
+		if !strings.Contains(body, "gateway_liveslot_hydration_duration_seconds_count"+w+" 1") {
+			t.Errorf("missing %s", w)
+		}
+	}
+}

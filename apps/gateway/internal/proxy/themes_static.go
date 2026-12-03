@@ -31,7 +31,7 @@ const (
 
 var (
 	staticSlugRe    = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
-	staticVersionRe = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+(?:[-+][0-9A-Za-z.-]+)?$`)
+	staticVersionRe = regexp.MustCompile(`^v?[0-9]+\.[0-9]+\.[0-9]+(?:[-+][0-9A-Za-z.-]+)?$`)
 	encodedProbeRe  = regexp.MustCompile(`(?i)%(?:2e|2f|5c|25|00)`)
 )
 
@@ -288,9 +288,16 @@ func (h *StaticAssetsHandler) serveRemote(w http.ResponseWriter, r *http.Request
 		http.NotFound(w, r)
 		return
 	}
+	if ref.version != "" {
+		cache = immutableCache
+	}
 	target := *h.r2
 	target.Path = strings.TrimRight(h.r2.Path, "/") + "/" + ref.kind + "/" + ref.slug + "/" + ref.rel
-	req, err := http.NewRequestWithContext(r.Context(), http.MethodGet, target.String(), nil)
+	method := http.MethodGet
+	if r.Method == http.MethodHead {
+		method = http.MethodHead
+	}
+	req, err := http.NewRequestWithContext(r.Context(), method, target.String(), nil)
 	if err != nil {
 		http.Error(w, "Bad Gateway", http.StatusBadGateway)
 		return
@@ -308,6 +315,25 @@ func (h *StaticAssetsHandler) serveRemote(w http.ResponseWriter, r *http.Request
 		return
 	case resp.StatusCode != http.StatusOK:
 		http.Error(w, "Bad Gateway", http.StatusBadGateway)
+		return
+	}
+	if method == http.MethodHead {
+		if resp.ContentLength > MaxStaticAssetBytes {
+			http.Error(w, "Bad Gateway", http.StatusBadGateway)
+			return
+		}
+		setAssetHeaders(w.Header(), ctype, cache, ext)
+		if etag := resp.Header.Get("ETag"); etag != "" {
+			w.Header().Set("ETag", etag)
+			if etagMatches(r.Header.Get("If-None-Match"), etag) {
+				w.WriteHeader(http.StatusNotModified)
+				return
+			}
+		}
+		if resp.ContentLength >= 0 {
+			w.Header().Set("Content-Length", strconv.FormatInt(resp.ContentLength, 10))
+		}
+		w.WriteHeader(http.StatusOK)
 		return
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, MaxStaticAssetBytes+1))

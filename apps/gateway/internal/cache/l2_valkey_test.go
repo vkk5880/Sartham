@@ -247,3 +247,15 @@ func TestValkeyL2Integration(t *testing.T) {
 	}
 	_ = s.Delete(ctx, "it")
 }
+
+func TestValkeyL2DeletesCorruptEntry(t *testing.T) {
+	kv := newFakeKV()
+	s := NewValkeyL2StoreWithClient(kv, ValkeyL2Options{MaxEntryBytes: 100, OpTimeout: 50 * time.Millisecond})
+	kv.data[ValkeyKey("bad")] = []byte("not json")
+	if _, ok, err := s.Get(context.Background(), "bad"); ok || err != nil {
+		t.Fatalf("%v %v", ok, err)
+	}
+	if _, still := kv.data[ValkeyKey("bad")]; still {
+		t.Fatal("a corrupt entry must be deleted")
+	}
+}

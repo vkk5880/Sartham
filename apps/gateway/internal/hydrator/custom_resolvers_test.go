@@ -149,7 +149,7 @@ func TestCustomResolversValidateReadOnlySQL(t *testing.T) {
 	good := []string{"SELECT 1", "select discount from t where user_id = :auth and tier = ?", "SELECT a FROM b WHERE c = $1"}
 	bad := []string{"DROP TABLE users", "SELECT 1; DROP TABLE x", "DELETE FROM t", "SELECT * FROM t -- c", "SELECT /* c */ 1", "ATTACH DATABASE 'x' AS y",
 		"INSERT INTO t VALUES (1)", "UPDATE t SET a=1", "PRAGMA writable_schema=1", "SELECT 1 INTO OUTFILE 'x'", "", " WITH x AS (SELECT 1) SELECT 1",
-		"SELECT\x00 1", "SELECT '" + strings.Repeat("a", 2100) + "'", "SELECT load_extension('x')"}
+		"SELECT\x00 1", "SELECT '" + strings.Repeat("a", 4200) + "'", "SELECT load_extension('x')"}
 	for _, q := range good {
 		if err := ValidateReadOnlySQL(q); err != nil {
 			t.Errorf("%q must pass: %v", q, err)

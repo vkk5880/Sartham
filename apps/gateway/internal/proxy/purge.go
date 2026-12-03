@@ -293,14 +293,19 @@ func (h *PurgeHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	paths, ok := sanitizePurgePaths(req.Paths)
-	if !ok || (req.Mode == "url" && len(paths) == 0) {
+	if !ok {
 		writePurge(w, http.StatusBadRequest, purgeResponse{})
 		return
+	}
+	if req.Mode == "url" && len(paths) == 0 {
+		paths = []string{"/*"}
 	}
 	ctx := r.Context()
 
 	// 1. Build coordination runs before any invalidation or bump.
-	if (req.BuildID != "" || req.Revalidate) && h.cfg.Coordinator != nil {
+	needsCoord := req.BuildID != "" || req.Revalidate ||
+		strings.Contains(req.Reason, "template_routes_updated") || strings.Contains(req.Reason, "setup_completed")
+	if needsCoord && h.cfg.Coordinator != nil {
 		if err := h.cfg.Coordinator(ctx, req.BuildID, req.Revalidate); err != nil {
 			writePurge(w, http.StatusBadGateway, purgeResponse{})
 			return

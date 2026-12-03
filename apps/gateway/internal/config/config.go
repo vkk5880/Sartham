@@ -20,8 +20,8 @@ import (
 // Defaults and bounds.
 const (
 	DefaultCacheMaxMB       = 128
-	DefaultL2DiskMaxMB      = 1024
-	DefaultL2MaxEntryMB     = 2
+	DefaultL2DiskMaxMB      = 512
+	DefaultL2MaxEntryMB     = 10
 	DefaultMicroTTLSec      = 2
 	DefaultInternalAddr     = "127.0.0.1:8081"
 	DefaultHTTPPort         = 80
@@ -35,6 +35,7 @@ const (
 	DefaultCMSMode          = "visual"
 	DefaultDBDriver         = "sqlite"
 	DefaultDataDir          = "data"
+	DefaultProdDataDir      = "/var/cms/shared"
 	WorkersAuto             = 0
 	maxPort                 = 65535
 	maxWorkerCountAllowed   = 1024
@@ -93,28 +94,34 @@ func LoadConfig(get Getenv) (GatewayConfig, error) {
 		return c, errors.New("config: DB_DRIVER must be 'sqlite' or 'postgres'")
 	}
 	c.DatabaseURL = strings.TrimSpace(get("DATABASE_URL"))
+	if c.DatabaseURL == "" {
+		c.DatabaseURL = strings.TrimSpace(get("DATABASE_URI"))
+	}
 	if c.DBDriver == "postgres" && c.DatabaseURL == "" {
-		return c, errors.New("config: DATABASE_URL is required when DB_DRIVER is 'postgres'")
+		return c, errors.New("config: DATABASE_URL or DATABASE_URI is required when DB_DRIVER is 'postgres'")
 	}
 
 	c.CMSMode = valueOr(get("CMS_MODE"), DefaultCMSMode)
 	switch c.CMSMode {
-	case "headless", "studio", "visual":
+	case "headless", "studio", "visual", "mode_a", "mode_b", "single", "clustered":
 	default:
-		return c, errors.New("config: CMS_MODE must be 'headless', 'studio' or 'visual'")
+		return c, errors.New("config: CMS_MODE must be 'headless', 'studio', 'visual', 'mode_a', 'mode_b', 'single' or 'clustered'")
 	}
 
 	dataDir := strings.TrimSpace(get("CMS_DATA_DIR"))
 	if dataDir == "" {
 		dataDir = DefaultDataDir
+		if c.IsProduction {
+			dataDir = DefaultProdDataDir
+		}
 	}
 	c.DataDir = filepath.Clean(dataDir)
 
 	var err error
-	if c.HTTPPort, err = intVar(get, "GATEWAY_HTTP_PORT", DefaultHTTPPort, 1, maxPort); err != nil {
+	if c.HTTPPort, err = portVar(get, "GATEWAY_HTTP_ADDR", "GATEWAY_HTTP_PORT", DefaultHTTPPort); err != nil {
 		return c, err
 	}
-	if c.HTTPSPort, err = intVar(get, "GATEWAY_HTTPS_PORT", DefaultHTTPSPort, 1, maxPort); err != nil {
+	if c.HTTPSPort, err = portVar(get, "GATEWAY_HTTPS_ADDR", "GATEWAY_HTTPS_PORT", DefaultHTTPSPort); err != nil {
 		return c, err
 	}
 	c.TLSDomain = strings.TrimSpace(get("TLS_DOMAIN"))
@@ -219,7 +226,7 @@ func parseUpstreamURLs(raw string) ([]*url.URL, error) {
 	for _, part := range strings.Split(raw, ",") {
 		part = strings.TrimSpace(part)
 		if part == "" {
-			continue
+			return nil, errors.New("config: CMS_UPSTREAM_URLS must not contain empty entries")
 		}
 		u, err := url.Parse(part)
 		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" || u.User != nil {
@@ -248,4 +255,22 @@ func intVar(get Getenv, name string, def, min, max int) (int, error) {
 		return 0, fmt.Errorf("config: %s must be an integer between %d and %d", name, min, max)
 	}
 	return n, nil
+}
+
+// portVar resolves a listen port from an ADDR variable (":80" or "host:80"),
+// then the legacy PORT variable, then def. The gateway binds all interfaces,
+// so only the port of an ADDR value is used.
+func portVar(get Getenv, addrName, portName string, def int) (int, error) {
+	if raw := strings.TrimSpace(get(addrName)); raw != "" {
+		_, port, err := net.SplitHostPort(raw)
+		if err != nil {
+			return 0, fmt.Errorf("config: %s must be host:port such as ':80'", addrName)
+		}
+		n, err := strconv.Atoi(port)
+		if err != nil || n < 1 || n > maxPort {
+			return 0, fmt.Errorf("config: %s port must be between 1 and %d", addrName, maxPort)
+		}
+		return n, nil
+	}
+	return intVar(get, portName, def, 1, maxPort)
 }

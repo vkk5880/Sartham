@@ -145,6 +145,9 @@ func NewRequestCoalescer(c *cache.TwoTierCache, cfg Config) *RequestCoalescer {
 	if cfg.MaxKeys <= 0 {
 		cfg.MaxKeys = DefaultMaxKeys
 	}
+	if cfg.MicroTTL == 0 {
+		cfg.MicroTTL = DefaultMicroTTL
+	}
 	if cfg.MaxWaiters <= 0 {
 		cfg.MaxWaiters = DefaultMaxWaiters
 	}
@@ -272,7 +275,9 @@ func (rc *RequestCoalescer) lead(callerCtx context.Context, req Request, f *flig
 	case resp == nil:
 		f.err = errors.New("singleflight: loader returned no response")
 	case len(resp.Body) > rc.cfg.MaxRespBytes:
-		f.err = ErrResponseTooLarge
+		// Too large to fan out or store: the leader keeps its response and
+		// each waiter runs its own origin request (bypass).
+		f.resp = resp
 	default:
 		f.resp = resp
 		f.cacheable = rc.cacheable(resp)

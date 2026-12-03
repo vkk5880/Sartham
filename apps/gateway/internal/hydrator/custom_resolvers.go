@@ -18,7 +18,7 @@ import (
 const (
 	maxManifestBytes       = 256 << 10
 	maxCustomSlotsPerTheme = 50
-	maxSQLTemplateBytes    = 2000
+	maxSQLTemplateBytes    = 4096
 	customSlotTimeout      = 500 * time.Millisecond
 	customSlotMaxRows      = 100
 	customSlotMaxResult    = 64 << 10

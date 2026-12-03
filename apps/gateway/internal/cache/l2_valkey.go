@@ -130,6 +130,8 @@ func (s *ValkeyL2Store) Get(ctx context.Context, key string) (*CachedResponse, b
 	}
 	resp, uerr := UnmarshalCachedResponse(data, s.maxEntryBytes)
 	if uerr != nil {
+		// Drop the corrupt entry so it is not re-read on every request.
+		_ = s.kv.Del(ctx, ValkeyKey(key))
 		return nil, false, nil
 	}
 	return resp, true, nil

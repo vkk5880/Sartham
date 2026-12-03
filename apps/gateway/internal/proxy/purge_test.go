@@ -342,7 +342,6 @@ func TestPurgeBadRequestsAndMethods(t *testing.T) {
 		"malformed":    `{"mode":`,
 		"unknown mode": `{"mode":"nuke"}`,
 		"unknown key":  `{"mode":"version_bump","evil":1}`,
-		"url no paths": `{"mode":"url"}`,
 		"dotdot":       `{"mode":"url","paths":["/a/../b"]}`,
 		"control":      `{"mode":"url","paths":["/a\u0000b"]}`,
 		"trailing":     `{"mode":"version_bump"} {"mode":"url"}`,
@@ -397,5 +396,25 @@ func BenchmarkPurgeBump(b *testing.B) {
 			r.Header[k] = v
 		}
 		h.ServeHTTP(httptest.NewRecorder(), r)
+	}
+}
+
+func TestPurgeURLWithoutPathsMeansAllAndReasonTriggersCoordinator(t *testing.T) {
+	f := newPurgeFixture(t, nil)
+	if code, _ := servePurge(f, signedPurge(`{"mode":"url"}`, nil)); code != 200 {
+		t.Fatalf("url without paths: %d", code)
+	}
+	if strings.Join(f.cache.patterns, ",") != "/*" {
+		t.Fatalf("patterns: %v", f.cache.patterns)
+	}
+	for _, reason := range []string{"template_routes_updated", "setup_completed"} {
+		calls := 0
+		f = newPurgeFixture(t, func(c *PurgeConfig, _ *purgeFixture) {
+			c.Coordinator = func(context.Context, string, bool) error { calls++; return nil }
+		})
+		servePurge(f, signedPurge(`{"mode":"version_bump","reason":"`+reason+`"}`, nil))
+		if calls != 1 {
+			t.Errorf("%s: coordinator calls %d", reason, calls)
+		}
 	}
 }
