@@ -229,8 +229,9 @@ test.describe('theme customizer route', () => {
         new MutationObserver(() => {
           w.__tokenChangedAt ??= performance.now();
         }).observe(style, { childList: true, characterData: true, subtree: true, attributes: true });
+        // Pair the first message with the first token mutation; later messages must not overwrite it.
         window.addEventListener('message', () => {
-          (window as unknown as { __messageAt?: number }).__messageAt = performance.now();
+          (window as unknown as { __messageAt?: number }).__messageAt ??= performance.now();
         });
       });
 
