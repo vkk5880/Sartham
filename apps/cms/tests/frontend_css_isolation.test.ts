@@ -69,16 +69,17 @@ describe('frontend stylesheet isolation (2A.2.1)', () => {
     expect(block(css, ':root')).toMatch(/--radius:\s*0\.625rem;/);
   });
 
-  it('maps 19 colors and radius sm..xl inside @theme inline', () => {
+  it('maps 19 colors and radius sm..4xl inside @theme inline', () => {
     const css = readFileSync(frontendCss, 'utf8');
     const b = block(css, '@theme inline');
     for (const t of TOKENS) {
       expect(b).toContain(`--color-${t}: var(--${t});`);
     }
-    for (const s of ['sm', 'md', 'lg', 'xl']) {
+    for (const s of ['sm', 'md', 'lg', 'xl', '2xl', '3xl', '4xl']) {
       expect(b).toContain(`--radius-${s}:`);
     }
-    expect(b).not.toMatch(/--radius-(2xl|3xl|4xl)/);
+    // M2C 2C.1.1 adds the layout width token mapping inside the same block.
+    expect(b).toContain('--layout-max-width');
   });
 
   it('contains no admin, theme, or nav-width text', () => {
@@ -88,8 +89,9 @@ describe('frontend stylesheet isolation (2A.2.1)', () => {
     expect(css).not.toContain('--theme-elevation-');
     expect(css).not.toContain('data-admin-skin');
     expect(css).not.toContain('--nav-width');
-    expect(css).not.toContain('.typeset');
-    expect(css).not.toContain('--layout-max-width');
+    // M2C 2C.1.1 allows the frontend-only .typeset prose layer and --layout-max-width.
+    expect(css).toContain('.typeset');
+    expect(css).toContain('--layout-max-width: 72rem;');
   });
 
   it('frontend layout imports the stylesheet and stays cache-pure', () => {
