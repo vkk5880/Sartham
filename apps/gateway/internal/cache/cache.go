@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"sort"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -597,6 +598,28 @@ func (c *TwoTierCache) persistPatternRevocations(ctx context.Context) error {
 		list = append(list, persistedRevocation{Pattern: p.pattern, Stamp: p.stamp})
 	}
 	c.revMu.RUnlock()
+	// Merge with the stored list so peers sharing one L2 keep each other's
+	// fences. Read-modify-write is not atomic across gateways, but it narrows
+	// the loss window from "any peer write" to "concurrent peer writes".
+	if r, ok, gerr := c.l2.Get(ctx, patRevL2Key); gerr == nil && ok {
+		var stored []persistedRevocation
+		if json.Unmarshal(r.Body, &stored) == nil {
+			cutoff := time.Now().UnixNano() - int64(revocationRetention)
+			have := make(map[persistedRevocation]struct{}, len(list))
+			for _, e := range list {
+				have[e] = struct{}{}
+			}
+			for _, e := range stored {
+				if _, dup := have[e]; !dup && e.Stamp >= cutoff {
+					list = append(list, e)
+				}
+			}
+			if len(list) > maxRevocations {
+				sort.Slice(list, func(i, j int) bool { return list[i].Stamp < list[j].Stamp })
+				list = list[len(list)-maxRevocations:]
+			}
+		}
+	}
 	body, err := json.Marshal(list)
 	if err != nil {
 		return err
