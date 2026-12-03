@@ -48,7 +48,7 @@ describe('deploy/litestream.yml', () => {
   const has = (s: string) => lines.some((l) => l.trim() === s);
 
   it('replicates cms.db to s3 with env interpolation, 1s sync and 72h retention', () => {
-    expect(has('- path: ${CMS_DATA_DIR}/data/cms.db')).toBe(true);
+    expect(has('- path: ${CMS_DATA_DIR}/cms.db')).toBe(true);
     expect(has('- type: s3')).toBe(true);
     expect(has('bucket: ${LITESTREAM_BUCKET}')).toBe(true);
     expect(has('endpoint: ${LITESTREAM_ENDPOINT}')).toBe(true);
