@@ -574,3 +574,38 @@ func TestL2PathIndexDoesNotTruncateSilently(t *testing.T) {
 		}
 	}
 }
+
+// countingL2 counts writes of the persisted pattern-revocation list.
+type countingL2 struct {
+	L2CacheStore
+	patrevSets atomic.Int32
+}
+
+func (f *countingL2) Set(ctx context.Context, k string, e *CachedResponse, ttl time.Duration) error {
+	if k == patRevL2Key {
+		f.patrevSets.Add(1)
+	}
+	return f.L2CacheStore.Set(ctx, k, e, ttl)
+}
+
+func TestInvalidateRoutePatternsPersistsRevocationsOnce(t *testing.T) {
+	l2 := &countingL2{L2CacheStore: diskL2(t)}
+	c := newTestCache(t, func(c *TwoTierConfig) { c.L2 = l2 })
+	mustStore(t, c, "rsc=false:h/blog/a?|ae=gzip", "/blog/a", "a")
+	before := l2.patrevSets.Load()
+	if err := c.InvalidateRoutePatterns(context.Background(), []string{"/blog/*", "/products/:slug", "/docs/*"}); err != nil {
+		t.Fatal(err)
+	}
+	if n := l2.patrevSets.Load() - before; n != 1 {
+		t.Fatalf("patrevs:v1 must be persisted once per call, got %d writes", n)
+	}
+	if c.Lookup(context.Background(), "rsc=false:h/blog/a?|ae=gzip", nil).Hit {
+		t.Fatal("the matching entry must still be revoked")
+	}
+	// Invalid patterns alone persist nothing.
+	before = l2.patrevSets.Load()
+	_ = c.InvalidateRoutePatterns(context.Background(), []string{"blog"})
+	if l2.patrevSets.Load() != before {
+		t.Fatal("no valid pattern means no write")
+	}
+}
