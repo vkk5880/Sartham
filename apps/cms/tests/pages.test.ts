@@ -5,6 +5,7 @@ vi.mock('@/lib/cache/purge', () => ({ schedulePostCommitPurge: vi.fn(() => ({ fl
 import { schedulePostCommitPurge } from '@/lib/cache/purge';
 import {
   Pages,
+  canReadPublished,
   canReadPublishedVersions,
   normalizePagePath,
   purgePagesAfterChange,
@@ -55,12 +56,27 @@ describe('Pages access', () => {
   });
   it('read and readVersions are published-only for non-editors', () => {
     const published = { _status: { equals: 'published' } };
-    for (const fn of [access.read, access.readVersions, canReadPublishedVersions]) {
+    for (const fn of [access.read, canReadPublished]) {
       expect(fn(reqFor())).toEqual(published);
       expect(fn(reqFor(['member']))).toEqual(published);
       expect(fn(reqFor(['editor']))).toBe(true);
       expect(fn(reqFor(['superadmin']))).toBe(true);
     }
+    expect(access.readVersions).toBe(canReadPublishedVersions);
+  });
+
+  it('readVersions follows site-settings.visibility.allowPublicPublishedVersions', async () => {
+    const withSetting = (allow: boolean, roles?: string[]) => ({
+      req: {
+        user: roles ? { id: 1, roles } : undefined,
+        payload: { findGlobal: async () => ({ visibility: { allowPublicPublishedVersions: allow } }) },
+      },
+    });
+    expect(await canReadPublishedVersions(withSetting(false) as any)).toBe(false);
+    expect(await canReadPublishedVersions(withSetting(true) as any)).toEqual({
+      'version._status': { equals: 'published' },
+    });
+    expect(await canReadPublishedVersions(withSetting(false, ['editor']) as any)).toBe(true);
   });
 });
 

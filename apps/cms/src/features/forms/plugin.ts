@@ -13,7 +13,7 @@ import { schedulePostCommitPurge } from '@/lib/cache/purge';
 const RESERVED = new Set<string>(RESERVED_FORM_FIELD_NAMES);
 
 /** Extra `multiselect` block next to the plugin's own text, textarea, select, number, email and checkbox blocks. */
-export const MultiSelectFieldBlock: Block = {
+export const MultiselectFormFieldBlock: Block = {
   slug: 'multiselect',
   interfaceName: 'MultiSelectField',
   labels: { singular: 'Multi Select', plural: 'Multi Selects' },
@@ -44,7 +44,7 @@ export const MultiSelectFieldBlock: Block = {
 };
 
 /** Rejects duplicate, malformed or reserved field names on save. Uses `Set` lookups, never `in`. */
-export const validateFormFieldNamesHook: CollectionBeforeValidateHook = ({ data }) => {
+export const validateFormFieldNamesBeforeValidate: CollectionBeforeValidateHook = ({ data }) => {
   const fields = (data as { fields?: unknown } | undefined)?.fields;
   if (!Array.isArray(fields)) return data;
   const seen = new Set<string>();
@@ -88,6 +88,10 @@ const actorOf = (req: { user?: unknown } | undefined): string | undefined => {
   return id === undefined || id === null ? undefined : String(id);
 };
 
+/** Former names, kept for existing imports. */
+export const MultiSelectFieldBlock = MultiselectFormFieldBlock;
+export const validateFormFieldNamesHook = validateFormFieldNamesBeforeValidate;
+
 /** Public form definition (no `emails`). */
 export function mapPayloadFormToDefinition(doc: unknown): FormDefinition | null {
   return normalizeFormDocument(doc);
@@ -102,7 +106,7 @@ export function createCmsFormsPlugin(): Plugin {
       number: true,
       email: true,
       checkbox: true,
-      multiselect: MultiSelectFieldBlock as never,
+      multiselect: MultiselectFormFieldBlock as never,
       country: false,
       state: false,
       message: false,
@@ -119,7 +123,7 @@ export function createCmsFormsPlugin(): Plugin {
         delete: isAdmin,
       },
       hooks: {
-        beforeValidate: [validateFormFieldNamesHook],
+        beforeValidate: [validateFormFieldNamesBeforeValidate],
         afterRead: [stripFormEmailsAfterRead],
         afterChange: [
           ({ doc, req }) => {

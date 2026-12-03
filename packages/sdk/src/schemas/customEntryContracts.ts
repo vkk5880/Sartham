@@ -174,7 +174,7 @@ export function isSafeRegexPattern(pattern: unknown): boolean {
   } catch {
     return false;
   }
-  if (/\\[1-9]/.test(pattern)) return false; // backreferences
+  if (/\\[1-9]/.test(pattern) || /\\k</.test(pattern)) return false; // backreferences (numbered and named)
 
   const stack: GroupFrame[] = [{ hasAlternation: false, hasQuantified: false, startsQuantified: false, atoms: 0, lookaround: false }];
   // The last completed atom: whether it is "dangerous" when quantified again.

@@ -45,14 +45,19 @@ const visibilityCache = new WeakMap<object, Promise<SiteVisibilitySettings>>();
 
 /** Reads `site-settings.visibility` once per request object. Fails to the defaults when the global is unreadable. */
 export function resolveSiteVisibilitySettings(req: {
-  payload: { findGlobal: (args: Record<string, unknown>) => Promise<unknown> };
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  payload?: { findGlobal: (args: any) => Promise<unknown> };
 }): Promise<SiteVisibilitySettings> {
   const hit = visibilityCache.get(req);
   if (hit) return hit;
-  const pending = req.payload
-    .findGlobal({ slug: 'site-settings', depth: 0, req })
-    .then(normalizeSiteVisibilitySettings)
-    .catch(() => ({ ...DEFAULT_SITE_VISIBILITY_SETTINGS }));
+  const pending = (async () => {
+    try {
+      if (!req.payload) return { ...DEFAULT_SITE_VISIBILITY_SETTINGS };
+      return normalizeSiteVisibilitySettings(await req.payload.findGlobal({ slug: 'site-settings', depth: 0, req }));
+    } catch {
+      return { ...DEFAULT_SITE_VISIBILITY_SETTINGS };
+    }
+  })();
   visibilityCache.set(req, pending);
   return pending;
 }
