@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { buildThemeCspHeader, computeScriptSha256 } from '@/lib/runtime/importMap';
 import { MAX_BUFFERED_HTML_BYTES, appendScriptHashesToCsp, installPublicHtmlCspResponseHook } from '@/lib/runtime/publicHtmlCsp';
 
@@ -66,8 +66,11 @@ describe('installPublicHtmlCspResponseHook', () => {
   });
 
   it('flushes unbuffered once the 2 MiB ceiling is exceeded', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const res = await fetch(`${base}/big`);
     expect(res.headers.get('content-security-policy')).not.toContain(computeScriptSha256(FLIGHT));
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('without inline-script hashes'));
+    warn.mockRestore();
     expect((await res.text()).length).toBe(HTML.length + MAX_BUFFERED_HTML_BYTES);
   });
 
