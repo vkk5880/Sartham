@@ -28,9 +28,11 @@ export const SubscriptionTiers: CollectionConfig = {
   access: { read: readActiveOrEditor, create: isAdmin, update: isAdmin, delete: isAdmin },
   hooks: {
     beforeChange: [
-      ({ data }) => {
+      ({ data, originalDoc }) => {
         if (data && ('provider' in data || 'providerPriceId' in data)) {
-          data.providerPriceKey = composeKey(data.provider, data.providerPriceId);
+          // Partial updates fall back to the stored values so the unique key is never nulled out.
+          const prior = (originalDoc ?? {}) as Record<string, unknown>;
+          data.providerPriceKey = composeKey(data.provider ?? prior.provider, data.providerPriceId ?? prior.providerPriceId);
         }
         return data;
       },
@@ -63,9 +65,11 @@ export const Subscriptions: CollectionConfig = {
   access: { read: readOwnSubscriptions, create: isAdmin, update: isAdmin, delete: isAdmin },
   hooks: {
     beforeChange: [
-      ({ data }) => {
+      ({ data, originalDoc }) => {
         if (data && ('provider' in data || 'providerSubscriptionId' in data)) {
-          data.providerSubscriptionKey = composeKey(data.provider, data.providerSubscriptionId);
+          // Partial updates fall back to the stored values so the unique key is never nulled out.
+          const prior = (originalDoc ?? {}) as Record<string, unknown>;
+          data.providerSubscriptionKey = composeKey(data.provider ?? prior.provider, data.providerSubscriptionId ?? prior.providerSubscriptionId);
         }
         return data;
       },
@@ -90,9 +94,11 @@ export const BillingEvents: CollectionConfig = {
   access: { read: isAdmin, create: isAdmin, update: () => false, delete: isAdmin },
   hooks: {
     beforeChange: [
-      ({ data }) => {
+      ({ data, originalDoc }) => {
         if (data && ('provider' in data || 'providerEventId' in data)) {
-          data.dedupKey = composeKey(data.provider, data.providerEventId);
+          // Partial updates fall back to the stored values so the unique key is never nulled out.
+          const prior = (originalDoc ?? {}) as Record<string, unknown>;
+          data.dedupKey = composeKey(data.provider ?? prior.provider, data.providerEventId ?? prior.providerEventId);
         }
         return data;
       },

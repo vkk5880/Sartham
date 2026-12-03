@@ -61,6 +61,14 @@ describe('billing collections', () => {
     const ev = (BillingEvents.hooks!.beforeChange![0] as any)({ data: { provider: 'razorpay', providerEventId: 'e9' } });
     expect(ev.dedupKey).toBe('razorpay:e9');
   });
+  it('keeps the unique keys on partial updates by falling back to originalDoc', () => {
+    const tier = (SubscriptionTiers.hooks!.beforeChange![0] as any)({ data: { providerPriceId: 'p10' }, originalDoc: { provider: 'razorpay', providerPriceId: 'p9' } });
+    expect(tier.providerPriceKey).toBe('razorpay:p10');
+    const sub = (Subscriptions.hooks!.beforeChange![0] as any)({ data: { provider: 'razorpay' }, originalDoc: { provider: 'stripe', providerSubscriptionId: 's1' } });
+    expect(sub.providerSubscriptionKey).toBe('razorpay:s1');
+    const ev = (BillingEvents.hooks!.beforeChange![0] as any)({ data: { provider: 'razorpay' }, originalDoc: { providerEventId: 'e1' } });
+    expect(ev.dedupKey).toBe('razorpay:e1');
+  });
   it('RBAC', () => {
     const a = SubscriptionTiers.access as any;
     expect(a.read(reqFor())).toEqual({ active: { equals: true } });

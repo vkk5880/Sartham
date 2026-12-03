@@ -18,8 +18,11 @@ describe('pure helpers', () => {
     expect(normalizeUserRoles({ roles: ['member', 'bogus'] })).toEqual(['member']);
     expect(normalizeUserRoles(null)).toEqual([]);
   });
-  it('field access: editors and free posts pass without a query', async () => {
-    expect(await canReadPaidPostContent({ req: { user: { id: 1, roles: ['editor'] } }, doc: { isPaid: true } } as never)).toBe(true);
+  it('field access: free posts pass without a query and JWT roles alone are not trusted', async () => {
+    // No database to verify against: a role claim on the token must not grant access.
+    expect(await canReadPaidPostContent({ req: { user: { id: 1, roles: ['editor'] } }, doc: { isPaid: true } } as never)).toBe(false);
+    const payload = { findByID: async () => ({ id: 1, roles: ['editor'] }), find: async () => ({ docs: [] }) };
+    expect(await canReadPaidPostContent({ req: { user: { id: 1, roles: [] }, payload }, doc: { isPaid: true } } as never)).toBe(true);
     expect(await canReadPaidPostContent({ req: {}, doc: { isPaid: false } } as never)).toBe(true);
     expect(await canReadPaidPostContent({ req: {}, doc: {} } as never)).toBe(false);
   });

@@ -114,6 +114,13 @@ describe('billing lifecycle', () => {
     expect((await subs()).length).toBe(0);
   });
 
+  it('an invoice.paid that arrives before checkout.completed is retryable and keeps no dedup row', async () => {
+    const before = await count('billing-events');
+    const early = event('invoice.paid', { paid: true, userId: undefined, customerId: 'cus_unknown', subscriptionId: 'sub_early' });
+    expect((await send(early)).status).toBe(503);
+    expect(await count('billing-events')).toBe(before);
+  });
+
   it('a paid settlement creates the subscription, sets the user status, keeps roles and queues a welcome email', async () => {
     const periodEnd = Date.now() + 30 * 86_400_000;
     const body = event('checkout.completed', { paid: true, status: 'active', currentPeriodEnd: periodEnd });

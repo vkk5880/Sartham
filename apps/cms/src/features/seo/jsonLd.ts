@@ -33,7 +33,7 @@ export function buildNewsArticleJsonLd(input: NewsArticleJsonLdInput): Record<st
   void _content;
   const base = buildArticleJsonLd({ ...input, article });
   const graph: Record<string, unknown> = { ...base, '@type': ['NewsArticle', 'Article'], url: input.canonicalUrl };
-  if ((input.article as { isPaid?: boolean }).isPaid !== false) {
+  if ((input.article as { isPaid?: boolean }).isPaid === true) {
     graph.isAccessibleForFree = false;
     graph.hasPart = { '@type': 'WebPageElement', isAccessibleForFree: false, cssSelector: '[data-paywall-content]' };
   }
