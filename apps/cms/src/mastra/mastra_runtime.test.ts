@@ -285,6 +285,8 @@ describe('runLeasedMastraWorkflow (fenced Jobs lease)', () => {
 
   it('passes the fencing context to the runner and loads the runner for the requested id', async () => {
     hoisted.runDesigner.mockResolvedValue({ pausedOnQuiesce: false, checkpointJson: null });
+    const activeConfig = { provider: 'ollama', defaultModel: 'llama3', settingsVersion: 3 };
+    hoisted.getActiveAIConfig.mockResolvedValue(activeConfig);
     const ssrfFetch = vi.fn() as unknown as typeof fetch;
     const purgeFetchImpl = vi.fn() as unknown as typeof fetch;
     const isQuiescing = () => false;
@@ -306,6 +308,22 @@ describe('runLeasedMastraWorkflow (fenced Jobs lease)', () => {
     expect(typeof input.leaseToken).toBe('string');
     expect(input.jobId).toBeDefined();
     expect(input.payload).toBe(fakePayload);
+    // The runner gets the active BYOK config so the workflow can call the model instead of its offline fallback.
+    expect(input.aiConfig).toBe(activeConfig);
+  });
+
+  it('still runs the workflow with no aiConfig when the active config cannot be read', async () => {
+    hoisted.runDesigner.mockClear();
+    hoisted.runDesigner.mockResolvedValue({ pausedOnQuiesce: false, checkpointJson: null });
+    hoisted.getActiveAIConfig.mockRejectedValue(new Error('ai_settings table missing'));
+    await runLeasedMastraWorkflow({
+      payload: fakePayload,
+      workflowId: 'aiLiveDesigner',
+      input: { prompt: 'x', targetPages: [] },
+    });
+    expect(hoisted.runDesigner).toHaveBeenCalledTimes(1);
+    const input = hoisted.runDesigner.mock.calls[0]![0] as Record<string, unknown>;
+    expect('aiConfig' in input).toBe(false);
   });
 
   it('does not execute when the supplied lease token is stale', async () => {

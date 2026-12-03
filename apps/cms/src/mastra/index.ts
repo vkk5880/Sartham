@@ -692,8 +692,18 @@ export async function runLeasedMastraWorkflow(options: MastraWorkflowExecutionOp
   const run = async (): Promise<unknown> => {
     const runner = await loadWorkflowRunner(options.workflowId);
     const ssrfFetch = options.ssrfFetch ?? createSsrfGuardedFetch({ dnsLookup: options.dnsLookup, egressProxyUrl: options.egressProxyUrl });
+    // The workflows call the BYOK model through this config. Without one they use their offline fallback.
+    let aiConfig: unknown = options.input.aiConfig;
+    if (aiConfig === undefined) {
+      try {
+        aiConfig = await getActiveAIConfig(options.payload);
+      } catch {
+        aiConfig = undefined;
+      }
+    }
     return runner({
       ...options.input,
+      ...(aiConfig !== undefined ? { aiConfig } : {}),
       ...(resume !== undefined ? { resumeCheckpoint: resume } : {}),
       payload: options.payload,
       jobId: lease?.jobId ?? options.jobId,
