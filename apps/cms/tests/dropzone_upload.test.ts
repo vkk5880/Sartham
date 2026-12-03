@@ -103,12 +103,14 @@ function filesOutsideStaging(): string[] {
   return found
 }
 
-type Init = RequestInit & { duplex?: 'half' }
+type Init = Omit<RequestInit, 'body'> & { body?: BodyInit | Buffer | null; duplex?: 'half' }
 
 function req(url: string, init: Init = {}, origin: string | null = ORIGIN): Request {
   const headers = new Headers(init.headers)
   if (origin !== null && !headers.has('origin')) headers.set('origin', origin)
-  return new Request(`${ORIGIN}${url}`, { ...init, headers })
+  // Buffer is not a BodyInit under the newer lib typings; send the same bytes as a Uint8Array.
+  const body = Buffer.isBuffer(init.body) ? new Uint8Array(init.body) : init.body
+  return new Request(`${ORIGIN}${url}`, { ...init, body, headers })
 }
 
 function chunked(parts: Buffer[]): ReadableStream<Uint8Array> {
