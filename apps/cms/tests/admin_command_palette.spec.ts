@@ -37,6 +37,20 @@ async function seed(): Promise<void> {
         overrideAccess: true,
       });
     }
+    // The nav has a single "media" route for editors, so seed one matching document to get 2+ options.
+    const post = await payload.find({
+      collection: 'posts',
+      where: { slug: { equals: 'palette-media-kit' } },
+      limit: 1,
+      overrideAccess: true,
+    });
+    if (post.docs.length === 0) {
+      await payload.create({
+        collection: 'posts',
+        data: { title: 'Palette Media Kit', slug: 'palette-media-kit', _status: 'published' },
+        overrideAccess: true,
+      });
+    }
   } finally {
     await (payload.db as { destroy?: () => Promise<void> }).destroy?.();
   }
@@ -49,6 +63,9 @@ async function login(page: Page, baseURL: string): Promise<void> {
   await page.locator('form button[type="submit"]').click();
   await expect(page).not.toHaveURL(/\/admin\/login/, { timeout: 60_000 });
 }
+
+// The TopUtilityBar's skin Select is also a combobox, so target the palette input by name.
+const paletteInput = (page: Page) => page.getByRole('combobox', { name: 'Search documents and admin pages' });
 
 function trackConsoleErrors(page: Page): string[] {
   const errors: string[] = [];
@@ -72,7 +89,7 @@ test.describe('desktop (1280px)', () => {
     await page.goto(`${DESKTOP_URL}/admin`);
     await expect(page.locator('[data-slot="command-palette-trigger"]')).toBeVisible();
     await page.keyboard.press('Control+k');
-    const input = page.getByRole('combobox');
+    const input = paletteInput(page);
     await expect(input).toBeVisible();
     await expect(input).toBeFocused();
     expect(errors).toEqual([]);
@@ -82,7 +99,7 @@ test.describe('desktop (1280px)', () => {
     await login(page, DESKTOP_URL);
     await page.goto(`${DESKTOP_URL}/admin`);
     await page.keyboard.press('Meta+k');
-    await expect(page.getByRole('combobox')).toBeFocused();
+    await expect(paletteInput(page)).toBeFocused();
   });
 
   test('returns grouped results from the search API in under 50 ms', async ({ page }) => {
@@ -93,7 +110,7 @@ test.describe('desktop (1280px)', () => {
     const responsePromise = page.waitForResponse(
       (response) => response.url().includes('/api/admin/command-search?q='),
     );
-    await page.getByRole('combobox').fill('media');
+    await paletteInput(page).fill('media');
     const response = await responsePromise;
     expect(response.status()).toBe(200);
     const timing = response.request().timing();
@@ -109,7 +126,7 @@ test.describe('desktop (1280px)', () => {
     await login(page, DESKTOP_URL);
     await page.goto(`${DESKTOP_URL}/admin`);
     await page.keyboard.press('Control+k');
-    const input = page.getByRole('combobox');
+    const input = paletteInput(page);
     await input.fill('media');
     const options = page.getByRole('option');
     await expect(options.first()).toBeVisible();
@@ -120,7 +137,7 @@ test.describe('desktop (1280px)', () => {
     const target = page.locator(`[id="${activeId}"]`);
     await expect(target).toHaveAttribute('aria-selected', 'true');
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('combobox')).toHaveCount(0);
+    await expect(paletteInput(page)).toHaveCount(0);
     await expect(page).toHaveURL(/\/admin\//, { timeout: 30_000 });
     await expect(page).not.toHaveURL(/\/admin$/);
     expect(errors).toEqual([]);
@@ -136,12 +153,12 @@ test.describe('Escape focus return', () => {
     await page.goto(`${ESCAPE_URL}/admin`);
     const trigger = page.locator('[data-slot="command-palette-trigger"]');
     await page.keyboard.press('Control+k');
-    await expect(page.getByRole('combobox')).toBeFocused();
+    await expect(paletteInput(page)).toBeFocused();
     await page.keyboard.press('Escape');
-    await expect(page.getByRole('combobox')).toHaveCount(0);
+    await expect(paletteInput(page)).toHaveCount(0);
     await expect(trigger).toBeFocused();
     await trigger.click();
-    await expect(page.getByRole('combobox')).toBeFocused();
+    await expect(paletteInput(page)).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(trigger).toBeFocused();
     expect(errors).toEqual([]);
@@ -157,6 +174,6 @@ test.describe('mobile (375px)', () => {
     const trigger = page.locator('[data-slot="command-palette-trigger"]');
     await expect(trigger).toBeVisible();
     await trigger.click();
-    await expect(page.getByRole('combobox')).toBeFocused();
+    await expect(paletteInput(page)).toBeFocused();
   });
 });

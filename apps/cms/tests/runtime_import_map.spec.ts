@@ -83,7 +83,8 @@ test.describe('import map and EsmBlockLoader', () => {
       }),
     );
     const res = await request.post(`${BASE}/api/globals/theme-tokens`, {
-      headers: { cookie: `payload-token=${ADMIN_TOKEN}` },
+      // Cookie-authenticated mutations must carry a same-origin Origin header (CSRF guard).
+      headers: { cookie: `payload-token=${ADMIN_TOKEN}`, origin: BASE },
       data: {
         activeThemeSlug: SLUG,
         approvedThemeBundles: [

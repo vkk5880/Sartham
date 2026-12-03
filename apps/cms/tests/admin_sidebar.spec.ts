@@ -159,9 +159,13 @@ test.describe('editor permissions', () => {
     await expect(sidebar.getByText('Backups', { exact: true })).toHaveCount(0);
 
     const response = await page.goto('/admin/custom/backups');
+    // renderAdminCustomView answers an editor with the in-page 403 panel (the App Router cannot set the status).
     const blocked =
-      (response?.status() ?? 0) >= 400 || !/\/admin\/custom\/backups/.test(page.url());
+      (response?.status() ?? 0) >= 400 ||
+      !/\/admin\/custom\/backups/.test(page.url()) ||
+      (await page.locator('[data-admin-forbidden="403"]').count()) > 0;
     expect(blocked).toBe(true);
+    await expect(page.getByRole('heading', { name: 'Backups', exact: true })).toHaveCount(0);
   });
 });
 
@@ -185,7 +189,12 @@ test.describe('mobile drawer (375px)', () => {
     await page.goto('/admin');
     await expect(page.locator('[data-admin-sidebar]')).toBeHidden();
 
-    await page.locator('button.nav-toggler, button.nav-hamburger, button[aria-label*="menu" i]').first().click();
+    // Payload renders a second, zero-height toggler in its sticky wrapper: click the visible one.
+    await page
+      .locator('button.nav-toggler, button.nav-hamburger, button[aria-label*="menu" i]')
+      .filter({ visible: true })
+      .first()
+      .click();
     const sheet = page.locator('[data-admin-sidebar-sheet]');
     await expect(sheet).toBeVisible();
     await expectNoSeriousAxe(page);

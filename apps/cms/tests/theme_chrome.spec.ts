@@ -66,11 +66,12 @@ async function seed(): Promise<void> {
     const { default: config } = await import('../src/payload.config')
     const payload = (await getPayload({ config })) as unknown as SeedPayload
     try {
-      const external = (label: string, url: string, subItems?: unknown[]) => ({
+      // Stored shape: level 2 lives under `children`, level 3 under `subItems` (features/menus/collection.ts).
+      const external = (label: string, url: string, kids?: unknown[], key: 'children' | 'subItems' = 'children') => ({
         label,
         type: 'external',
         url,
-        ...(subItems ? { subItems } : {}),
+        ...(kids ? { [key]: kids } : {}),
       })
       const menu = await payload.create({
         collection: 'navigation-menus',
@@ -79,7 +80,7 @@ async function seed(): Promise<void> {
           slug: 'primary',
           items: [
             external('World', 'https://example.com/world', [
-              external('Europe', 'https://example.com/europe', [external('Nordics', 'https://example.com/nordics')]),
+              external('Europe', 'https://example.com/europe', [external('Nordics', 'https://example.com/nordics')], 'subItems'),
             ]),
             external('Culture', 'https://example.com/culture'),
           ],
@@ -250,8 +251,10 @@ test('mobile drawer traps focus and Escape dismisses it at 375px', async ({ page
   await expect(drawer).toBeVisible()
   for (let i = 0; i < 12; i += 1) {
     await page.keyboard.press('Tab')
-    const inside = await page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]')))
-    expect(inside).toBe(true)
+    // Base UI's focus guards hand focus back to the dialog asynchronously, so poll instead of a single read.
+    await expect
+      .poll(() => page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]'))))
+      .toBe(true)
   }
   await page.keyboard.press('Escape')
   await expect(drawer).toHaveCount(0)

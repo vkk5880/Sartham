@@ -87,6 +87,8 @@ const lexical = (text: string) => ({
 
 const slugOf = (name: string, id: number | string) => `${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${id}`
 
+let seedPayload: SeedPayload | undefined
+
 async function withSeedPayload<T>(fn: (payload: SeedPayload) => Promise<T>): Promise<T> {
   const keys = ['CMS_DATA_DIR', 'DB_DRIVER', 'PAYLOAD_SECRET', 'NODE_ENV', 'CMS_MODE'] as const
   const env = process.env as Record<string, string | undefined>
@@ -95,12 +97,10 @@ async function withSeedPayload<T>(fn: (payload: SeedPayload) => Promise<T>): Pro
   try {
     const { getPayload } = await import('payload')
     const { default: config } = await import('../src/payload.config')
-    const payload = (await getPayload({ config })) as unknown as SeedPayload
-    try {
-      return await fn(payload)
-    } finally {
-      await payload.db.destroy?.()
-    }
+    // getPayload caches one instance per process, so a destroyed db would be handed back on the next
+    // call and hang. Keep one connection for the whole file and close it in afterAll.
+    seedPayload ??= (await getPayload({ config })) as unknown as SeedPayload
+    return await fn(seedPayload)
   } finally {
     for (const key of keys) {
       if (saved[key] === undefined) delete env[key]
@@ -246,6 +246,8 @@ test.beforeAll(async () => {
 })
 
 test.afterAll(async () => {
+  await seedPayload?.db.destroy?.()
+  seedPayload = undefined
   await stopServer()
   if (dataDir) fs.rmSync(dataDir, { recursive: true, force: true })
 })

@@ -153,6 +153,8 @@ test.describe('desktop bar (1280px)', () => {
     await expect(link).toHaveAttribute('rel', /noreferrer/);
 
     for (const url of [STUDIO_URL, HEADLESS_URL]) {
+      // Cookies are scoped by host, not port: drop the visual-mode session so /admin/login renders the form.
+      await page.context().clearCookies();
       await login(page, url, SUPERADMIN);
       await page.goto(`${url}/admin`);
       await expect(page.locator('[data-slot="top-utility-bar"]')).toBeVisible();
