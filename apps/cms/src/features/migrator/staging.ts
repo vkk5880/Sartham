@@ -45,7 +45,7 @@ const S_IFLNK = 0o120000;
 /** Special files (block, char, fifo, socket) have no business in a WXR archive. */
 const REJECTED_SPECIAL_MODES: ReadonlySet<number> = new Set([S_IFLNK, 0o060000, 0o020000, 0o010000, 0o140000]);
 
-// eslint-disable-next-line no-control-regex
+// Matches ASCII control characters (intentional control-character regex).
 const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
 
 export type MigratorStagingErrorCode =
