@@ -250,12 +250,12 @@ describe('schema builder and Door 3 mounted (4.2.5)', () => {
     const caps = getAdminCapabilities(fullSource());
     expect(caps.enabledFeatures.has('schema-builder')).toBe(true);
     expect(caps.enabledFeatures.has('custom-ext')).toBe(true);
-    const all = hrefs(getAdminNavGroups({ roles: ['superadmin'], capabilities: caps, customSchemas: [{ slug: 'jobs', label: 'Jobs', status: 'published' }] }));
+    const all = hrefs(getAdminNavGroups({ roles: ['superadmin'], capabilities: caps, customSchemas: [{ slug: 'job-listings', label: 'Jobs', status: 'published' }] }));
     expect(all).toContain('/admin/custom/schema-builder');
-    expect(all).toContain('/admin/custom/ext/jobs');
-    const editor = hrefs(getAdminNavGroups({ roles: ['editor'], capabilities: caps, customSchemas: [{ slug: 'jobs', label: 'Jobs', status: 'published' }] }));
+    expect(all).toContain('/admin/custom/ext/job-listings');
+    const editor = hrefs(getAdminNavGroups({ roles: ['editor'], capabilities: caps, customSchemas: [{ slug: 'job-listings', label: 'Jobs', status: 'published' }] }));
     expect(editor).not.toContain('/admin/custom/schema-builder');
-    expect(editor).toContain('/admin/custom/ext/jobs');
+    expect(editor).toContain('/admin/custom/ext/job-listings');
   });
 });
 

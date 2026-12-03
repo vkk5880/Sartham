@@ -26,7 +26,7 @@ let h: PayloadHarness;
 const tokens: Record<string, string> = {};
 
 const jobs = (extra: Record<string, unknown> = {}) => ({
-  slug: 'jobs',
+  slug: 'job-listings',
   label: 'Job Postings',
   storageEngine: 'jsonb',
   rbacRules: { read: 'public', create: 'editor', update: 'editor', delete: 'superadmin' },
@@ -98,17 +98,17 @@ describe('POST /api/admin/schemas/publish guards', () => {
 
 describe('publishing', () => {
   it('publishes jobs with zero DDL, one purge and a working Door 2 in under 100 ms p95', async () => {
-    schemaCompiler.compile({ id: 'jobs-old', slug: 'jobs', fields: [] });
+    schemaCompiler.compile({ id: 'jobs-old', slug: 'job-listings', fields: [] });
     const res = await send({ schema: jobs({ status: 'draft' }) }, { token: tokens.superadmin });
     expect(res.status).toBe(201);
     expect(res.headers.get('cache-control')).toBe('private, no-store');
-    expect(res.body).toMatchObject({ ok: true, schema: { slug: 'jobs', status: 'published' }, storage: { engine: 'jsonb', statements: [] }, door2Url: '/api/ext/jobs', door3Url: '/admin/custom/ext/jobs' });
+    expect(res.body).toMatchObject({ ok: true, schema: { slug: 'job-listings', status: 'published' }, storage: { engine: 'jsonb', statements: [] }, door2Url: '/api/ext/job-listings', door3Url: '/admin/custom/ext/job-listings' });
     expect(purge).toHaveBeenCalledTimes(1);
     expect(purge.mock.calls[0][0]).toMatchObject({ mode: 'version_bump', reason: 'schema_published' });
     expect(schemaCompiler.size).toBe(0);
     const ext = await EXT_POST(
-      new Request('http://localhost:3000/api/ext/jobs', { method: 'POST', headers: { 'content-type': 'application/json', authorization: `JWT ${tokens.superadmin}` }, body: JSON.stringify({ slug: 'senior-eng', jobTitle: 'Senior Engineer' }) }),
-      { params: Promise.resolve({ slug: ['jobs'] }) },
+      new Request('http://localhost:3000/api/ext/job-listings', { method: 'POST', headers: { 'content-type': 'application/json', authorization: `JWT ${tokens.superadmin}` }, body: JSON.stringify({ slug: 'senior-eng', jobTitle: 'Senior Engineer' }) }),
+      { params: Promise.resolve({ slug: ['job-listings'] }) },
     );
     expect(ext.status).toBe(201);
 
@@ -124,14 +124,14 @@ describe('publishing', () => {
   });
 
   it('updates with the matching version and refuses a stale one with currentSchemaVersion', async () => {
-    const current = (await h.payload.find({ collection: '_custom_schemas', where: { slug: { equals: 'jobs' } }, overrideAccess: true })).docs[0];
+    const current = (await h.payload.find({ collection: '_custom_schemas', where: { slug: { equals: 'job-listings' } }, overrideAccess: true })).docs[0];
     const updated = await send({ schema: jobs({ fields: [{ name: 'jobTitle', type: 'text', required: true }, { name: 'salary', type: 'number' }] }), expectedSchemaVersion: current.schemaVersion }, { token: tokens.superadmin });
     expect(updated.status).toBe(200);
     expect(updated.body.schema.schemaVersion).toBeGreaterThan(current.schemaVersion);
     const stale = await send({ schema: jobs({ label: 'Stale' }), expectedSchemaVersion: current.schemaVersion }, { token: tokens.superadmin });
     expect(stale.status).toBe(409);
     expect(stale.body.currentSchemaVersion).toBe(updated.body.schema.schemaVersion);
-    const after = (await h.payload.find({ collection: '_custom_schemas', where: { slug: { equals: 'jobs' } }, overrideAccess: true })).docs[0];
+    const after = (await h.payload.find({ collection: '_custom_schemas', where: { slug: { equals: 'job-listings' } }, overrideAccess: true })).docs[0];
     expect(after.label).toBe('Job Postings');
   });
 
@@ -141,6 +141,7 @@ describe('publishing', () => {
     expect(await introspectTableExists(h.payload, 'ext_events')).toBe(true);
     expect((await send({ schema: jobs({ slug: 'events', storageEngine: 'jsonb', fields: [{ name: 'title', type: 'text' }] }) }, { token: tokens.superadmin })).status).toBe(409);
     expect((await send({ schema: jobs({ slug: 'posts' }) }, { token: tokens.superadmin })).status).toBe(409);
+    expect((await send({ schema: jobs({ slug: 'jobs' }) }, { token: tokens.superadmin })).status).toBe(409);
     fs.mkdirSync(path.join(h.dir, 'plugins', 'analytics'), { recursive: true });
     fs.writeFileSync(path.join(h.dir, 'plugins', 'analytics', 'manifest.json'), JSON.stringify({ id: 'analytics' }));
     expect((await send({ schema: jobs({ slug: 'analytics' }) }, { token: tokens.superadmin })).status).toBe(409);

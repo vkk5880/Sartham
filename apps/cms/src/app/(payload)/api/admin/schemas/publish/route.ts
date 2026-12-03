@@ -48,6 +48,9 @@ export async function POST(req: Request): Promise<NextResponse> {
     if (typeof blueprint.slug === 'string' && (RESERVED_COLLECTION_SLUGS.includes(blueprint.slug) || blueprint.slug === 'custom' || blueprint.slug.startsWith('ext_'))) {
       return json({ error: `"${blueprint.slug}" is a reserved slug.` }, 409);
     }
+    if (typeof blueprint.slug === 'string' && Object.hasOwn(payload.collections as Record<string, unknown>, blueprint.slug)) {
+      return json({ error: `"${blueprint.slug}" collides with an existing collection.` }, 409);
+    }
     if (isQuiescing()) throw new QuiescingError();
 
     const result = await trackActiveWriter(() =>
