@@ -1,3 +1,4 @@
+import { CustomFieldDefinitionSchema } from '@sartham/sdk/schemas/customEntryContracts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import {
@@ -119,9 +120,17 @@ describe('isSafeRegexPattern', () => {
     }
   });
   it('accepts safe patterns', () => {
-    for (const p of ['^[A-Z]{2,4}-[0-9]{1,6}$', '(?:-[a-z0-9]+)*', '^[a-z0-9]+(?:-[a-z0-9]+)*$', '\\d{3}']) {
+    for (const p of ['^[A-Z]{2,4}-[0-9]{1,6}$', '(?:-[a-z0-9]+)*', '^[a-z0-9]+(?:-[a-z0-9]+)*$', '\\d{3}', '\\d+.*', '\\S+\\d+', '^[a-z]+@[a-z]+\\.com$']) {
       expect(isSafeRegexPattern(p), p).toBe(true);
     }
+  });
+});
+
+describe('pattern contract', () => {
+  it('rejects unsafe patterns when a schema definition is parsed for publish', () => {
+    const field = (pattern: string) => CustomFieldDefinitionSchema.safeParse({ name: 'code', type: 'text', validation: { pattern } });
+    expect(field('(a+)+').success).toBe(false);
+    expect(field('\\d+.*').success).toBe(true);
   });
 });
 
