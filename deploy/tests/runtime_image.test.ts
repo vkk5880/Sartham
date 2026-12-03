@@ -342,6 +342,47 @@ describe('entrypoint.sh (behavior with stubs)', () => {
     assert.deepEqual(sb.logLines(), [`node ${sb.env.CMS_SERVER_JS} server=${sb.env.CMS_SERVER_JS} payload=`])
   })
 
+  it('worker mode falls back to the baked APP_DIR bundle when there is no current release', () => {
+    const sb = makeSandbox()
+    delete sb.env.CMS_SERVER_JS
+    const expected = path.join(sb.env.APP_DIR as string, 'apps', 'cms', 'server.js')
+    const r = runEntrypoint(sb, ['worker'])
+    assert.equal(r.status, 0, r.stderr)
+    assert.deepEqual(sb.logLines(), [`node ${expected} server=${expected} payload=`])
+    assert.ok(!existsSync(path.join(sb.root, 'var', 'releases')), 'worker must not seed releases')
+    assert.ok(!existsSync(path.join(sb.root, 'var', 'current')), 'worker must not create links')
+  })
+
+  it('worker mode prefers the current release when present', () => {
+    const sb = makeSandbox()
+    delete sb.env.CMS_SERVER_JS
+    const current = path.join(sb.root, 'var', 'current', 'apps', 'cms')
+    mkdirSync(current, { recursive: true })
+    writeFileSync(path.join(current, 'server.js'), '// current\n')
+    const expected = path.join(current, 'server.js')
+    const r = runEntrypoint(sb, ['worker'])
+    assert.equal(r.status, 0, r.stderr)
+    assert.deepEqual(sb.logLines(), [`node ${expected} server=${expected} payload=`])
+  })
+
+  it('worker mode keeps an explicit CMS_SERVER_JS unchanged, even if the file is absent', () => {
+    const sb = makeSandbox({ CMS_SERVER_JS: '/custom/place/server.js' })
+    const r = runEntrypoint(sb, ['worker'])
+    assert.equal(r.status, 0, r.stderr)
+    assert.deepEqual(sb.logLines(), ['node /custom/place/server.js server=/custom/place/server.js payload='])
+  })
+
+  it('worker mode exits 66 without leaking secrets when no entry point exists', () => {
+    const sb = makeSandbox({ PAYLOAD_SECRET: 'payload-secret-never-printed' })
+    delete sb.env.CMS_SERVER_JS
+    rmSync(sb.env.APP_DIR as string, { recursive: true, force: true })
+    const r = runEntrypoint(sb, ['worker'])
+    assert.equal(r.status, 66)
+    assert.match(r.stderr, /^entrypoint: /m)
+    assert.ok(!r.stderr.includes('payload-secret-never-printed'))
+    assert.deepEqual(sb.logLines(), [])
+  })
+
   it('analytics mode passes arguments, with a default telemetry directory', () => {
     const sb = makeSandbox()
     assert.equal(runEntrypoint(sb, ['analytics']).status, 0)
