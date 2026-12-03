@@ -88,6 +88,20 @@ The locked contracts (`Import / Route / Slug`, `In`, `Out`, `Constraint`) are th
 
 **6.8.3.** `POST /api/admin/ai/undo` (`dynamic`, `POST`), `UndoBatchCard` and `UndoConsole` (`'use client'`), `AdminUndoPage` default export plus `dynamic` and `metadata`, `'undo'` mounted.
 
+## Shared data shapes
+
+Five tasks write or read the same rows (6.6.1 helpers, 6.6.2, 6.6.3, 6.7.1 as writers, 6.8.2 as reader). These shapes are fixed here. They add no schema, because `audit-logs.diffJson` and `pending-approvals.proposedChanges` are `json` fields.
+
+**AI mutation audit row** (`audit-logs`, written inside the same `trackActiveWriter` block as the mutation):
+`action` is `create` or `update`, `entityCollection` is `pages`, `posts` or `custom_entries`, `documentId` is the stringified id, `aiBatchId` is the batch UUID. `diffJson` is `{ kind: 'ai_mutation', source, operation, before, after, changedFields, status? }`.
+`source` is `mastra:wpLexicalCleaner`, `mastra:seoNewsroom`, `mastra:aiLiveDesigner` or `mcp`. `before` holds the pre-AI value of each changed field (`null` on create), `after` holds the post-AI value of each changed field, `changedFields` lists the keys. `status` is `draft` or `published`. This is the only pre-AI snapshot for `custom_entries`, which has no `_v` table. The `audit-logs` hook redacts keys that look sensitive and caps `diffJson` at 64 KB. A snapshot with `[REDACTED]` values or `_truncated: true` cannot be restored. Rollback skips such a document and logs `reason: 'snapshot_unavailable'`.
+
+**Staged batch row** (`pending-approvals`): one row per batch. `title` is a short label, `status` is `pending_review`, `targetCollection` is the single target collection slug, `targetDocId` is empty for multi-document batches, `aiBatchId` is the batch UUID. `proposedChanges` is `{ kind: 'ai_batch', source, operation, targetIds, items }` where `items` is `Array<{ id?: string | number, data: Record<string, unknown> }>` (`id` is absent for `create`). `stageMastraBulkApproval` merges the caller's `proposedChanges` (which supplies `items`, and optionally `operation` and `source`) into that envelope. The ruleGate stage 5 writes the same envelope with `source: 'mcp'`. `approvePendingBatch` reads it, applies each item with `overrideAccess: false` as the reviewer, stamps `aiBatchId`, writes AI mutation audit rows and marks the row `approved` through the collection's own state machine. The change lands live only after approval.
+
+**Rollback audit rows** (`audit-logs`, `action: 'rollback'`, same `aiBatchId`): per restored document `diffJson = { kind: 'ai_rollback', event: 'restored', changedFields }`. Per skipped document `diffJson = { kind: 'ai_rollback', event: 'skipped_human_edited' | 'skipped_snapshot_unavailable', reason }`. One summary row per run with `entityCollection` empty and `diffJson = { kind: 'ai_rollback', event: 'batch_rollback', restoredCount, skippedHumanEditedCount, durationMs }`. A batch with a `batch_rollback` row is already rolled back, and a second run fails with `409 ALREADY_ROLLED_BACK`.
+
+**Human-edit detection** (6.8.2): a document counts as human-edited after the batch when its current `aiBatchId` is no longer the batch id, or when a version newer than the batch's version exists whose `aiBatchId` differs (pages and posts), or when any field in `changedFields` no longer deep-equals the audit row's `after` value. A document whose changed fields still equal `after` is restored field by field from `before`, so an unrelated later human edit to another field survives.
+
 ## Invariants and security
 
 - Fail closed everywhere: bad auth, bad origin, private address, tampered ciphertext, locked document, unknown tool, protected collection.
