@@ -5,6 +5,7 @@ import { universalBlocks } from '@/blocks';
 import { applyOnSaveSeoPipeline } from '@/features/seo/pipeline';
 import { resolveSiteVisibilitySettings } from '@/globals/SiteSettings';
 import { ensureUniqueDuplicateSlug, forceDuplicateDraftBeforeOperation } from '@/hooks/duplicateSlug';
+import { dispatchPluginsAfterChange, dispatchPluginsAfterDelete } from '@/hooks/pluginDispatch';
 
 const RESERVED_FIRST_SEGMENTS = new Set([
   'admin',
@@ -117,8 +118,8 @@ export const Pages: CollectionConfig = {
   hooks: {
     beforeOperation: [forceDuplicateDraftBeforeOperation],
     beforeChange: [applyOnSaveSeoPipeline('pages')],
-    afterChange: [purgePagesAfterChange],
-    afterDelete: [purgePagesAfterDelete],
+    afterChange: [purgePagesAfterChange, dispatchPluginsAfterChange('pages')],
+    afterDelete: [purgePagesAfterDelete, dispatchPluginsAfterDelete('pages')],
   },
   fields: [
     { name: 'title', type: 'text', required: true },

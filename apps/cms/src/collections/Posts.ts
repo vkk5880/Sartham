@@ -16,6 +16,7 @@ import { applyOnSaveSeoPipeline } from '@/features/seo/pipeline';
 import { canReadPaidPostContent, isMarkedEntitled, stripGatedPostAfterRead } from '@/features/paywalls/paywallGate';
 import { resolveSiteVisibilitySettings } from '@/globals/SiteSettings';
 import { ensureUniqueDuplicateSlug, forceDuplicateDraftBeforeOperation } from '@/hooks/duplicateSlug';
+import { dispatchPluginsAfterChange, dispatchPluginsAfterDelete } from '@/hooks/pluginDispatch';
 
 export { canReadPublished, canReadPublishedVersions };
 
@@ -172,8 +173,8 @@ export const Posts: CollectionConfig = {
     beforeOperation: [forceDuplicateDraftBeforeOperation],
     beforeChange: [applyOnSaveSeoPipeline('posts')],
     afterRead: [stripGatedPostAfterRead, sanitizeAndGuardPostAfterRead],
-    afterChange: [purgePostsAfterChange],
-    afterDelete: [purgePostsAfterDelete],
+    afterChange: [purgePostsAfterChange, dispatchPluginsAfterChange('posts')],
+    afterDelete: [purgePostsAfterDelete, dispatchPluginsAfterDelete('posts')],
   },
   fields: [
     { name: 'title', type: 'text', required: true },
