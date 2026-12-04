@@ -226,6 +226,7 @@ describe('systemd unit', () => {
     const patched = text.replace('ExecStart=/usr/local/bin/gateway', `ExecStart=${exe}`);
     assert.notEqual(patched, text);
     writeFileSync(copy, patched);
+    chmodSync(copy, 0o644); // systemd warns on world-writable units; do not depend on the host umask
     const r = spawnSync(analyze as string, ['verify', copy], { encoding: 'utf8', timeout: 20_000 });
     const out = `${r.stdout}${r.stderr}`;
     assert.equal(r.status, 0, out);

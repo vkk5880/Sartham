@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
 import { test } from 'node:test'
@@ -475,6 +475,7 @@ test(
     try {
       const copy = join(dir, 'cms.service')
       writeFileSync(copy, SYSTEMD.replace('ExecStart=/usr/local/bin/gateway', 'ExecStart=/bin/true'))
+      chmodSync(copy, 0o644) // systemd warns on world-writable units; do not depend on the host umask
       const second = spawnSync('systemd-analyze', ['verify', copy], { encoding: 'utf8' })
       assert.equal(`${second.stdout}${second.stderr}`.trim(), '')
       assert.equal(second.status, 0)
