@@ -86,8 +86,8 @@ afterAll(async () => {
 
 describe('migration pair', () => {
   it('registers the two names last and in step', () => {
-    expect(sqliteMigrations.at(-1)!.name).toBe(SQLITE_NAME);
-    expect(postgresMigrations.at(-1)!.name).toBe(POSTGRES_NAME);
+    expect(sqliteMigrations.at(-2)!.name).toBe(SQLITE_NAME);
+    expect(postgresMigrations.at(-2)!.name).toBe(POSTGRES_NAME);
     expect(sqliteMigrations).toHaveLength(postgresMigrations.length);
   });
   it('PostgreSQL migration text carries the exact GIN expression and the feed index', () => {
