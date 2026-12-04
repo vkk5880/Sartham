@@ -58,7 +58,6 @@ export interface ScheduledPurge {
 
 const isProduction = () => process.env.NODE_ENV === 'production';
 
-// eslint-disable-next-line no-control-regex
 const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
 
 /** Trims, prefixes `/`, drops empties and duplicates. Rejects control characters and `..` segments. */
