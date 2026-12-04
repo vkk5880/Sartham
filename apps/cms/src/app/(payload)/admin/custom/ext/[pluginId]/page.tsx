@@ -74,6 +74,7 @@ function StatusPanel({ status, title, children }: { status: '403' | '404' | '409
       <h1 className="text-lg font-semibold">{title}</h1>
       {children}
       <p>
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- /admin is the Payload-owned plane outside the Next pages router; a full page load is intended. */}
         <a href="/admin">Return to dashboard</a>
       </p>
     </section>
