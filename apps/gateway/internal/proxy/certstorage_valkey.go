@@ -353,16 +353,41 @@ func (s *ValkeyCertStorage) TryLock(ctx context.Context, name string) (bool, err
 	}
 	octx, cancel := s.op(ctx)
 	defer cancel()
+	// A local token means an earlier holder in this process never released.
+	// Keep it only while Valkey still shows that token; otherwise it is stale.
+	if old, held := s.token(n); held {
+		raw, found, err := s.kv.Get(octx, s.lockKey(n))
+		if err != nil {
+			return false, ErrCertStorageFailed
+		}
+		if found && string(raw) == old {
+			return false, nil
+		}
+		s.mu.Lock()
+		if s.tokens[n] == old {
+			delete(s.tokens, n)
+		}
+		s.mu.Unlock()
+	}
 	ok, err := s.kv.SetNXPX(octx, s.lockKey(n), tok, s.lockTTL)
 	if err != nil {
 		return false, ErrCertStorageFailed
 	}
-	if ok {
-		s.mu.Lock()
-		s.tokens[n] = tok
-		s.mu.Unlock()
+	if !ok {
+		return false, nil
 	}
-	return ok, nil
+	s.mu.Lock()
+	if _, exists := s.tokens[n]; exists {
+		// Another in-process holder registered first; never overwrite its token.
+		s.mu.Unlock()
+		if _, err := s.kv.DelIfEquals(octx, s.lockKey(n), tok); err != nil {
+			return false, ErrCertStorageFailed
+		}
+		return false, nil
+	}
+	s.tokens[n] = tok
+	s.mu.Unlock()
+	return true, nil
 }
 
 // Lock implements certmagic.Locker. It polls until acquired or ctx ends.
