@@ -385,122 +385,7 @@ Frames taken from the real Playwright end-to-end recordings of this repository (
 | **All recordings** | [Watch in one video](https://github.com/vkk5880/Sartham/releases/download/e2e-videos-run-9/all-recordings.webm) |
 
 <!-- e2e-videos:start -->
-Latest recordings: commit `d6247a1`, release [`e2e-videos-run-12`](https://github.com/vkk5880/Sartham/releases/tag/e2e-videos-run-12). Click a recording for the full video.
-
-**[Watch all recordings in one video](https://github.com/vkk5880/Sartham/releases/download/e2e-videos-run-12/all-recordings.webm)**
-
-**inline_visual_editor-anony-6b49e-ookies-and-private-no-store-chromium**
-
-[![inline_visual_editor-anony-6b49e-ookies-and-private-no-store-chromium](https://github.com/vkk5880/Sartham/releases/download/e2e-videos-run-12/inline_visual_editor-anony-6b49e-ookies-and-private-no-store-chromium.gif)](https://github.com/vkk5880/Sartham/releases/download/e2e-videos-run-12/inline_visual_editor-anony-6b49e-ookies-and-private-no-store-chromium.webm)
-
-**inline_visual_editor-anony-84040-ookies-and-private-no-store-chromium**
-
-[![inline_visual_editor-anony-84040-ookies-and-private-no-store-chromium](https://github.com/vkk5880/Sartham/releases/download/e2e-videos-run-12/inline_visual_editor-anony-84040-ookies-and-private-no-store-chromium.gif)](https://github.com/vkk5880/Sartham/releases/download/e2e-videos-run-12/inline_visual_editor-anony-84040-ookies-and-private-no-store-chromium.webm)
-
-**inline_visual_editor-edito-e6096-ine-and-the-change-persists-chromium**
-
-[![inline_visual_editor-edito-e6096-ine-and-the-change-persists-chromium](https://github.com/vkk5880/Sartham/releases/download/e2e-videos-run-12/inline_visual_editor-edito-e6096-ine-and-the-change-persists-chromium.gif)](https://github.com/vkk5880/Sartham/releases/download/e2e-videos-run-12/inline_visual_editor-edito-e6096-ine-and-the-change-persists-chromium.webm)
-
-**inline_visual_editor-edito-f178f--PostHero-Header-and-Footer-chromium**
-
-[![inline_visual_editor-edito-f178f--PostHero-Header-and-Footer-chromium](https://github.com/vkk5880/Sartham/releases/download/e2e-videos-run-12/inline_visual_editor-edito-f178f--PostHero-Header-and-Footer-chromium.gif)](https://github.com/vkk5880/Sartham/releases/download/e2e-videos-run-12/inline_visual_editor-edito-f178f--PostHero-Header-and-Footer-chromium.webm)
-
-**theme_chrome-3-level-keybo-f2ef2-loses-with-Escape-at-1280px-chromium-retry1**
-
-[![theme_chrome-3-level-keybo-f2ef2-loses-with-Escape-at-1280px-chromium-retry1](https://github.com/vkk5880/Sartham/releases/download/e2e-videos-run-12/theme_chrome-3-level-keybo-f2ef2-loses-with-Escape-at-1280px-chromium-retry1.gif)](https://github.com/vkk5880/Sartham/releases/download/e2e-videos-run-12/theme_chrome-3-level-keybo-f2ef2-loses-with-Escape-at-1280px-chromium-retry1.webm)
-
-**theme_chrome-header-layout-07241-zero-WCAG-2-2-AA-violations-chromium-retry1**
-
-[![theme_chrome-header-layout-07241-zero-WCAG-2-2-AA-violations-chromium-retry1](https://github.com/vkk5880/Sartham/releases/download/e2e-videos-run-12/theme_chrome-header-layout-07241-zero-WCAG-2-2-AA-violations-chromium-retry1.gif)](https://github.com/vkk5880/Sartham/releases/download/e2e-videos-run-12/theme_chrome-header-layout-07241-zero-WCAG-2-2-AA-violations-chromium-retry1.webm)
-
-**theme_chrome-header-layout-090e1-zero-WCAG-2-2-AA-violations-chromium-retry1**
-
-[![theme_chrome-header-layout-090e1-zero-WCAG-2-2-AA-violations-chromium-retry1](https://github.com/vkk5880/Sartham/releases/download/e2e-videos-run-12/theme_chrome-header-layout-090e1-zero-WCAG-2-2-AA-violations-chromium-retry1.gif)](https://github.com/vkk5880/Sartham/releases/download/e2e-videos-run-12/theme_chrome-header-layout-090e1-zero-WCAG-2-2-AA-violations-chromium-retry1.webm)
-
-**theme_chrome-header-layout-315eb-zero-WCAG-2-2-AA-violations-chromium-retry1**
-
-[![theme_chrome-header-layout-315eb-zero-WCAG-2-2-AA-violations-chromium-retry1](https://github.com/vkk5880/Sartham/releases/download/e2e-videos-run-12/theme_chrome-header-layout-315eb-zero-WCAG-2-2-AA-violations-chromium-retry1.gif)](https://github.com/vkk5880/Sartham/releases/download/e2e-videos-run-12/theme_chrome-header-layout-315eb-zero-WCAG-2-2-AA-violations-chromium-retry1.webm)
-
-**theme_chrome-header-layout-337b5-zero-WCAG-2-2-AA-violations-chromium-retry1**
-
-[![theme_chrome-header-layout-337b5-zero-WCAG-2-2-AA-violations-chromium-retry1](https://github.com/vkk5880/Sartham/releases/download/e2e-videos-run-12/theme_chrome-header-layout-337b5-zero-WCAG-2-2-AA-violations-chromium-retry1.gif)](https://github.com/vkk5880/Sartham/releases/download/e2e-videos-run-12/theme_chrome-header-layout-337b5-zero-WCAG-2-2-AA-violations-chromium-retry1.webm)
-
-**theme_chrome-header-layout-45d79-zero-WCAG-2-2-AA-violations-chromium-retry1**
-
-[![theme_chrome-header-layout-45d79-zero-WCAG-2-2-AA-violations-chromium-retry1](https://github.com/vkk5880/Sartham/releases/download/e2e-videos-run-12/theme_chrome-header-layout-45d79-zero-WCAG-2-2-AA-violations-chromium-retry1.gif)](https://github.com/vkk5880/Sartham/releases/download/e2e-videos-run-12/theme_chrome-header-layout-45d79-zero-WCAG-2-2-AA-violations-chromium-retry1.webm)
-
-**theme_chrome-header-layout-8eaa5-zero-WCAG-2-2-AA-violations-chromium-retry1**
-
-[![theme_chrome-header-layout-8eaa5-zero-WCAG-2-2-AA-violations-chromium-retry1](https://github.com/vkk5880/Sartham/releases/download/e2e-videos-run-12/theme_chrome-header-layout-8eaa5-zero-WCAG-2-2-AA-violations-chromium-retry1.gif)](https://github.com/vkk5880/Sartham/releases/download/e2e-videos-run-12/theme_chrome-header-layout-8eaa5-zero-WCAG-2-2-AA-violations-chromium-retry1.webm)
-
-**theme_chrome-header-layout-8eb57-zero-WCAG-2-2-AA-violations-chromium-retry1**
-
-[![theme_chrome-header-layout-8eb57-zero-WCAG-2-2-AA-violations-chromium-retry1](https://github.com/vkk5880/Sartham/releases/download/e2e-videos-run-12/theme_chrome-header-layout-8eb57-zero-WCAG-2-2-AA-violations-chromium-retry1.gif)](https://github.com/vkk5880/Sartham/releases/download/e2e-videos-run-12/theme_chrome-header-layout-8eb57-zero-WCAG-2-2-AA-violations-chromium-retry1.webm)
-
-**theme_chrome-header-layout-baea1-zero-WCAG-2-2-AA-violations-chromium-retry1**
-
-[![theme_chrome-header-layout-baea1-zero-WCAG-2-2-AA-violations-chromium-retry1](https://github.com/vkk5880/Sartham/releases/download/e2e-videos-run-12/theme_chrome-header-layout-baea1-zero-WCAG-2-2-AA-violations-chromium-retry1.gif)](https://github.com/vkk5880/Sartham/releases/download/e2e-videos-run-12/theme_chrome-header-layout-baea1-zero-WCAG-2-2-AA-violations-chromium-retry1.webm)
-
-**theme_chrome-header-layout-db730-zero-WCAG-2-2-AA-violations-chromium-retry1**
-
-[![theme_chrome-header-layout-db730-zero-WCAG-2-2-AA-violations-chromium-retry1](https://github.com/vkk5880/Sartham/releases/download/e2e-videos-run-12/theme_chrome-header-layout-db730-zero-WCAG-2-2-AA-violations-chromium-retry1.gif)](https://github.com/vkk5880/Sartham/releases/download/e2e-videos-run-12/theme_chrome-header-layout-db730-zero-WCAG-2-2-AA-violations-chromium-retry1.webm)
-
-**theme_chrome-mobile-drawer-4f2f2-scape-dismisses-it-at-375px-chromium-retry1**
-
-[![theme_chrome-mobile-drawer-4f2f2-scape-dismisses-it-at-375px-chromium-retry1](https://github.com/vkk5880/Sartham/releases/download/e2e-videos-run-12/theme_chrome-mobile-drawer-4f2f2-scape-dismisses-it-at-375px-chromium-retry1.gif)](https://github.com/vkk5880/Sartham/releases/download/e2e-videos-run-12/theme_chrome-mobile-drawer-4f2f2-scape-dismisses-it-at-375px-chromium-retry1.webm)
-
-**theme_chrome-search-trigge-69086--modal-and-Escape-closes-it-chromium-retry1**
-
-[![theme_chrome-search-trigge-69086--modal-and-Escape-closes-it-chromium-retry1](https://github.com/vkk5880/Sartham/releases/download/e2e-videos-run-12/theme_chrome-search-trigge-69086--modal-and-Escape-closes-it-chromium-retry1.gif)](https://github.com/vkk5880/Sartham/releases/download/e2e-videos-run-12/theme_chrome-search-trigge-69086--modal-and-Escape-closes-it-chromium-retry1.webm)
-
-**theme_chrome-theme-toggle-writes-zero-cookies-chromium-retry1**
-
-[![theme_chrome-theme-toggle-writes-zero-cookies-chromium-retry1](https://github.com/vkk5880/Sartham/releases/download/e2e-videos-run-12/theme_chrome-theme-toggle-writes-zero-cookies-chromium-retry1.gif)](https://github.com/vkk5880/Sartham/releases/download/e2e-videos-run-12/theme_chrome-theme-toggle-writes-zero-cookies-chromium-retry1.webm)
-
-**theme_editorial_templates--065ad-ier-hides-the-body-sentinel-chromium-retry1**
-
-[![theme_editorial_templates--065ad-ier-hides-the-body-sentinel-chromium-retry1](https://github.com/vkk5880/Sartham/releases/download/e2e-videos-run-12/theme_editorial_templates--065ad-ier-hides-the-body-sentinel-chromium-retry1.gif)](https://github.com/vkk5880/Sartham/releases/download/e2e-videos-run-12/theme_editorial_templates--065ad-ier-hides-the-body-sentinel-chromium-retry1.webm)
-
-**theme_editorial_templates--35b99-itorial-free-story-at-768px-chromium-retry1**
-
-[![theme_editorial_templates--35b99-itorial-free-story-at-768px-chromium-retry1](https://github.com/vkk5880/Sartham/releases/download/e2e-videos-run-12/theme_editorial_templates--35b99-itorial-free-story-at-768px-chromium-retry1.gif)](https://github.com/vkk5880/Sartham/releases/download/e2e-videos-run-12/theme_editorial_templates--35b99-itorial-free-story-at-768px-chromium-retry1.webm)
-
-**theme_editorial_templates--37408-critical-issues-on-at-375px-chromium-retry1**
-
-[![theme_editorial_templates--37408-critical-issues-on-at-375px-chromium-retry1](https://github.com/vkk5880/Sartham/releases/download/e2e-videos-run-12/theme_editorial_templates--37408-critical-issues-on-at-375px-chromium-retry1.gif)](https://github.com/vkk5880/Sartham/releases/download/e2e-videos-run-12/theme_editorial_templates--37408-critical-issues-on-at-375px-chromium-retry1.webm)
-
-**theme_editorial_templates--4027a-ier-hides-the-body-sentinel-chromium-retry1**
-
-[![theme_editorial_templates--4027a-ier-hides-the-body-sentinel-chromium-retry1](https://github.com/vkk5880/Sartham/releases/download/e2e-videos-run-12/theme_editorial_templates--4027a-ier-hides-the-body-sentinel-chromium-retry1.gif)](https://github.com/vkk5880/Sartham/releases/download/e2e-videos-run-12/theme_editorial_templates--4027a-ier-hides-the-body-sentinel-chromium-retry1.webm)
-
-**theme_editorial_templates--59fe4-critical-issues-on-at-768px-chromium-retry1**
-
-[![theme_editorial_templates--59fe4-critical-issues-on-at-768px-chromium-retry1](https://github.com/vkk5880/Sartham/releases/download/e2e-videos-run-12/theme_editorial_templates--59fe4-critical-issues-on-at-768px-chromium-retry1.gif)](https://github.com/vkk5880/Sartham/releases/download/e2e-videos-run-12/theme_editorial_templates--59fe4-critical-issues-on-at-768px-chromium-retry1.webm)
-
-**theme_editorial_templates--5d1e1-ier-hides-the-body-sentinel-chromium-retry1**
-
-[![theme_editorial_templates--5d1e1-ier-hides-the-body-sentinel-chromium-retry1](https://github.com/vkk5880/Sartham/releases/download/e2e-videos-run-12/theme_editorial_templates--5d1e1-ier-hides-the-body-sentinel-chromium-retry1.gif)](https://github.com/vkk5880/Sartham/releases/download/e2e-videos-run-12/theme_editorial_templates--5d1e1-ier-hides-the-body-sentinel-chromium-retry1.webm)
-
-**theme_editorial_templates--7200b-itorial-free-story-at-375px-chromium-retry1**
-
-[![theme_editorial_templates--7200b-itorial-free-story-at-375px-chromium-retry1](https://github.com/vkk5880/Sartham/releases/download/e2e-videos-run-12/theme_editorial_templates--7200b-itorial-free-story-at-375px-chromium-retry1.gif)](https://github.com/vkk5880/Sartham/releases/download/e2e-videos-run-12/theme_editorial_templates--7200b-itorial-free-story-at-375px-chromium-retry1.webm)
-
-**theme_editorial_templates--b5d7d-torial-free-story-at-1280px-chromium-retry1**
-
-[![theme_editorial_templates--b5d7d-torial-free-story-at-1280px-chromium-retry1](https://github.com/vkk5880/Sartham/releases/download/e2e-videos-run-12/theme_editorial_templates--b5d7d-torial-free-story-at-1280px-chromium-retry1.gif)](https://github.com/vkk5880/Sartham/releases/download/e2e-videos-run-12/theme_editorial_templates--b5d7d-torial-free-story-at-1280px-chromium-retry1.webm)
-
-**theme_editorial_templates--bf870--grid-and-list-feed-layouts-chromium-retry1**
-
-[![theme_editorial_templates--bf870--grid-and-list-feed-layouts-chromium-retry1](https://github.com/vkk5880/Sartham/releases/download/e2e-videos-run-12/theme_editorial_templates--bf870--grid-and-list-feed-layouts-chromium-retry1.gif)](https://github.com/vkk5880/Sartham/releases/download/e2e-videos-run-12/theme_editorial_templates--bf870--grid-and-list-feed-layouts-chromium-retry1.webm)
-
-**theme_editorial_templates--e8ed8-and-warm-SSR-is-under-30-ms-chromium-retry1**
-
-[![theme_editorial_templates--e8ed8-and-warm-SSR-is-under-30-ms-chromium-retry1](https://github.com/vkk5880/Sartham/releases/download/e2e-videos-run-12/theme_editorial_templates--e8ed8-and-warm-SSR-is-under-30-ms-chromium-retry1.gif)](https://github.com/vkk5880/Sartham/releases/download/e2e-videos-run-12/theme_editorial_templates--e8ed8-and-warm-SSR-is-under-30-ms-chromium-retry1.webm)
-
-**theme_editorial_templates--fdb76-ritical-issues-on-at-1280px-chromium-retry1**
-
-[![theme_editorial_templates--fdb76-ritical-issues-on-at-1280px-chromium-retry1](https://github.com/vkk5880/Sartham/releases/download/e2e-videos-run-12/theme_editorial_templates--fdb76-ritical-issues-on-at-1280px-chromium-retry1.gif)](https://github.com/vkk5880/Sartham/releases/download/e2e-videos-run-12/theme_editorial_templates--fdb76-ritical-issues-on-at-1280px-chromium-retry1.webm)
-
+Latest recordings: release [`e2e-videos-run-9`](https://github.com/vkk5880/Sartham/releases/tag/e2e-videos-run-9). [Watch all recordings in one video](https://github.com/vkk5880/Sartham/releases/download/e2e-videos-run-9/all-recordings.webm).
 <!-- e2e-videos:end -->
 
 ---
@@ -1008,23 +893,69 @@ The full, locked monorepo layout. Also kept in [directory-blueprint.md](director
 
 ## How it was built with Kiro
 
-The project followed a specification-driven workflow: architecture plans, API contracts and milestone dependencies first, then Kiro requirements, designs and implementation tasks, parallel development, integration, tests and reviews, and a container release.
+Sartham was built with Kiro as the primary AI engineering partner, not as a code-completion tool.
+
+| | |
+|---|---|
+| **Our contribution** | We identified the real-world problems, researched the technologies, designed the system architecture, defined feature requirements, set the security boundaries and wrote detailed implementation plans. |
+| **Kiro's contribution** | Kiro turned that vision into working software: implementation, testing, debugging, integration, and many of the technical problems found along the way. |
+
+Our rule: **humans define the vision, architecture and engineering boundaries; Kiro turns them into working software.**
+
+### The Kiro capabilities we used
+
+| Capability | How we used it | Where to see it |
+|---|---|---|
+| **Specs** | Each of the 17 planned milestones became a spec with requirements, a technical design and implementation tasks, plus one follow-up spec for audit fixes and wiring. | [`/.kiro/specs`](.kiro/specs) |
+| **Steering** | Persistent project context: architecture and locked directory structure, coding standards, security constraints, version pins, testing and benchmark policy, Git workflow, path rules. | [`/.kiro/steering`](.kiro/steering) |
+| **Agentic development** | Complex features across Go, TypeScript, React, Next.js, Payload, WebAssembly and two database engines. | [`/apps`](apps) · [`/packages`](packages) |
+| **Parallel agent execution** | Milestones were split into independent, contract-driven tasks. Each ran in its own Git worktree on a `wt/<task-id>` branch and was merged with `--no-ff`. | `git log --merges` |
+| **Testing and debugging** | Test-first tasks, quick tests per task, batch verification gates, and fix specs for inconsistencies the reviews found. | [`/.kiro/specs/audit-fixes-wiring`](.kiro/specs/audit-fixes-wiring) |
+
+### By the numbers
+
+These figures are counted from this repository.
+
+| Measure | Count |
+|---|---:|
+| Kiro specs (17 milestones plus 1 audit-fix spec) | 18 |
+| Steering documents | 12 |
+| Spec task checklist items | 463 |
+| Items checked off | 449 |
+| Commits on `main` | 971 |
+| Parallel task branches merged (`Merge wt/...`) | 119 |
+
+The 14 unchecked items are still open. Most of them are in the V2-M8 performance spec, which has 14 of 24 items done.
+
+### What Kiro helped implement
+
+The LiveSlots engine, intelligent gateway routing, the sandboxed plugin runtime, the three-door dynamic extension architecture, autonomous AI workflows with rollback, WordPress migration, live restore with dual-pool deployment, DuckDB telemetry and the deployment infrastructure.
+
+### Workflow
 
 ```mermaid
 flowchart LR
     A[Vision and Planning] --> B[Kiro Requirements]
     B --> C[Technical Design]
     C --> D[Implementation Tasks]
-    D --> E[Parallel Development]
-    E --> F[Integration]
+    D --> E[Parallel Worktrees]
+    E --> F[Merge and Batch Gate]
     F --> G[Tests and Reviews]
     G --> H[Container Release]
     G -->|Issues found| C
 ```
 
-Seventeen milestones cover V1 (foundation, CMS, modules, dynamic schemas, infrastructure, setup) and V2 (plugins, AI, migration, operations, distribution, analytics, commerce, optimization). Steering documents hold the architecture rules, coding standards, testing expectations and benchmark policy.
+### Milestones
 
-[Specs](.kiro/specs) · [Steering](.kiro/steering) · Built for **KiroWeen**.
+| Version | Specs |
+|---|---|
+| V1 | [Foundation](.kiro/specs/v1-m1-foundation) · [Base](.kiro/specs/v1-m2a-base) · [Admin](.kiro/specs/v1-m2b-admin) · [Theme host](.kiro/specs/v1-m2c-host) · [Frontend](.kiro/specs/v1-m2d-frontend) · [Core modules](.kiro/specs/v1-m3-core-modules) · [Dynamic schemas](.kiro/specs/v1-m4-dynamic-schemas) · [M5](.kiro/specs/v1-m5) · [Setup wizard](.kiro/specs/v1-m6-setup-wizard) |
+| V2 | [Plugin runtime](.kiro/specs/v2-m1-plugin-runtime) · [AI workflows](.kiro/specs/v2-m2-ai-workflows) · [WordPress migrator](.kiro/specs/v2-m3-wp-migrator) · [Live restore and dual pool](.kiro/specs/v2-m4-live-restore-dual-pool) · [CI and runtime appliance](.kiro/specs/v2-m5-ci-runtime-appliance) · [DuckDB telemetry](.kiro/specs/v2-m6-duckdb-telemetry) · [Visibility, commerce, locales](.kiro/specs/v2-m7-visibility-commerce-locales) · [Performance](.kiro/specs/v2-m8-perf-optimization) |
+| Follow-up | [Audit fixes and wiring](.kiro/specs/audit-fixes-wiring) |
+
+Sartham shows that spec-driven AI development can deliver a whole interconnected platform, not just an isolated feature or prototype.
+
+All Kiro specifications and steering documents are public: **[github.com/vkk5880/Sartham/tree/main/.kiro](https://github.com/vkk5880/Sartham/tree/main/.kiro)**. Built for **KiroWeen**.
 
 ---
 
