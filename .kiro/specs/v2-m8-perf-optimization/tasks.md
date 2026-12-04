@@ -133,3 +133,16 @@ Remaining for GitHub Actions:
 - Payload `defaultDepth: 1`: changes `/api/*` response shape.
 - Indexing the Lexical post body in FTS: requires a plain-text column or extraction step (schema change).
 - Loosening gateway cookie classification for third-party analytics cookies: kept fail-closed.
+
+## Future features (backlog, not scheduled)
+
+Recorded after all V1 and V2 milestones were implemented. Each needs a user decision before it becomes a task. Current focus is fixing implemented work.
+
+- [ ] F1. Private-site setting: add `visibility.privateSite` to `SiteSettings` so the `/api/search` 403 path can trigger (today it is unreachable).
+- [ ] F2. `Posts.defaultPopulate` and Payload `defaultDepth: 1`: fewer queries, but changes populated relationship and `/api/*` response shapes.
+- [ ] F3. `Posts.versions.maxPerDoc: 15`: bounds version tables, but deletes older history that AI undo and review use.
+- [ ] F4. `Users` worker-local session cache: needs a cross-worker revocation signal first, otherwise logout leaves a short window on other workers.
+- [ ] F5. Full-text search on the Lexical post body: needs a plain-text column or extraction step (schema change).
+- [ ] F6. `/benchmarks/` suite (task 8.5.1): the folder is in the blueprint but not in the repo; numbers run only through the manual `benchmarks` workflow.
+- [ ] F7. Live `docker run` smoke tests (`RUN_DOCKER_RUN=1`) on a real Docker host, and optionally trimming the runtime image size.
+- [ ] F8. Release artifact hosting: set the `ARTIFACT_BASE_URL` and `ARTIFACT_UPLOAD_URL` repo variables used by the `Build Release` workflow.
