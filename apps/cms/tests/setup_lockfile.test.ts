@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  resetInstalledLockCacheForTests,
   SetupAlreadyInstalledError,
   SetupInProgressError,
   SetupLockfileError,
@@ -119,6 +120,7 @@ describe('.installed marker', () => {
     expect(await repairInstalledLockfile(metadata)).toEqual({ repaired: false });
 
     fs.writeFileSync(getInstalledLockPath(), 'garbage', { mode: 0o644 });
+    resetInstalledLockCacheForTests(); // the marker is changed behind the in-memory latch
     expect(await repairInstalledLockfile(metadata)).toEqual({ repaired: true });
     expect(await readInstalledMetadata()).toEqual(metadata);
     if (process.platform !== 'win32') {

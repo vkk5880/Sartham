@@ -94,8 +94,9 @@ describe('/api/setup before install', () => {
   });
 
   it('GET fails closed with 503 on a corrupt marker', async () => {
-    const { getInstalledLockPath } = await import('@/lib/setup/lockfile');
+    const { getInstalledLockPath, resetInstalledLockCacheForTests } = await import('@/lib/setup/lockfile');
     fs.writeFileSync(getInstalledLockPath(), '{corrupt');
+    resetInstalledLockCacheForTests(); // the marker is changed behind the in-memory latch
     try {
       const { res } = await call(() => route.GET(get()));
       expect(res.status).toBe(503);
@@ -103,6 +104,7 @@ describe('/api/setup before install', () => {
       expect(postRes.status).toBe(503);
     } finally {
       fs.rmSync(getInstalledLockPath());
+      resetInstalledLockCacheForTests();
     }
   });
 

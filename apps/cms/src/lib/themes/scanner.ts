@@ -36,6 +36,19 @@ function warn(message: string, error?: unknown): void {
   console.warn(`[THEME SCANNER] ${message}${detail}`);
 }
 
+/** Parsed runtime manifests keyed by manifest path. Reused while the file content is byte-identical. */
+const localManifestMemo = new Map<string, { raw: string; manifest: ParsedThemeManifest }>();
+/** Parsed built-in manifests keyed by the registered object. */
+const builtInParseMemo = new WeakMap<object, ParsedThemeManifest | null>();
+
+function parseLocalManifestMemoized(manifestPath: string, raw: string): ParsedThemeManifest {
+  const hit = localManifestMemo.get(manifestPath);
+  if (hit && hit.raw === raw) return hit.manifest;
+  const manifest = parseThemeManifestJson(raw);
+  localManifestMemo.set(manifestPath, { raw, manifest });
+  return manifest;
+}
+
 function scanLocal(): DiscoveredTheme[] {
   const root = getRuntimeThemesDir();
   let entries: fs.Dirent[];
@@ -53,7 +66,7 @@ function scanLocal(): DiscoveredTheme[] {
       continue;
     }
     try {
-      const manifest = parseThemeManifestJson(fs.readFileSync(manifestPath, 'utf8'));
+      const manifest = parseLocalManifestMemoized(manifestPath, fs.readFileSync(manifestPath, 'utf8'));
       if (manifest.slug !== entry.name) {
         warn(`Skipping "${entry.name}": manifest slug "${manifest.slug}" does not match directory`);
         continue;
@@ -142,12 +155,17 @@ async function scanRemote(rawUrl: string): Promise<DiscoveredTheme[]> {
 export async function scanInstalledThemes(options: ScanInstalledThemesOptions = {}): Promise<DiscoveredTheme[]> {
   const result = new Map<string, DiscoveredTheme>();
   for (const raw of options.builtInManifests ?? BUILT_IN_THEME_MANIFESTS) {
-    const parsed = ThemeManifestSchema.safeParse(raw);
-    if (!parsed.success) {
+    let parsedManifest = builtInParseMemo.get(raw);
+    if (parsedManifest === undefined) {
+      const parsed = ThemeManifestSchema.safeParse(raw);
+      parsedManifest = parsed.success ? parsed.data : null;
+      builtInParseMemo.set(raw, parsedManifest);
+    }
+    if (!parsedManifest) {
       warn('Skipping invalid built-in manifest');
       continue;
     }
-    result.set(parsed.data.slug, { slug: parsed.data.slug, zone: 'builtin', manifest: parsed.data });
+    result.set(parsedManifest.slug, { slug: parsedManifest.slug, zone: 'builtin', manifest: parsedManifest });
   }
 
   const remoteUrl = options.r2IndexUrl ?? (process.env.STORAGE_DRIVER === 'r2' ? process.env.R2_THEME_INDEX_URL : undefined);

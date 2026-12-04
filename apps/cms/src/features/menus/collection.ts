@@ -12,6 +12,7 @@ import type {
 } from 'payload';
 import { FooterGlobalSchema, HeaderGlobalSchema, NavigationMenuSchema } from '@sartham/sdk/features/menus';
 import { isAdmin, isEditorOrAdmin, isPublic } from '@/lib/auth/access';
+import { invalidateFrontendCacheForChange } from '@/lib/cache/frontendMemoryCache';
 import { schedulePostCommitPurge } from '@/lib/cache/purge';
 
 type Rec = Record<string, unknown>;
@@ -122,11 +123,13 @@ export const validateNavigationMenuBeforeValidate: CollectionBeforeValidateHook 
 };
 
 export const purgeMenusAfterChange: CollectionAfterChangeHook = ({ doc, req }) => {
+  invalidateFrontendCacheForChange('collection:navigation-menus');
   schedulePostCommitPurge({ req, mode: 'version_bump', reason: 'navigation menu changed', actorId: actorOf(req) });
   return doc;
 };
 
 export const purgeMenusAfterDelete: CollectionAfterDeleteHook = ({ doc, req }) => {
+  invalidateFrontendCacheForChange('collection:navigation-menus');
   schedulePostCommitPurge({ req, mode: 'version_bump', reason: 'navigation menu deleted', actorId: actorOf(req) });
   return doc;
 };
@@ -156,6 +159,7 @@ export const NavigationMenus: CollectionConfig = {
 const purgeGlobalAfterChange =
   (reason: string): GlobalAfterChangeHook =>
   ({ doc, req }) => {
+    invalidateFrontendCacheForChange(reason.startsWith('footer') ? 'global:footer' : 'global:header');
     schedulePostCommitPurge({ req, mode: 'version_bump', reason, actorId: actorOf(req) });
     return doc;
   };

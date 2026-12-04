@@ -1,3 +1,4 @@
+import { cache } from 'react'
 import Link from 'next/link'
 import type { Metadata } from 'next'
 import { unstable_noStore } from 'next/cache'
@@ -78,14 +79,15 @@ function resolveOrigin(settingsUrl: unknown): string {
   return DEV_ORIGIN
 }
 
-async function readSiteSettings(payload: PayloadInstance): Promise<Rec> {
+// Per-request memo: generateMetadata and the page share one site-settings read.
+const readSiteSettings = cache(async (payload: PayloadInstance): Promise<Rec> => {
   try {
     const raw = await asLike(payload).findGlobal({ slug: 'site-settings', depth: 0, draft: false, overrideAccess: false })
     return isRec(raw) ? raw : {}
   } catch {
     return {}
   }
-}
+})
 
 /** Fails closed: any error yields `unavailable`, never `fresh`. */
 async function detectFirstBootSetupState(payload: PayloadInstance): Promise<SetupState> {
@@ -122,6 +124,7 @@ export async function generateMetadata(): Promise<Metadata> {
         where: { and: [{ slug: { equals: 'home' } }, { _status: { equals: 'published' } }] },
         depth: 0,
         limit: 1,
+        pagination: false,
         select: { id: true, title: true, slug: true, updatedAt: true, meta: true },
         draft: false,
         overrideAccess: false,
@@ -182,6 +185,7 @@ export default async function HomePage(_props?: HomePageProps) {
       overrideAccess: false,
       sort: '-publishedAt',
       limit: POSTS_LIMIT,
+      pagination: false,
       depth: 0,
       select: POST_SELECT,
     })
