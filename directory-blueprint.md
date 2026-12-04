@@ -60,7 +60,7 @@
 │   │   │   │   │   ├── api/mcp/route.ts     # Streamable HTTP MCP Gateway (6-stage rule gate + 423 locks)
 │   │   │   │   │   ├── api/migrator/        # upload/route.ts, jobs/route.ts, jobs/[id]/events/route.ts (cross-worker SSE)
 │   │   │   │   │   └── api/admin/           # create-puck-page, command-search, purge-cache, quick-draft
-│   │   │   │   │       ├── ai/{models/route.ts,undo/route.ts} # SSRF-guarded model discovery & superadmin < 5 s AI batch undo/review API
+│   │   │   │   │       ├── ai/{models/route.ts,undo/route.ts,batch/route.ts} # SSRF-guarded model discovery, superadmin < 5 s AI batch undo/review API & superadmin Mastra `ai_batch` enqueue/list API
 │   │   │   │   │       ├── plugins/{consent/route.ts,[pluginId]/rpc/route.ts} # Plugin consent API & Door 3 RPC executor
 │   │   │   │   │       ├── schemas/publish/route.ts         # Staged schema DDL + metadata publication endpoint
 │   │   │   │   │       └── backups/{route.ts,archive/route.ts,restore/route.ts} # Admin backup trigger, list, archive download & live 1-click restore
@@ -69,6 +69,7 @@
 │   │   │   │   │   ├── ext/[...slug]/route.ts      # Catch-All Door 2 (Dynamic Schemas & Plugins)
 │   │   │   │   │   ├── forms/submit/route.ts       # Hardened CSRF + honeypot form submission endpoint
 │   │   │   │   │   ├── health/route.ts             # Go Supervisor readiness & liveness probe
+│   │   │   │   │   ├── internal/deploy/revision/route.ts # HMAC-protected Coalescing Revision Queue trigger & snapshot
 │   │   │   │   │   ├── internal/quiesce/route.ts   # HMAC-protected graceful writer drain
 │   │   │   │   │   ├── live-query/route.ts         # Authenticated :auth LiveSlot endpoint
 │   │   │   │   │   ├── live-slots/route.ts         # Local dev fallback for batched LiveSlot reads
@@ -107,7 +108,7 @@
 │   │   │   │   │   ├── mobileDrawer.tsx     # Base UI Sheet mobile menu drawer
 │   │   │   │   │   ├── client.ts            # R041 browser-safe client barrel
 │   │   │   │   │   └── index.ts             # Server-only feature barrel
-│   │   │   │   ├── seo/                     # Dual-Mode SEO (On-Save static + On-Request dynamic hooks, sitemaps)
+│   │   │   │   ├── seo/                     # Dual-Mode SEO (On-Save static + On-Request dynamic hooks, sitemaps, serverUrl.ts base-URL env fallback)
 │   │   │   │   ├── forms/                   # Visual form builder, CSRF, honeypot & email notifications:
 │   │   │   │   │   ├── plugin.ts            # @payloadcms/plugin-form-builder wrapper & multiselect block
 │   │   │   │   │   ├── honeypot.ts          # Honeypot bot trap helpers
@@ -138,7 +139,7 @@
 │   │   │   │   └── index.ts                 # StatsBand, LogoCloud, FAQAccordion, ContactForm, CollectionQuery)
 │   │   │   ├── components/                  # UI primitives, admin shell, host presenters & client islands:
 │   │   │   │   ├── ui/                      # SHARED pure shadcn/ui Base UI primitives (ZERO @payloadcms/* imports)
-│   │   │   │   ├── ai/                      # ADMIN-ONLY AI controls (DynamicModelDropdown.tsx, UndoBatchCard.tsx)
+│   │   │   │   ├── ai/                      # ADMIN-ONLY AI controls (DynamicModelDropdown.tsx, DynamicModelDropdownField.tsx, AiBatchTriggerCard.tsx, UndoBatchCard.tsx)
 │   │   │   │   ├── ai-elements/             # ADMIN-ONLY Base UI AI primitives (chat, prompt-input, reasoning, tool, checkpoint, confirmation, trace)
 │   │   │   │   ├── kibo/                    # ADMIN-ONLY Kibo UI upload primitives (Dropzone.tsx)
 │   │   │   │   ├── admin-shell/             # ADMIN-ONLY WP-familiar shell (AdminSidebar{,Client}, TopUtilityBar{,Client}, RowQuickActions{,Client}, AdminSkinSwitcher, AdminGraphics, CommandPalette, DashboardView, PurgeCacheButton, QuickDraftCard, SiteHealthCard, AdminFrontendDock, PluginSandboxFrame)
@@ -183,13 +184,14 @@
 │   │   │   │   ├── worker.ts                # Worker identity & RAM/CPU auto-sizing helpers
 │   │   │   │   ├── cms-mode.ts              # CMS_MODE flags & isSystemRoute exemptions
 │   │   │   │   ├── ai/                      # providers.ts (BYOK AES-256-GCM + SSRF discovery), documentLocks.ts (423), ruleGate.ts (6-stage MCP gate), rollback.ts (< 5 s aiBatchId undo)
-│   │   │   │   ├── auth/access.ts           # Stateless RBAC helpers (isAdmin, isEditorOrAdmin, extractUserRoles)
+│   │   │   │   ├── auth/                    # access.ts (Stateless RBAC helpers) & sessionCache.ts (10 s worker-local session verify cache)
 │   │   │   │   ├── cache/                   # purge.ts (signed v1 HMAC gateway purge client) & frontendMemoryCache.ts (worker SWR global/menu cache)
 │   │   │   │   ├── jobs/{runner,lease}.ts   # Fenced job runner & SQLite/Postgres lease fencing
 │   │   │   │   ├── admin/                   # requireAdminRole, renderAdminCustomView, guardCustomAdminView, capabilities, navConfig, editorLinks, duplicateSlugHook, telemetryClient, pluginRpcBridge, pluginSandboxDoc
-│   │   │   │   ├── deploy/                  # coalescingQueue.ts (Scenario 7 single-active-build revision queue)
-│   │   │   │   ├── plugins/                 # consentGate.ts, trustedLoader.ts, dryRun.ts, paths.ts (2-runtime dispatcher & dry-run isolate)
+│   │   │   │   ├── deploy/                  # coalescingQueue.ts (Scenario 7 single-active-build revision queue) & revisionQueue.ts (process-wide queue + webhook build adapter)
+│   │   │   │   ├── plugins/                 # consentGate.ts, trustedLoader.ts, dryRun.ts, paths.ts (2-runtime dispatcher & dry-run isolate) & bootPlugins.ts (boot-time trusted plugin loader)
 │   │   │   │   ├── redirects/
+│   │   │   │   │   ├── normalizePath.ts     # Dependency-free redirect `from` path normalizer
 │   │   │   │   │   └── resolveRedirect.ts   # Live 301/302 redirect lookup & performConfiguredRedirectIfFound helper
 │   │   │   │   ├── themes/                  # tokenCompiler, fontLoader, presets, paths, scanner, registry, editorialMapper
 │   │   │   │   ├── seo/                     # Pure static Schema.org jsonLd.ts & metadata.ts
@@ -227,9 +229,10 @@
 │   │   │   ├── mastra/                      # Apache-2.0 @mastra/core@1.86.0 autonomous AI runtime & leased workflows (v2w4):
 │   │   │   │   ├── index.ts                 # SSRF-guarded fetch, Mastra runtime factory & Jobs lease runner
 │   │   │   │   ├── llmClient.ts             # Real BYOK LLM invocation client with deterministic offline fallback
+│   │   │   │   ├── aiBatchJob.ts            # 'ai_batch' Jobs handler running the Mastra workflows
 │   │   │   │   ├── mastra.test.ts           # Autonomous DAG, quiesce checkpoint & approval staging unit suite
 │   │   │   │   └── workflows/               # wpLexicalCleaner.ts, seoNewsroom.ts, aiLiveDesigner.ts
-│   │   │   ├── hooks/                       # purgeGateway.ts (HMAC O(1) version bump) & duplicateSlug.ts
+│   │   │   ├── hooks/                       # purgeGateway.ts (HMAC O(1) version bump), duplicateSlug.ts & pluginDispatch.ts (plugin afterChange/afterDelete dispatch)
 │   │   │   ├── proxy.ts                     # CMS_MODE gating, per-plane CSP, CSRF & visual auth/draft rewrite -> (frontend-preview)
 │   │   │   ├── payload.config.ts            # Central Payload 3.94.2 configuration
 │   │   │   └── payload-types.ts             # Generated Payload TypeScript collection & global contracts
@@ -249,10 +252,10 @@
 │       │   ├── config/                      # Typed env/CLI config loader & disk/RAM settings
 │       │   ├── gateway/                     # app.go — Composable router, deferredSQLiteReader, barrier/deploy wiring & 4-phase shutdown
 │       │   ├── barrier/                     # barrier.go — Bounded Write-Hold Barrier (<= 2 MiB, <= 500 FIFO queue) & worker quiesce coordinator
-│       │   ├── proxy/                       # Upstream reverse proxy, /_themes/*, /_plugins/*, balancer & signed purge
+│       │   ├── proxy/                       # Upstream reverse proxy, /_themes/*, /_plugins/*, balancer, signed purge & certstorage_valkey.go (distributed certmagic storage)
 │       │   ├── cache/                       # L1 otter/v2 RAM (<1ms) + L2 NVMe/Valkey + route_tree.go + SWR + Auth Bypass
 │       │   ├── singleflight/                # 10,000:1 thundering herd collision reducer & dynamic micro-TTL
-│       │   ├── hydrator/                    # Hybrid LiveSlot edge hydrator (HTML + API) & custom_resolvers.go
+│       │   ├── hydrator/                    # Hybrid LiveSlot edge hydrator (HTML + API), custom_resolvers.go & capture.go (per-request telemetry capture)
 │       │   ├── supervisor/                  # Worker pool manager, disk guard, manifest.go, deployer.go, supervisor.go (<1ms Dual-Pool swap) & rollback.go (60s auto-rollback)
 │       │   ├── telemetry/                   # W3C OTel traceparent, Prometheus /internal/metrics & parquet_sink.go (non-blocking X-Gateway-HMAC batch emitter)
 │       │   └── egress/                      # Post-DNS SSRF firewall (blocks RFC1918 & 169.254.169.254)
