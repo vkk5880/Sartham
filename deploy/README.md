@@ -37,3 +37,7 @@ The gateway serves this route on its loopback internal address only. `GATEWAY_DE
 ## Other files
 
 `litestream.yml`, `Dockerfile.runtime`, `entrypoint.sh`, `docker-compose.vps.yml`, `docker-compose.cloud.yml`, `ecosystem.config.cjs`, `systemd/cms.service`, `build-standalone.sh` and `build-standalone.ps1` live in this directory. See each file for details.
+
+## Analytics daemon
+
+The analytics daemon is the only writer of `$CMS_DATA_DIR/telemetry` (Parquet shards); the gateway and the CMS never write there. It is off by default. Enable it with `docker compose --profile analytics up -d` and set `ANALYTICS_INTERNAL_URL=http://analytics:4010` for the gateway (empty or unset disables the telemetry sink). The service listens on port 4010 on the internal network only, needs `GATEWAY_HMAC_SECRET` and `INTERNAL_HMAC_SECRET`, mounts only the telemetry subdirectory read-write, and has a Compose health check. `analytics --telemetry-dir ...` still runs the V1 CLI report.

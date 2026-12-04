@@ -383,11 +383,11 @@ describe('entrypoint.sh (behavior with stubs)', () => {
     assert.deepEqual(sb.logLines(), [])
   })
 
-  it('analytics mode passes arguments, with a default telemetry directory', () => {
+  it('analytics mode runs the daemon by default and passes explicit arguments through', () => {
     const sb = makeSandbox()
     assert.equal(runEntrypoint(sb, ['analytics']).status, 0)
     assert.equal(runEntrypoint(sb, ['analytics', '--top-routes-limit', '5']).status, 0)
-    assert.deepEqual(sb.logLines(), ['analytics --telemetry-dir /data/telemetry', 'analytics --top-routes-limit 5'])
+    assert.deepEqual(sb.logLines(), ['analytics --serve --telemetry-dir /data/telemetry', 'analytics --top-routes-limit 5'])
   })
 
   it('passes any other command through with exec', () => {
