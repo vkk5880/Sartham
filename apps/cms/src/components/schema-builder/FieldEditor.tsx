@@ -38,6 +38,7 @@ export const FIELD_PALETTE_ITEMS: readonly FieldPaletteItem[] = [
 
 const UNIQUE_TYPES: ReadonlySet<string> = new Set(['text', 'number', 'date', 'select', 'radio'])
 const OPTION_TYPES: ReadonlySet<string> = new Set(['select', 'radio', 'checkboxGroup'])
+const NON_LOCALIZABLE_TYPES: ReadonlySet<string> = new Set(['relationship', 'upload'])
 const MEDIA_PRESETS = ['image', 'document', 'video', 'any'] as const
 
 type UiField = Omit<CustomFieldDefinition, 'fields'> & { _uiKey: string; fields?: UiField[] }
@@ -75,6 +76,7 @@ function stripKeys(fields: readonly UiField[]): CustomFieldDefinition[] {
     const { _uiKey: _ignored, fields: children, ...rest } = field
     const out: CustomFieldDefinition = { ...rest }
     if (children) out.fields = stripKeys(children)
+    if (out.localized === undefined) delete out.localized
     return out
   })
 }
@@ -98,12 +100,14 @@ export interface FieldEditorProps {
   fields: readonly CustomFieldDefinition[]
   onChange: (fields: CustomFieldDefinition[]) => void
   storageEngine?: string
+  /** Shows the Localized switch. Off by default so V1 schemas see no locale UI. */
+  allowLocalized?: boolean
   availableSchemaSlugs?: readonly string[]
   /** Validation render slot mounted inside the inspector (ValidationRules). */
   renderValidation?: (field: CustomFieldDefinition, update: (patch: Partial<CustomFieldDefinition>) => void) => React.ReactNode
 }
 
-export function FieldEditor({ fields, onChange, storageEngine = 'jsonb', availableSchemaSlugs = [], renderValidation }: FieldEditorProps) {
+export function FieldEditor({ fields, onChange, storageEngine = 'jsonb', allowLocalized = false, availableSchemaSlugs = [], renderValidation }: FieldEditorProps) {
   const [items, setItems] = React.useState<UiField[]>(() => withKeys(fields))
   const [selectedKey, setSelectedKey] = React.useState<string | null>(null)
   const [draftName, setDraftName] = React.useState('')
@@ -194,6 +198,7 @@ export function FieldEditor({ fields, onChange, storageEngine = 'jsonb', availab
       mediaPreset: fresh.mediaPreset,
       fields: fresh.fields,
       hasMany: undefined,
+      localized: NON_LOCALIZABLE_TYPES.has(type) ? undefined : selected.localized,
       validation: Object.keys(validation).length > 0 ? validation : undefined,
     })
   }
@@ -321,6 +326,21 @@ export function FieldEditor({ fields, onChange, storageEngine = 'jsonb', availab
                 Required
                 <Switch aria-label="Required" checked={selected.required === true} onCheckedChange={(v) => update(selected._uiKey, { required: v || undefined })} />
               </label>
+
+              {allowLocalized || selected.localized === true ? (
+              <div className="flex flex-col gap-1">
+                <label className="flex items-center justify-between gap-2 text-sm">
+                  Localized
+                  <Switch
+                    aria-label="Localized"
+                    disabled={NON_LOCALIZABLE_TYPES.has(selected.type)}
+                    checked={selected.localized === true}
+                    onCheckedChange={(v) => update(selected._uiKey, { localized: v ? true : undefined })}
+                  />
+                </label>
+                {NON_LOCALIZABLE_TYPES.has(selected.type) ? <p className="text-xs text-muted-foreground">Relationship and upload fields cannot be localized.</p> : null}
+              </div>
+              ) : null}
 
               <label className="flex items-center justify-between gap-2 text-sm">
                 Expose in Public LiveSlots

@@ -1,7 +1,7 @@
 'use client'
 
 import * as React from 'react'
-import type { CustomFieldDefinition } from '@sartham/sdk/schemas/customEntryContracts'
+import { resolveSchemaLocaleConfig, type CustomFieldDefinition } from '@sartham/sdk/schemas/customEntryContracts'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -34,6 +34,8 @@ export interface DynamicEntryManagerSchema {
   storageEngine: string
   fields: CustomFieldDefinition[]
   puckTemplateSlug?: string | null
+  defaultLocale?: string
+  supportedLocales?: string[]
 }
 
 export interface DynamicEntryManagerProps {
@@ -42,6 +44,7 @@ export interface DynamicEntryManagerProps {
   apiBase?: string
   pageSize?: number
   fetchImpl?: typeof fetch
+  initialLocale?: string
 }
 
 const controls = new Map<string, DynamicFieldControl>()
@@ -241,7 +244,7 @@ function entryLink(schema: DynamicEntryManagerSchema, entry: DynamicEntry): Reac
   return null
 }
 
-export function DynamicEntryManager({ schema, initialEntries, apiBase = '/api/ext', pageSize = 10, fetchImpl }: DynamicEntryManagerProps) {
+export function DynamicEntryManager({ schema, initialEntries, apiBase = '/api/ext', pageSize = 10, fetchImpl, initialLocale }: DynamicEntryManagerProps) {
   const doFetch = fetchImpl ?? ((input: RequestInfo | URL, init?: RequestInit) => fetch(input, init))
   const [entries, setEntries] = React.useState<DynamicEntry[]>(initialEntries)
   const [search, setSearch] = React.useState('')
@@ -253,6 +256,10 @@ export function DynamicEntryManager({ schema, initialEntries, apiBase = '/api/ex
   const [announcement, setAnnouncement] = React.useState('')
   const [busy, setBusy] = React.useState(false)
   const ids = React.useId()
+  const { defaultLocale, supportedLocales, isMultiLocale } = resolveSchemaLocaleConfig(schema as Parameters<typeof resolveSchemaLocaleConfig>[0])
+  const [locale, setLocale] = React.useState<string>(initialLocale && supportedLocales.includes(initialLocale) ? initialLocale : defaultLocale)
+  const dirty = React.useRef<Set<string>>(new Set())
+  const isDefaultLocale = locale === defaultLocale
   const base = `${apiBase}/${encodeURIComponent(schema.slug)}`
 
   const filtered = entries.filter((e) => {
@@ -266,13 +273,23 @@ export function DynamicEntryManager({ schema, initialEntries, apiBase = '/api/ex
   const visible = filtered.slice((current - 1) * pageSize, current * pageSize)
   const columns = schema.fields.slice(0, 3)
 
-  const refresh = async () => {
-    const res = await doFetch(`${base}?limit=100&sort=-updatedAt`, { credentials: 'same-origin' })
+  const refresh = async (forLocale: string = locale) => {
+    const localeParam = isMultiLocale ? `locale=${encodeURIComponent(forLocale)}&` : ''
+    const res = await doFetch(`${base}?${localeParam}limit=100&sort=-updatedAt`, { credentials: 'same-origin' })
     if (res.ok) setEntries(((await res.json()) as { docs: DynamicEntry[] }).docs)
+  }
+
+  const switchLocale = async (next: string) => {
+    if (next === locale) return
+    setMode(null)
+    setLocale(next)
+    setPage(1)
+    await refresh(next)
   }
 
   const open = (next: Mode) => {
     setErrors([])
+    dirty.current = new Set()
     setMode(next)
     setDraft(next.kind === 'edit' ? { slug: next.entry.slug, status: next.entry.status, data: { ...next.entry.data } } : { slug: '', status: 'draft', data: {} })
   }
@@ -297,11 +314,14 @@ export function DynamicEntryManager({ schema, initialEntries, apiBase = '/api/ex
 
   const submit = async () => {
     if (!mode) return
-    const body = JSON.stringify({ slug: draft.slug, status: draft.status, data: draft.data })
+    // Non-default locale reads return fallback values, so only touched fields are written back.
+    const data = isMultiLocale && !isDefaultLocale && mode.kind === 'edit' ? Object.fromEntries(Object.entries(draft.data).filter(([k]) => dirty.current.has(k))) : draft.data
+    const body = JSON.stringify({ slug: draft.slug, status: draft.status, data })
+    const localeQuery = isMultiLocale ? `&locale=${encodeURIComponent(locale)}` : ''
     const ok =
       mode.kind === 'create'
-        ? await send(base, { method: 'POST', body }, 'Entry created.')
-        : await send(`${base}/${encodeURIComponent(String(mode.entry.id))}?by=id`, { method: 'PATCH', body }, 'Entry saved.')
+        ? await send(isMultiLocale ? `${base}?locale=${encodeURIComponent(defaultLocale)}` : base, { method: 'POST', body }, 'Entry created.')
+        : await send(`${base}/${encodeURIComponent(String(mode.entry.id))}?by=id${localeQuery}`, { method: 'PATCH', body }, 'Entry saved.')
     if (ok) setMode(null)
   }
 
@@ -324,11 +344,22 @@ export function DynamicEntryManager({ schema, initialEntries, apiBase = '/api/ex
               </option>
             ))}
           </select>
-          <Button type="button" onClick={() => open({ kind: 'create' })}>
+          <Button type="button" disabled={isMultiLocale && !isDefaultLocale} onClick={() => open({ kind: 'create' })}>
             New entry
           </Button>
         </div>
       </header>
+
+      {isMultiLocale ? (
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Locale">
+          {supportedLocales.map((code) => (
+            <Button key={code} type="button" size="sm" variant={code === locale ? 'default' : 'outline'} aria-pressed={code === locale} onClick={() => void switchLocale(code)}>
+              {code}
+            </Button>
+          ))}
+          {!isDefaultLocale ? <p className="text-xs text-muted-foreground">Create entries in the default locale first ({defaultLocale}).</p> : null}
+        </div>
+      ) : null}
 
       <table className="w-full text-sm">
         <thead>
@@ -430,8 +461,13 @@ export function DynamicEntryManager({ schema, initialEntries, apiBase = '/api/ex
                     {field.label ?? field.name}
                     {field.required ? ' *' : ''}
                   </label>
+                  {isMultiLocale ? field.localized === true ? <Badge variant="secondary">Per-locale</Badge> : <Badge variant="outline">Shared</Badge> : null}
                   {Control ? (
-                    <Control id={id} field={field} value={draft.data[field.name]} invalid={Boolean(err)} onChange={(value) => setDraft((d) => ({ ...d, data: { ...d.data, [field.name]: value } }))} />
+                    <Control id={id} field={field} value={draft.data[field.name]} invalid={Boolean(err)} onChange={(value) => {
+                        dirty.current.add(field.name)
+                        setDraft((d) => ({ ...d, data: { ...d.data, [field.name]: value } }))
+                      }}
+                    />
                   ) : (
                     <div role="note" className="rounded-md border border-dashed p-2 text-xs" id={id}>
                       Unsupported field type “{field.type}”. The current value is kept unchanged.
