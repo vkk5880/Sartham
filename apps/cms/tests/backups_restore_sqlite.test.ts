@@ -171,6 +171,9 @@ describe('verifySqliteBackupArchive', () => {
     // connection is never the last one and never checkpoints the live WAL on close.
     const live = createClient({ url: pathToFileURL(dbPath).href });
     await live.execute('SELECT 1');
+    // Flush frames left by the fixture's writers first. Otherwise a late checkpoint by one of them
+    // (lazy native close) rewrites cms.db during the verify and looks like a write by the verifier.
+    await live.execute('PRAGMA wal_checkpoint(TRUNCATE)');
     const before = snapshotTree(dir);
     const stagingBefore = stagingDirs().length;
     const res = await verifySqliteBackupArchive({ archivePath, sourceDbPath: dbPath, stagingParent });
