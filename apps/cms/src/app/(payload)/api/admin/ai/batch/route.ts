@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
+import { wakeAiBatchWorker } from '@/mastra/aiBatchWorker'
 import { adminErrorResponse, assertSameOriginMutation, readJsonBody, requireAdminRole } from '@/lib/admin/requireAdminRole'
 
 export const dynamic = 'force-dynamic'
@@ -14,6 +15,10 @@ const BodySchema = z.strictObject({
     .record(z.string(), z.unknown())
     .refine((v) => JSON.stringify(v).length <= MAX_INPUT_BYTES, { message: 'input is too large.' })
     .optional(),
+}).superRefine((value, ctx) => {
+  if (value.workflowId === 'aiLiveDesigner' && !Array.isArray(value.input?.targetPages)) {
+    ctx.addIssue({ code: 'custom', path: ['input', 'targetPages'], message: 'aiLiveDesigner requires input.targetPages as an array.' })
+  }
 })
 
 function json(body: unknown, status = 200): NextResponse {
@@ -42,6 +47,11 @@ export async function POST(req: Request): Promise<NextResponse> {
       } as never,
       overrideAccess: true,
     })
+    try {
+      wakeAiBatchWorker(payload)
+    } catch {
+      // The poller picks the job up anyway.
+    }
     return json({ ok: true, jobId: (job as { id: string | number }).id }, 202)
   } catch (error) {
     return fail(error)

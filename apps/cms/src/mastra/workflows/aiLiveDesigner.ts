@@ -701,7 +701,7 @@ export async function runAiLiveDesignerWorkflow(input: AiLiveDesignerInput): Pro
   const resume = input.resumeCheckpoint ?? null
   const aiBatchId = input.aiBatchId ?? resume?.aiBatchId ?? createBatchUuid()
   const seen = new Set<string>()
-  const pages = input.targetPages.filter((page) => {
+  const pages = (Array.isArray(input.targetPages) ? input.targetPages : []).filter((page) => {
     const key = String(page.id)
     if (seen.has(key)) return false
     seen.add(key)
