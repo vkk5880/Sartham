@@ -228,7 +228,21 @@ Decided before dispatch (task file wins over OUTPUTS, code wins over both):
 9. Go registration: `NewCustomSlotRegistry` calls `RegisterBuiltinCommerceResolvers` (no `app.go` edit), instead of the OUTPUTS `app.go` wiring.
 10. Site-settings read access: the three admin lists are authenticated-read at field level (hardening not in the task file).
 
-(Differences found during implementation are appended here by the orchestrator at merge time.)
+Found during implementation (recorded at merge time):
+
+11. `validateVisibilityGroupValue` takes the whole `visibility` group object (not one list) and returns `true | string`. Item-id format for the write guard is `/^[a-z0-9][a-z0-9_-]{0,159}$/i`. `navItemId` follows S1 literally (an empty label gives `group-`).
+12. The pure visibility contract (ids, regexes, caps, normalizer, validator, `navItemId`) lives in `apps/cms/src/lib/site/adminVisibilityContract.ts`, and `lib/admin/visibility.ts` re-exports it and keeps `isNavGroupVisible`/`isNavItemVisible`. Reason: `lib/admin` is admin-plane only and `SiteSettings.ts` is on the public plane (22 boundary violations otherwise). The `AdminNavGroupId` equality check is a compile-time assertion in `visibility.ts`.
+13. Custom-schema nav links get the item id `content-types-ext-<slug>` derived from the `/admin/custom/ext/<slug>` href.
+14. The three hidden* migration columns carry `DEFAULT '[]'` (SQLite `text`, PostgreSQL `jsonb`) to match the config-derived schema.
+15. `FieldEditor` shows the `Localized` switch only with the new `allowLocalized` prop (or when the field already has `localized: true`), because `schema_builder_field_editor.test.tsx` asserts no such control by default. `SchemaBuilderShell` passes `allowLocalized` and has a "Locales" block (`Default locale`, `Supported locales`), added by `fix-7.4.4-wiring`, so the schema-level editor is no longer deferred.
+16. `PriceField` `currency` and `valueUnit="minor"` apply to `initialValue`/`ssrValue` only (LiveSlot formats live values as USD and cannot scale). `StockBadge` is a client component that watches the slot text. `sku` wins over `rowId` when both are given.
+17. SDK adds `EntryTranslationsSchema` (prototype-safe `translations` map), `CustomEntryRecordSchema` gains optional `locale`, and `LocaleCodeSchema` canonicalizes before it applies the regex (typed `string`, rejects over 35 characters).
+18. Node resolves `custom:commerce_price|stock:<arg>` against the `products` schema's own engine and requires `liveSlotPublic` on the read field (`sku` is only a lookup key). Go now mirrors it: the physical `products` fallback table of the V1-M5 built-ins is gone, reads go through the schema gate, and `cart_badge` returns `0` for an authenticated user when both cart tables are missing (Node agrees).
+19. Go serves the standard key `cart:badge:auth` in `sqlStore.GetBatch` (`store.go`) through the `cart_badge` resolver. `store.go` and the `custom_resolvers_test.go` assertions of the old built-in behavior were edited by their fix and task agents.
+20. `/api/live-slots` forwards only `custom:commerce_price|stock:<arg>` custom keys to the Node resolver, all other `custom:` keys stay edge-only (`apps/cms/src/app/api/live-slots/route.ts`, `fix-7.3.2-live-slots`).
+21. 7.4.3 behavior beyond S7: `PUT` with a non-default locale replaces only that locale's translations and merges non-localized fields as `PATCH` does; slug or status change, delete and soft delete purge every supported locale; `null` for a localized field in a non-default locale removes that locale's key; an invalid `?fallback` value is 400. `schemaLifecycle.ts` (`toStored`, `definitionData`, `sameDefinition`) persists the locale keys.
+22. Extra files edited under an existing owner's pinned-offset rule: `tests/migrator_redirects_migration.test.ts`, `tests/site_settings_visibility.test.ts` and `tests/door1_static_migrations.test.ts` (positions after the appended migrations), `apps/gateway/internal/hydrator/custom_resolvers_test.go` (two assertions of the old built-in behavior).
+23. Integration was split in two agents (core and commerce) and a shared fixture `apps/cms/tests/fixtures/v2m7_commerce_vectors.json` is read by the Go parity test through a relative path.
 
 ## Step 0 tool inventory
 
