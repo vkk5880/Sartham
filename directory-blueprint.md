@@ -342,6 +342,9 @@
 │   ├── themes/                              # Installed runtime themes (served by Go /_themes/* or dev fallback)
 │   └── plugins/                             # Installed runtime plugins (V2)
 │
+├── assets/                                  # Static repo assets (not shipped in the runtime image)
+│   └── readme/                              # README screenshots (PNG frames from the Playwright e2e recordings)
+│
 ├── benchmarks/                              # Standalone CMS vs. WordPress k6 load & breakpoint benchmark suite
 │   ├── configs/                             # Equal-treatment Nginx & PHP-FPM templates
 │   ├── k6/                                  # Grafana k6 open-loop & closed-loop workload suite
