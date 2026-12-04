@@ -79,6 +79,50 @@ Baseline (main 27bab81): see `.agents/tasks/task-v2-m8/logs/baseline-*.log`.
   - Logs under `.agents/tasks/task-v2-m8/logs/`.
   - _Requirements: 13.2_
 
+## Checkpoint evidence
+
+Status: tasks 1 to 4 and integration 6.1 to 6.4 are merged. The local gate ran on `main` `a6b6c34`, but checkpoint 7 is **not signed off**: per the user (handoff), the full cms suite and the build-based gates (`next build`, `tests/cms_mode.test.ts`, `tests/auth-integration.test.ts`) move to GitHub Actions. Logs are in `.agents/tasks/task-v2-m8/logs/` (local only).
+
+Host: codespace VM (paths mapped per `/.kiro/steering/paths.md`). Node v26.14.0, Go 1.27.4 (tools dir, `GOROOT` set), PostgreSQL 17.12 (tools dir), libSQL 0.14.0 with SQLite 3.45.1 (FTS5 ok). Python was not used.
+
+Merges:
+- `37a4088` 8.1.1, `306e754` 8.2.1, `f41cf0e` 8.3.1, `befe38e` 8.4.1.
+- Fix: `4eb0e7a` fix-wave-a.
+- Integration: `9a9349c` cache, `68b3594` search, `1ef00d9` write, `4172e41` gateway.
+- Fix: `b98f80f` fix-8.1.1-postcommit.
+
+Local gate results:
+- `tsc --noEmit`: cms 0, sdk 0, cli 0.
+- SDK vitest: pass (13 files, 400 tests).
+- Gateway: gofmt clean, `go vet` ok, `go test -race -count=1 ./...` all ok.
+- Analytics: `go test -race` all ok.
+- ESLint `--max-warnings 0` on the 44 changed cms `.ts/.tsx` files: 0.
+- `check-theme-licenses`: 0. `test-workspace`: 0.
+- Live PostgreSQL 17.12 (7 files: migrations-postgres, door1_static_migrations, api-search-and-paywall-memo, v2m8_integration_search, postgres, db-and-write-perf, v2m8_integration_write_path): 245 of 245 passed. No postgres process was left.
+- `node --import tsx --test deploy/tests/*.test.ts scripts/*.test.ts`: 239 tests, 191 pass, 4 fail, 44 skipped. The 4 failures come from checkout file modes (`cms.service` 666, `entrypoint.sh` 777, codespace ACL). `deploy/` and `scripts/` are unchanged since V2-M7, so these failures predate this milestone and are host-specific.
+- Full cms vitest (parallel, load 11 to 16): 263 files, 249 passed and 14 failed; 4215 tests passed and 12 failed.
+  - Rerun alone, these pass: admin_import_boundaries, backups_postgres_snapshot, backups_restore_postgres, frontend-route-group, plugin_consent, plugin_consent_ui, route-groups, schema_builder_publish_api.
+  - features_menus_collection is a wall-clock flake: "under 20 ms" passed 2 of 3 runs alone and also failed at baseline.
+  - setup_wizard_service, setup_seed_data and packageStandalone fail on baseline `89a304c` too, for host reasons (Payload telemetry fetch caught by the test spy, ACL dir mode).
+  - cms_mode and auth-integration exceed their `next build` and lock timeouts under load. They move to GitHub Actions.
+- `next build` on `main`: started, then stopped at the user's request. It moves to GitHub Actions.
+
+Bugs found and fixed:
+1. `site_system_settings.test.ts` depended on the old blocking commit. Fixed by fix-wave-a (`33a6810`, test sequencing only).
+2. Unused `no-control-regex` disable directives in 3 changed files failed ESLint `--max-warnings 0`. Fixed by fix-wave-a (`006cdb4`).
+3. The frontend memory cache re-cached a stale value when a read landed between the in-transaction hook and the commit. Found by integration 6.1. Fixed by fix-8.1.1-postcommit (`71a2b87`, new `runAfterTransactionCommit` in `purge.ts`).
+
+Process notes:
+- 8.1.1 and 8.4.1 wrote code before tests. Their failing-first evidence was produced afterwards by stashing the source.
+- Integration agents showed the assertions catch errors by temporarily breaking expectations.
+- The first baseline run was killed and left a stale `/tmp/sartham-cms-gate-build.lock`, which expires on its own after 15 minutes.
+
+Remaining for GitHub Actions:
+- Full cms suite.
+- `next build` (check for new warnings beyond the 5 baseline "whole project traced" warnings).
+- `tests/cms_mode.test.ts` and `tests/auth-integration.test.ts`.
+- Committing a regenerated `payload-types.ts` if the build changes it.
+
 ## Deferred
 
 - 8.5.1 multi-core worker topology and benchmark wiring: `/benchmarks/` is not in this repo. Topology recorded in design.md S8.
