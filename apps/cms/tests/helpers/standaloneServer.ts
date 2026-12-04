@@ -16,6 +16,80 @@ const CMS_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../
 const STANDALONE_CMS_DIR = path.join(CMS_ROOT, '.next/standalone/apps/cms');
 const READY_TIMEOUT_MS = 120_000;
 
+/** A single fetch that cannot hang: a cold server may accept a connection and answer minutes later. */
+export function fetchWithTimeout(url: string, init: RequestInit = {}, timeoutMs = 10_000): Promise<Response> {
+  return fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
+}
+
+/**
+ * Polls `readyPath` until it answers < 500, then requests `warmPaths` once so the first real page does not pay the
+ * cold-start cost (route/module initialisation, Payload init) inside a test or a short hook budget.
+ */
+export async function waitForServerReady(opts: {
+  baseURL: string;
+  child: ChildProcess;
+  log: string[];
+  readyPath?: string;
+  warmPaths?: string[];
+  timeoutMs?: number;
+}): Promise<void> {
+  const { baseURL, child, log } = opts;
+  const deadline = Date.now() + (opts.timeoutMs ?? READY_TIMEOUT_MS);
+  for (;;) {
+    if (child.exitCode !== null) throw new Error(`Server exited early:\n${log.join('').slice(-2000)}`);
+    if (Date.now() > deadline) throw new Error(`Server not ready:\n${log.join('').slice(-2000)}`);
+    try {
+      const res = await fetchWithTimeout(`${baseURL}${opts.readyPath ?? '/api/health'}`, { redirect: 'manual' });
+      if (res.status < 500) break;
+    } catch {
+      // not listening yet, or still initialising
+    }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  for (const warm of opts.warmPaths ?? ['/']) {
+    while (Date.now() <= deadline) {
+      if (child.exitCode !== null) throw new Error(`Server exited early:\n${log.join('').slice(-2000)}`);
+      try {
+        const res = await fetchWithTimeout(`${baseURL}${warm}`, { redirect: 'manual' }, 30_000);
+        await res.arrayBuffer();
+        if (res.status < 500) break;
+      } catch {
+        // retry until the deadline
+      }
+      await new Promise((r) => setTimeout(r, 1_000));
+    }
+  }
+}
+
+const LOCK_DIR = path.join(os.tmpdir(), 'sartham-e2e-startup.lock');
+const LOCK_STALE_MS = 5 * 60_000;
+
+/**
+ * Serialises the CPU-heavy part of a cold start (in-process Payload seed + standalone boot + warm-up) across
+ * Playwright workers. Concurrent cold starts on a 2-core runner starve each other past the hook timeout.
+ */
+export async function withStartupLock<T>(fn: () => Promise<T>): Promise<T> {
+  for (;;) {
+    try {
+      fs.mkdirSync(LOCK_DIR);
+      break;
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
+      try {
+        if (Date.now() - fs.statSync(LOCK_DIR).mtimeMs > LOCK_STALE_MS) fs.rmSync(LOCK_DIR, { recursive: true, force: true });
+      } catch {
+        // released between the checks
+      }
+      await new Promise((r) => setTimeout(r, 500));
+    }
+  }
+  try {
+    return await fn();
+  } finally {
+    fs.rmSync(LOCK_DIR, { recursive: true, force: true });
+  }
+}
+
 export interface StandaloneServer {
   baseURL: string;
   dataDir: string;
@@ -80,6 +154,12 @@ export async function startStandaloneServer(options: StandaloneServerOptions): P
     fs.rmSync(dataDir, { recursive: true, force: true });
   };
   try {
+    return await withStartupLock(() => boot());
+  } catch (err) {
+    await stop();
+    throw err;
+  }
+  async function boot(): Promise<StandaloneServer> {
     await seed(dataDir, options.payloadSecret);
     const port = await pickFreePort(options.portMin, options.portMax);
     const baseURL = `http://${LOCAL_HOST}:${port}`;
@@ -100,21 +180,7 @@ export async function startStandaloneServer(options: StandaloneServerOptions): P
     });
     child.stdout?.on('data', (d) => log.push(String(d)));
     child.stderr?.on('data', (d) => log.push(String(d)));
-    const deadline = Date.now() + READY_TIMEOUT_MS;
-    for (;;) {
-      if (child.exitCode !== null) throw new Error(`Server exited early:\n${log.join('').slice(-2000)}`);
-      if (Date.now() > deadline) throw new Error(`Server not ready:\n${log.join('').slice(-2000)}`);
-      try {
-        const res = await fetch(`${baseURL}/api/health`, { redirect: 'manual' });
-        if (res.status < 500) break;
-      } catch {
-        // not listening yet
-      }
-      await new Promise((r) => setTimeout(r, 500));
-    }
+    await waitForServerReady({ baseURL, child, log });
     return { baseURL, dataDir, stop };
-  } catch (err) {
-    await stop();
-    throw err;
   }
 }

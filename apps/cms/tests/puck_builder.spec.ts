@@ -12,6 +12,7 @@ import { LOCAL_HOST, pickFreePort } from './helpers/localPort';
 import os from 'node:os';
 import path from 'node:path';
 import { markInstalled } from './helpers/installed';
+import { waitForServerReady, withStartupLock } from './helpers/standaloneServer';
 import { fileURLToPath } from 'node:url';
 
 const CMS_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -77,29 +78,15 @@ async function seed(): Promise<void> {
   }
 }
 
-async function waitReady(): Promise<void> {
-  const deadline = Date.now() + READY_TIMEOUT_MS;
-  while (Date.now() < deadline) {
-    if (child && child.exitCode !== null) throw new Error(`Server exited early:\n${log.join('').slice(-2000)}`);
-    try {
-      const res = await fetch(`${baseURL}/api/health`, { redirect: 'manual' });
-      if (res.status < 500) return;
-    } catch {
-      // not listening yet
-    }
-    await new Promise((r) => setTimeout(r, 500));
-  }
-  throw new Error(`Server not ready:\n${log.join('').slice(-2000)}`);
-}
-
 // The file owns one standalone server started in beforeAll: keep all of its tests in a single worker.
 test.describe.configure({ mode: 'serial' });
 
 test.beforeAll(async () => {
-  test.setTimeout(READY_TIMEOUT_MS + 60_000);
+  test.setTimeout(READY_TIMEOUT_MS * 3);
   const serverJs = path.join(STANDALONE_CMS_DIR, 'server.js');
   if (!fs.existsSync(serverJs)) throw new Error(`Missing ${serverJs}. Build the standalone bundle first.`);
   dataDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'cms-puck-e2e-')));
+  await withStartupLock(async () => {
   await seed();
   const port = await pickPort();
   baseURL = `http://${LOCAL_HOST}:${port}`;
@@ -120,7 +107,8 @@ test.beforeAll(async () => {
   });
   child.stdout?.on('data', (d) => log.push(String(d)));
   child.stderr?.on('data', (d) => log.push(String(d)));
-  await waitReady();
+  await waitForServerReady({ baseURL, child, log, warmPaths: ['/'] });
+  });
 });
 
 test.afterAll(async () => {

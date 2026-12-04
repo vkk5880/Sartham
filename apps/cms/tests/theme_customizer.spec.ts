@@ -12,6 +12,7 @@ import { LOCAL_HOST, pickFreePort } from './helpers/localPort';
 import os from 'node:os';
 import path from 'node:path';
 import { markInstalled } from './helpers/installed';
+import { waitForServerReady, withStartupLock } from './helpers/standaloneServer';
 import { fileURLToPath } from 'node:url';
 
 const CMS_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -104,22 +105,12 @@ async function startServer(): Promise<RunningServer> {
   child.stderr?.on('data', (d) => log.push(String(d)));
   const running: RunningServer = { baseURL: `http://${LOCAL_HOST}:${port}`, dataDir, child, log };
   server = running;
-  const deadline = Date.now() + READY_TIMEOUT_MS;
-  for (;;) {
-    if (child.exitCode !== null) throw new Error(`server exited early:\n${log.join('').slice(-2000)}`);
-    if (Date.now() > deadline) throw new Error(`server not ready:\n${log.join('').slice(-2000)}`);
-    try {
-      const res = await fetch(`${running.baseURL}/admin/login`, { redirect: 'manual' });
-      if (res.status < 500) return running;
-    } catch {
-      // not listening yet
-    }
-    await new Promise((r) => setTimeout(r, 500));
-  }
+  await waitForServerReady({ baseURL: running.baseURL, child, log, readyPath: '/admin/login', warmPaths: ['/'] });
+  return running;
 }
 
 function ensureServer(): Promise<RunningServer> {
-  starting ??= startServer();
+  starting ??= withStartupLock(startServer);
   return starting;
 }
 
@@ -222,9 +213,16 @@ test.describe('theme customizer route', () => {
           w.__tokenChangedAt ??= performance.now();
         }).observe(style, { childList: true, characterData: true, subtree: true, attributes: true });
         // Pair the first message with the first token mutation; later messages must not overwrite it.
-        window.addEventListener('message', () => {
-          (window as unknown as { __messageAt?: number }).__messageAt ??= performance.now();
-        });
+        // Capture phase: runs before the app's own bubble/target listener, whose token write the MutationObserver
+        // microtask observes right after it. Both stamps come from this realm's performance.now(), so the delta
+        // is never negative from listener ordering or the 100 us clock coarsening.
+        window.addEventListener(
+          'message',
+          () => {
+            (window as unknown as { __messageAt?: number }).__messageAt ??= performance.now();
+          },
+          { capture: true },
+        );
       });
 
       await page.getByRole('tab', { name: 'Colors' }).click();
