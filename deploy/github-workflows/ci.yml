@@ -49,6 +49,76 @@ jobs:
         working-directory: apps/analytics
         run: go test -race -count=1 ./...
 
+  integration:
+    # Gates that skip in the local sandbox: live PostgreSQL 17 and Valkey, plus Go tests that need a non-root user.
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: sartham_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d sartham_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      valkey:
+        image: valkey/valkey:8
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "valkey-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgres://postgres@localhost:5432/sartham_test?sslmode=disable
+      TEST_POSTGRES_URI: postgres://postgres@localhost:5432/sartham_test
+      VALKEY_TEST_URL: redis://localhost:6379
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: pnpm/action-setup@v6.1.1
+        with:
+          version: 12.25.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24.22.1
+          cache: pnpm
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: apps/gateway/go.mod
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Workspace check
+        run: pnpm check:workspace
+      - name: License check
+        run: pnpm check:licenses
+      - name: Gateway integration tests (Valkey, PostgreSQL, non-root disk check)
+        working-directory: apps/gateway
+        run: go test -race -count=1 -v -run 'TestValkeyL2Integration|TestPostgresStoreIntegration|TestDiskHeadroomUnwritable' ./...
+      - name: CMS PostgreSQL parity tests
+        run: >-
+          pnpm --filter cms test
+          tests/db.test.ts
+          tests/migrations-postgres.test.ts
+          tests/wizard.test.ts
+          tests/jobs-lease.test.ts
+          tests/quiesce.test.ts
+          tests/schema_migration_runner.test.ts
+          tests/features_paywalls_registration.test.ts
+          tests/backups_restore_postgres.test.ts
+          tests/backups_scheduler.test.ts
+          tests/migrator_redirects_migration.test.ts
+          tests/custom_entries_and_plugins.test.ts
+          tests/v2m7_integration_migrations.test.ts
+          tests/door1_static_migrations.test.ts
+          tests/api-search-and-paywall-memo.test.ts
+
   e2e:
     # Playwright specs for the V1 Checkpoint 2C and 2D gates. Each spec starts its own standalone server.
     runs-on: ubuntu-latest

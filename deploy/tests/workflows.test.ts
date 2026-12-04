@@ -45,7 +45,7 @@ test('both workflow files parse and jobs have runs-on and steps', { skip: yqSkip
 
 test('ci.yml content', () => {
   const t = text(ciPath);
-  for (const s of ['check-theme-licenses.ts', 'pnpm typecheck', 'pnpm lint', 'go test -race', '--frozen-lockfile', 'verify:', 'go-tests:']) {
+  for (const s of ['check-theme-licenses.ts', 'pnpm typecheck', 'pnpm lint', 'go test -race', '--frozen-lockfile', 'verify:', 'go-tests:', 'integration:', 'postgres:17', 'valkey/valkey', 'TEST_POSTGRES_URI', 'TEST_DATABASE_URL', 'VALKEY_TEST_URL', 'check:workspace', 'check:licenses']) {
     assert.ok(t.includes(s), `ci.yml missing ${s}`);
   }
   assert.match(t, /^name: CI$/m);
@@ -53,7 +53,7 @@ test('ci.yml content', () => {
 
 test('ci.yml structure', { skip: yqSkip }, () => {
   const wf = parse(ciPath);
-  assert.deepEqual(Object.keys(wf.jobs).sort(), ['e2e', 'go-tests', 'publish-videos', 'verify']);
+  assert.deepEqual(Object.keys(wf.jobs).sort(), ['e2e', 'go-tests', 'integration', 'publish-videos', 'verify']);
   assert.ok('push' in wf.on && 'pull_request' in wf.on);
   assert.equal(wf.permissions?.contents, 'read');
 });
