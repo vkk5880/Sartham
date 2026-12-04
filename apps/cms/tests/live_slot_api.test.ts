@@ -156,3 +156,19 @@ describe('/api/live-query', () => {
     expect((await query(many)).status).toBe(400);
   });
 });
+
+describe('NEXT_SSR_POOL telemetry from LiveSlot routes', () => {
+  it('enqueues one event per request without changing the response', async () => {
+    const { getTelemetryBuffer, resetTelemetryBufferForTests } = await import('@/lib/admin/telemetryClient');
+    resetTelemetryBufferForTests();
+    const buf = getTelemetryBuffer();
+    const res = await GET(new Request('http://localhost/api/live-slots?keys=posts:title:1'));
+    expect(res.status).toBe(200);
+    expect(buf.stats().queued).toBe(1);
+    const bad = await GET(new Request('http://localhost/api/live-slots?keys=../bad'));
+    expect(bad.status).toBe(400);
+    expect(buf.stats().queued).toBe(2);
+    await buf.drain(50);
+    resetTelemetryBufferForTests();
+  });
+});

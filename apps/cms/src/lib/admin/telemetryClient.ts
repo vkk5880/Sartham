@@ -1,6 +1,8 @@
 import { createHmac } from 'node:crypto';
 import { TelemetryBuffer, type TelemetryTransport } from '@sartham/sdk';
 import { registerQuiesceDrainHook } from '@/lib/lifecycle/quiesce';
+import { getCmsMode } from '@/lib/cms-mode';
+import { getWorkerInfo } from '@/lib/worker';
 
 /**
  * Server-only telemetry adapter for the admin dashboard Site Health card.
@@ -351,4 +353,54 @@ export async function flushTelemetryBuffer(timeoutMs: number = 2000): Promise<vo
 /** Test helper: forgets the singleton. */
 export function resetTelemetryBufferForTests(): void {
   telemetryBuffer = undefined;
+}
+
+export interface SsrPoolEventInput {
+  /** Path (optionally with query). Scrubbed by the SDK route schema; secret query values become `[REDACTED]`. */
+  route: string;
+  status: number;
+  ttfbMs: number;
+  collectionSlug?: string;
+  liveSlotCount?: number;
+  /** Only the `traceparent` header is read. Cookies, authorization and IP are never touched. */
+  request?: Pick<Request, 'headers'>;
+}
+
+const TRACEPARENT_RE = /^[0-9a-f]{2}-([0-9a-f]{32})-[0-9a-f]{16}-[0-9a-f]{2}$/;
+
+/** Returns the 32-hex trace id of a valid W3C `traceparent` value, else `undefined`. */
+export function parseTraceparent(value: string | null | undefined): string | undefined {
+  const m = value ? TRACEPARENT_RE.exec(value.trim().toLowerCase()) : null;
+  const id = m?.[1];
+  return id && !/^0+$/.test(id) ? id : undefined;
+}
+
+/**
+ * Enqueues one NEXT_SSR_POOL event on the shared buffer. Synchronous, never throws, never touches the
+ * network (the buffer flushes on its own timer). Invalid events are dropped by the buffer schema.
+ */
+export function recordSsrPoolEvent(input: SsrPoolEventInput): boolean {
+  try {
+    const worker = getWorkerInfo();
+    const event: Record<string, unknown> = {
+      schema_version: 2,
+      timestamp: new Date().toISOString(),
+      route: input.route,
+      ttfb_ms: Number.isFinite(input.ttfbMs) ? Math.max(0, input.ttfbMs) : 0,
+      status: input.status,
+      worker_port: worker.port,
+      worker_id: `worker-${worker.workerIndex}`,
+      cache_status: 'MISS',
+      is_rsc: false,
+      layer: 'NEXT_SSR_POOL',
+      cms_mode: getCmsMode(),
+    };
+    if (input.collectionSlug) event.collection_slug = input.collectionSlug;
+    if (input.liveSlotCount !== undefined) event.live_slot_count = input.liveSlotCount;
+    const traceId = parseTraceparent(input.request?.headers.get('traceparent'));
+    if (traceId) event.trace_id = traceId;
+    return getTelemetryBuffer().enqueue(event);
+  } catch {
+    return false;
+  }
 }

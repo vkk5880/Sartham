@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getPayload } from 'payload';
+import { recordSsrPoolEvent } from '@/lib/admin/telemetryClient';
 import config from '@/payload.config';
 import { parseCommerceLiveSlotKey, parseCustomEntryLiveSlotKey, resolveCustomEntryLiveSlots } from '@/lib/schemas/liveSlotResolver';
 
@@ -138,7 +139,7 @@ async function resolve(parsed: ParsedKey[]): Promise<Record<string, unknown>> {
   return values;
 }
 
-export async function GET(request: Request): Promise<NextResponse> {
+async function handleGet(request: Request): Promise<NextResponse> {
   const url = new URL(request.url);
   const raw = url.searchParams.get('keys');
   if (!raw || new TextEncoder().encode(raw).length > MAX_QUERY_BYTES) return json(400, { error: 'Invalid keys.' });
@@ -147,7 +148,7 @@ export async function GET(request: Request): Promise<NextResponse> {
   return json(200, { values: await resolve(parsed) });
 }
 
-export async function POST(request: Request): Promise<NextResponse> {
+async function handlePost(request: Request): Promise<NextResponse> {
   let text: string;
   try {
     text = await request.text();
@@ -176,4 +177,38 @@ export async function POST(request: Request): Promise<NextResponse> {
   const parsed = parseKeyList(rawKeys);
   if (!parsed) return json(400, { error: 'Invalid slots.' });
   return json(200, { values: await resolve(parsed) });
+}
+
+function countKeys(request: Request): number | undefined {
+  try {
+    const raw = new URL(request.url).searchParams.get('keys');
+    return raw ? Math.min(raw.split(',').length, MAX_KEYS) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Records one NEXT_SSR_POOL event after the status is known. A telemetry failure never alters the response. */
+async function withTelemetry(request: Request, route: string, run: () => Promise<NextResponse>): Promise<NextResponse> {
+  const started = performance.now();
+  let status = 500;
+  try {
+    const res = await run();
+    status = res.status;
+    return res;
+  } finally {
+    try {
+      recordSsrPoolEvent({ route, status, ttfbMs: performance.now() - started, liveSlotCount: countKeys(request), request });
+    } catch {
+      // telemetry must never change the response
+    }
+  }
+}
+
+export function GET(request: Request): Promise<NextResponse> {
+  return withTelemetry(request, '/api/live-slots', () => handleGet(request));
+}
+
+export function POST(request: Request): Promise<NextResponse> {
+  return withTelemetry(request, '/api/live-slots', () => handlePost(request));
 }
