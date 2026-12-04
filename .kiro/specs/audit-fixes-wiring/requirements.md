@@ -45,3 +45,35 @@ Out of scope: edits to `/docs/` (read-only), benchmark runs (deferred to the Git
 ### R9. Proxy trust and preview header (V1-M6, V1-M2B)
 - `proxy.ts` SHALL treat `TRUST_PROXY=true` or `TRUST_PROXY_HEADERS=true` as trusted, matching `/api/setup`.
 - THE `/__preview` rewrite SHALL set `X-Render-Mode: private`.
+
+## Wave 2 (user-approved scope expansion)
+
+The user approved editing any file, including `/directory-blueprint.md` and `/docs/`. Where this spec and the code disagree, `/docs/plans/**` is the source of truth. Out-of-scope notes above no longer exclude the items below.
+
+### R10. Redirects cover every public route
+- WHEN `/` or any `/blog/**` public route finds no content, THE SYSTEM SHALL consult the redirect resolver before returning 404.
+- THE SYSTEM SHALL keep `lib` free of imports from `features/migrator` (move the shared path normalizer into `lib/redirects`).
+
+### R11. Admin can trigger Mastra workflows
+- THE SYSTEM SHALL expose `POST /api/admin/ai/batch` (superadmin only, same-origin CSRF guard) that validates `workflowId` and enqueues an `ai_batch` job, and `GET` to list recent `ai_batch` jobs.
+- THE ADMIN UI SHALL offer a trigger card on the AI settings page that calls it.
+
+### R12. Coalescing revision queue has an HTTP trigger
+- THE SYSTEM SHALL expose `POST /api/internal/deploy/revision`, HMAC-authenticated with the existing v1 replay-safe scheme, that submits a revision to a process-wide `CoalescingRevisionQueue` and returns its snapshot.
+- IF the HMAC is missing, stale or wrong, THEN THE SYSTEM SHALL return 401 without touching the queue.
+
+### R13. Distributed certmagic storage (plan V2-M5 task 6.11.2)
+- WHEN `CERTMAGIC_STORAGE=valkey` and `VALKEY_URL` is set, THE GATEWAY SHALL store certificates and ACME locks in Valkey through a `certmagic.Storage` implementation (key prefix, TTL locks, no secrets in logs).
+- IF `CERTMAGIC_STORAGE` is unset or `file`, THEN THE GATEWAY SHALL keep `SecureCertStorage` under `$CMS_DATA_DIR/certs`. An unknown value or a missing `VALKEY_URL` SHALL fail startup with a clear error.
+
+### R14. Gateway telemetry has no unset Layer 2/3 fields
+- THE GATEWAY SHALL fill `LiveSlotCount` from the hydrator result and `CollectionSlug` from the matched route or `/api/ext/<slug>` path, with no change to the wire format.
+
+### R15. CMS emits telemetry
+- THE CMS SHALL enqueue `NEXT_SSR_POOL` events into the shared `TelemetryBuffer` from its LiveSlot read routes (`/api/live-query`, `/api/live-slots`) without blocking the response.
+
+### R16. Docs and blueprint match disk
+- `/directory-blueprint.md` SHALL list every new file and route from this spec. `/later-used.md` SHALL exist at the repo root. Stale status lines for V2-M7 task 7.2 SHALL be corrected only after confirming the code on disk.
+
+### R17. Bug finder
+- AFTER wave 2 merges, THE MAIN SESSION SHALL run read-only reviewer agents over the whole change set (CMS runtime wiring, Go gateway, security and performance). Confirmed bugs SHALL be fixed and each fix SHALL get a regression test.

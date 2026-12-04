@@ -41,9 +41,42 @@ All tasks are independent (no `Depends on`). Wave 1 runs in parallel. Task W wir
   - _Requirements: R2, R3, R6_
 - [x] G Gate on `main`: targeted Vitest files, `tsc --noEmit` (apps/cms), `go test -race ./internal/gateway/...`, ESLint on changed files.
 
+## Wave 2
+
+Tasks have disjoint file sets. Agents write code and test files only; the main session runs the checks on `main`.
+
+- [ ] B1 Redirects for `/` and `/blog/**`, decouple `lib` from `features/migrator`
+  - Files: `/apps/cms/src/lib/redirects/resolveRedirect.ts`, `/apps/cms/src/features/migrator/redirectMapper.ts`, `/apps/cms/src/app/(frontend)/page.tsx`, `/apps/cms/src/app/(frontend)/blog/**/page.tsx`
+  - Commit: `feat(cms): resolve redirects on home and blog routes`
+  - _Requirements: R10_
+- [ ] B2 Mastra trigger route and AI settings trigger card
+  - Files: `/apps/cms/src/app/(payload)/api/admin/ai/batch/route.ts`, `/apps/cms/src/components/ai/AiBatchTriggerCard.tsx`, `/apps/cms/src/globals/AISettings.ts`, `/apps/cms/src/app/(payload)/admin/importMap.js`
+  - Commit: `feat(cms): add admin trigger for Mastra ai_batch workflows`
+  - _Requirements: R11_
+- [ ] B3 Coalescing queue HTTP trigger
+  - Files: `/apps/cms/src/app/api/internal/deploy/revision/route.ts`, `/apps/cms/src/lib/deploy/revisionQueue.ts`
+  - Commit: `feat(cms): add HMAC trigger route for the coalescing revision queue`
+  - _Requirements: R12_
+- [ ] B4 Valkey certmagic storage
+  - Files: `/apps/gateway/internal/proxy/certstorage_valkey.go`, `/apps/gateway/internal/proxy/tls.go`, `/apps/gateway/internal/config/config.go`, `/apps/gateway/cmd/gateway/main.go` (+ tests)
+  - Commit: `feat(gateway): add Valkey-backed certmagic storage`
+  - _Requirements: R13_
+- [ ] B5 Gateway CollectionSlug and LiveSlotCount
+  - Files: `/apps/gateway/internal/hydrator/**`, `/apps/gateway/internal/gateway/app.go` (telemetry section only) (+ tests)
+  - Commit: `feat(gateway): fill CollectionSlug and LiveSlotCount in telemetry`
+  - _Requirements: R14_
+- [ ] B6 CMS telemetry producers
+  - Files: `/apps/cms/src/app/api/live-query/route.ts`, `/apps/cms/src/app/api/live-slots/route.ts`, `/apps/cms/src/lib/admin/telemetryClient.ts`
+  - Commit: `feat(cms): emit NEXT_SSR_POOL telemetry from LiveSlot routes`
+  - _Requirements: R15_
+- [ ] B7 Blueprint, later-used and stale docs (main session)
+  - Files: `/directory-blueprint.md`, `/later-used.md`, `/docs/tasks/README.md`, `/docs/plans/milestone-v2-m7/**` status lines
+  - _Requirements: R16_
+- [ ] BF Bug finder pass, then fixes with regression tests (main session + reviewer agents)
+  - _Requirements: R17_
+- [ ] G2 Gate on `main`: targeted Vitest, `tsc --noEmit`, ESLint on changed files, `go test -race` for changed Go packages. No build, no benchmarks.
+
 ## Deferred
 
-- Mastra trigger API route / admin button and a coalescing-queue HTTP trigger: the route paths are not in `/directory-blueprint.md`. Needs user approval. Admins can enqueue `ai_batch` through the Jobs collection meanwhile.
-- `CERTMAGIC_STORAGE=valkey` in the gateway: needs a certmagic Valkey storage dependency and a design choice. The compose file already marks it Reserved.
-- Stale docs (`/docs/tasks/README.md`, `/docs/plans/milestone-v2-m7/`, missing `/later-used.md` reference): `/docs/` is read-only. Create `/later-used.md` only if you want it.
-- Benchmarks: full run deferred to the GitHub Actions `workflow_dispatch` run.
+- Full benchmark run: GitHub Actions `workflow_dispatch` only.
+- `next build`-based tests (`cms_mode.test.ts`, `auth-integration.test.ts`): GitHub Actions only.
