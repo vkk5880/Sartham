@@ -59,9 +59,9 @@ jobs:
           ARTIFACT_UPLOAD_TOKEN: ${{ secrets.ARTIFACT_UPLOAD_TOKEN }}
         run: |
           missing=""
-          [ -n "$ARTIFACT_BASE_URL" ] || missing="$missing variable:ARTIFACT_BASE_URL"
-          [ -n "$ARTIFACT_UPLOAD_URL" ] || missing="$missing variable:ARTIFACT_UPLOAD_URL"
-          [ -n "$ARTIFACT_UPLOAD_TOKEN" ] || missing="$missing secret:ARTIFACT_UPLOAD_TOKEN"
+          [ -n "$ARTIFACT_BASE_URL" ] || missing="$missing ARTIFACT_BASE_URL(variable)"
+          [ -n "$ARTIFACT_UPLOAD_URL" ] || missing="$missing ARTIFACT_UPLOAD_URL(variable)"
+          [ -n "$ARTIFACT_UPLOAD_TOKEN" ] || missing="$missing ARTIFACT_UPLOAD_TOKEN(secret)"
           if [ -n "$missing" ]; then
             echo "Build Release needs these repository settings (Settings > Secrets and variables > Actions):$missing" >&2
             exit 1
