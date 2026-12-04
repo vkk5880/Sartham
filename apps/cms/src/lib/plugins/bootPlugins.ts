@@ -17,6 +17,8 @@ function log(level: 'info' | 'error', event: string, extra: Record<string, unkno
 
 /**
  * Loads every enabled `runtime: "trusted"` plugin so its `register(sdk)` runs once per worker.
+ * `loadTrustedPlugin` memoizes the result, so later hook dispatches reuse the module loaded here until the
+ * consent version or bundle changes or `clearTrustedPluginCache` is called.
  * Never throws: each failure is logged and the next plugin still loads.
  */
 export async function bootTrustedPlugins(payload: Payload, pluginsDir?: string): Promise<BootTrustedPluginsResult> {

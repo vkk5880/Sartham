@@ -1,4 +1,5 @@
 import { createHash, createHmac, createPublicKey, timingSafeEqual, verify as cryptoVerify } from 'node:crypto';
+import { statSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import type { Payload } from 'payload';
 import {
@@ -388,7 +389,76 @@ export interface LoadTrustedPluginOptions {
   dnsLookup?: SandboxDnsLookupFn;
 }
 
+/** How long a signature/consent rejection (403) is remembered so repeated writes do not re-audit it. */
+export const TRUSTED_PLUGIN_NEGATIVE_TTL_MS = 60_000;
+
+interface TrustedCacheEntry {
+  permissionCache: PermissionCache | undefined;
+  pluginId: string;
+  loaded?: Promise<LoadedTrustedPlugin>;
+  rejection?: TrustedLoaderError;
+  expiresAt?: number;
+}
+
+const trustedPluginCache = new Map<string, TrustedCacheEntry>();
+
+/** Drops cached trusted plugins (and cached rejections) for one plugin, or all when no id is given. */
+export function clearTrustedPluginCache(pluginId?: string): void {
+  if (pluginId === undefined) {
+    trustedPluginCache.clear();
+    return;
+  }
+  for (const [key, entry] of trustedPluginCache) if (entry.pluginId === pluginId) trustedPluginCache.delete(key);
+}
+
+function trustedCacheKey(options: LoadTrustedPluginOptions, contained: ContainedPluginManifestResult, serverRel: string): string | null {
+  try {
+    const serverPath = resolveContainedPluginFile(options.pluginId, serverRel, options.pluginsDir);
+    // mtime+size of the bundle and manifest stand in for the bundle digest so a hit needs no file read.
+    const fp = [serverPath, contained.manifestPath].map((f) => {
+      const st = statSync(f);
+      return `${st.mtimeMs}:${st.size}`;
+    });
+    const secrets = createHash('sha256').update(`${options.publicKeyPem ?? ''}\0${options.hmacSecret ?? ''}`).digest('hex').slice(0, 8);
+    return [options.pluginId, options.pluginsDir ?? '', options.consentVersion ?? 0, options.allowLocalTrustOverride === true, secrets, ...fp].join('|');
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Loads a trusted plugin. Without `sdkContext`, the result is memoized per worker so `register(sdk)` runs once
+ * and a bad signature is audited once per TTL. Calls that pass `sdkContext` are never cached.
+ */
 export async function loadTrustedPlugin(options: LoadTrustedPluginOptions): Promise<LoadedTrustedPlugin> {
+  if (options.sdkContext) return loadTrustedPluginUncached(options);
+  const contained = readContainedPluginManifest(options.pluginId, options.pluginsDir);
+  const serverRel = contained.manifest.entrypoints.server;
+  const key = contained.manifest.runtime === 'trusted' && serverRel?.endsWith('.mjs') ? trustedCacheKey(options, contained, serverRel) : null;
+  if (!key) return loadTrustedPluginUncached(options);
+
+  const hit = trustedPluginCache.get(key);
+  if (hit && hit.permissionCache === options.permissionCache) {
+    if (hit.loaded) return hit.loaded;
+    if (hit.rejection && (hit.expiresAt ?? 0) > Date.now()) throw hit.rejection;
+    trustedPluginCache.delete(key);
+  }
+  const entry: TrustedCacheEntry = { permissionCache: options.permissionCache, pluginId: options.pluginId };
+  entry.loaded = loadTrustedPluginUncached(options).catch((err: unknown) => {
+    if (trustedPluginCache.get(key) === entry) {
+      if (err instanceof TrustedLoaderError && err.status === 403) {
+        delete entry.loaded;
+        entry.rejection = err;
+        entry.expiresAt = Date.now() + TRUSTED_PLUGIN_NEGATIVE_TTL_MS;
+      } else trustedPluginCache.delete(key);
+    }
+    throw err;
+  });
+  trustedPluginCache.set(key, entry);
+  return entry.loaded;
+}
+
+async function loadTrustedPluginUncached(options: LoadTrustedPluginOptions): Promise<LoadedTrustedPlugin> {
   const contained = readContainedPluginManifest(options.pluginId, options.pluginsDir);
   if (contained.manifest.runtime !== 'trusted') {
     throw new TrustedLoaderError(409, 'PLUGIN_NOT_TRUSTED_RUNTIME', 'Plugin does not declare runtime "trusted".');
