@@ -357,6 +357,34 @@ export async function flushPendingPostCommitPurges(target: string | number | obj
   return entries && entries.length > 0 ? drain(entries) : [];
 }
 
+const txCallbacks = new Map<string, Array<() => void>>();
+
+function runCallbackSafely(cb: () => void): void {
+  try {
+    cb();
+  } catch {
+    /* post-commit callbacks never throw into the commit path */
+  }
+}
+
+/**
+ * Runs a synchronous callback after the request's transaction commits. A rollback discards it.
+ * Without a transaction it runs on a microtask. Never throws and never blocks the commit.
+ */
+export function runAfterTransactionCommit(req: { transactionID?: unknown; payload?: { db?: unknown } } | null | undefined, callback: () => void): void {
+  const txId = req?.transactionID;
+  const db = req?.payload?.db as { commitTransaction?: unknown } | undefined;
+  if ((typeof txId === 'string' || typeof txId === 'number') && db && typeof db.commitTransaction === 'function') {
+    wrapTransactionLifecycle(db);
+    const key = String(txId);
+    const list = txCallbacks.get(key) ?? [];
+    list.push(callback);
+    txCallbacks.set(key, list);
+    return;
+  }
+  queueMicrotask(() => runCallbackSafely(callback));
+}
+
 function wrapTransactionLifecycle(db: any): void {
   if (!db || wrappedDbs.has(db) || typeof db.commitTransaction !== 'function') return;
   wrappedDbs.add(db);
@@ -370,12 +398,16 @@ function wrapTransactionLifecycle(db: any): void {
     const entries = txBuckets.get(key);
     txBuckets.delete(key);
     if (entries) enqueueCommitted(entries);
+    const callbacks = txCallbacks.get(key);
+    txCallbacks.delete(key);
+    for (const cb of callbacks ?? []) runCallbackSafely(cb);
     return result;
   };
   if (rollback) {
     db.rollbackTransaction = async (id: unknown) => {
       const discarded = txBuckets.get(String(id));
       txBuckets.delete(String(id));
+      txCallbacks.delete(String(id));
       for (const entry of discarded ?? []) entry.settle([]);
       return rollback(id);
     };

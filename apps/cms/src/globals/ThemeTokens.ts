@@ -13,6 +13,7 @@ import {
 } from '@sartham/sdk/themes';
 import { invalidateFrontendCacheForChange } from '@/lib/cache/frontendMemoryCache';
 import { purgeGateway } from '@/hooks/purgeGateway';
+import { runAfterTransactionCommit } from '@/lib/cache/purge';
 import { hasRole, isAdmin, isEditorOrAdmin } from '@/lib/auth/access';
 import { THEME_PRESETS, DEFAULT_THEME_PRESET_ID } from '@/lib/themes/presets';
 
@@ -100,6 +101,7 @@ export const validateThemeTokensBeforeValidate: GlobalBeforeValidateHook = ({ da
 /** One signed `version_bump` purge so the gateway cache invalidates in O(1). */
 export const purgeThemeTokensAfterChange: GlobalAfterChangeHook = async ({ doc, req }) => {
   invalidateFrontendCacheForChange('global:theme-tokens');
+  runAfterTransactionCommit(req, () => invalidateFrontendCacheForChange('global:theme-tokens'));
   // `activateTheme` sets this flag so it can dispatch the purge itself with bounded retries after commit.
   if ((req as { context?: Record<string, unknown> } | undefined)?.context?.skipThemeTokensPurge === true) return doc;
   await purgeGateway({ mode: 'version_bump', reason: 'theme_tokens_updated' });
