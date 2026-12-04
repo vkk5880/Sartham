@@ -6,10 +6,12 @@ package singleflight
 import (
 	"context"
 	"errors"
+	"hash/fnv"
 	"net/http"
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/sartham/gateway/internal/cache"
@@ -68,6 +70,9 @@ type Request struct {
 	HasQuery bool
 	// RouteTTL is the route rule TTL. Zero defers to the origin's max-age.
 	RouteTTL time.Duration
+	// CapToUpstream makes the TTL min(RouteTTL, origin s-maxage/max-age). An
+	// origin value of 0 means do not store.
+	CapToUpstream bool
 }
 
 // Config tunes a RequestCoalescer.
@@ -133,6 +138,19 @@ func originMaxAge(h http.Header) time.Duration {
 	return maxAge
 }
 
+const flightShards = 64
+
+type flightShard struct {
+	mu      sync.Mutex
+	flights map[string]*flight
+}
+
+func (rc *RequestCoalescer) shard(key string) *flightShard {
+	h := fnv.New32a()
+	_, _ = h.Write([]byte(key))
+	return &rc.shards[h.Sum32()%flightShards]
+}
+
 type flight struct {
 	oversize  bool
 	done      chan struct{}
@@ -149,8 +167,11 @@ type RequestCoalescer struct {
 
 	microTTL time.Duration
 
-	mu      sync.Mutex
-	flights map[string]*flight
+	shards [flightShards]flightShard
+	// flightCount is the live flight total across shards (bounded by MaxKeys).
+	flightCount atomic.Int64
+
+	mu sync.Mutex
 	// oversize holds keys whose origin response was too large to coalesce, with their expiry.
 	oversize  map[string]time.Time
 	bypassSem chan struct{}
@@ -186,10 +207,26 @@ func NewRequestCoalescer(c *cache.TwoTierCache, cfg Config) *RequestCoalescer {
 	if cfg.LeaderTimeout <= 0 {
 		cfg.LeaderTimeout = DefaultLeaderTimeout
 	}
-	return &RequestCoalescer{
-		cache: c, cfg: cfg, microTTL: micro, flights: map[string]*flight{},
+	rc := &RequestCoalescer{
+		cache: c, cfg: cfg, microTTL: micro,
 		oversize: map[string]time.Time{}, bypassSem: make(chan struct{}, cfg.MaxBypass),
 	}
+	for i := range rc.shards {
+		rc.shards[i].flights = map[string]*flight{}
+	}
+	return rc
+}
+
+// requestTTL resolves the TTL for one request, honoring CapToUpstream.
+func (rc *RequestCoalescer) requestTTL(req Request, origin http.Header) time.Duration {
+	if req.CapToUpstream && req.RouteTTL > 0 {
+		base := req.RouteTTL
+		if a := originMaxAge(origin); a >= 0 && a < base {
+			base = a
+		}
+		return ResolveTTL(base, req.HasQuery, rc.microTTL)
+	}
+	return rc.ResolveRequestTTL(req.RouteTTL, origin, req.HasQuery)
 }
 
 // ResolveRequestTTL picks the base TTL (route, then the origin's max-age, then
@@ -230,7 +267,7 @@ func (rc *RequestCoalescer) ExecuteWithPolicy(ctx context.Context, req Request, 
 		if resp.Path == "" {
 			resp.Path = req.Path
 		}
-		return resp, rc.ResolveRequestTTL(req.RouteTTL, resp.Header, req.HasQuery), nil
+		return resp, rc.requestTTL(req, resp.Header), nil
 	}
 	if hit := rc.cache.Lookup(ctx, req.Key, refresh); hit.Hit {
 		return Outcome{Resp: hit.Resp, Source: SourceCache, Stale: hit.Stale}, nil
@@ -331,20 +368,22 @@ func cloneHeaders(r *cache.CachedResponse) *cache.CachedResponse {
 }
 
 func (rc *RequestCoalescer) join(key string) (*flight, bool, error) {
-	rc.mu.Lock()
-	defer rc.mu.Unlock()
-	if f, ok := rc.flights[key]; ok {
+	sh := rc.shard(key)
+	sh.mu.Lock()
+	defer sh.mu.Unlock()
+	if f, ok := sh.flights[key]; ok {
 		if f.waiters >= rc.cfg.MaxWaiters {
 			return nil, false, ErrMaxWaitersExceeded
 		}
 		f.waiters++
 		return f, false, nil
 	}
-	if len(rc.flights) >= rc.cfg.MaxKeys {
+	if rc.flightCount.Add(1) > int64(rc.cfg.MaxKeys) {
+		rc.flightCount.Add(-1)
 		return nil, false, ErrMaxKeysExceeded
 	}
 	f := &flight{done: make(chan struct{}), waiters: 1}
-	rc.flights[key] = f
+	sh.flights[key] = f
 	return f, true, nil
 }
 
@@ -381,7 +420,7 @@ func (rc *RequestCoalescer) lead(callerCtx context.Context, req Request, f *flig
 			}
 		}
 		if f.cacheable {
-			ttl := rc.ResolveRequestTTL(req.RouteTTL, resp.Header, req.HasQuery)
+			ttl := rc.requestTTL(req, resp.Header)
 			if ttl > 0 {
 				_, _ = rc.cache.Store(ctx, tok, req.Key, req.Path, resp, ttl)
 			} else {
@@ -390,9 +429,11 @@ func (rc *RequestCoalescer) lead(callerCtx context.Context, req Request, f *flig
 			}
 		}
 	}
-	rc.mu.Lock()
-	delete(rc.flights, req.Key)
-	rc.mu.Unlock()
+	sh := rc.shard(req.Key)
+	sh.mu.Lock()
+	delete(sh.flights, req.Key)
+	sh.mu.Unlock()
+	rc.flightCount.Add(-1)
 	close(f.done)
 }
 
@@ -406,8 +447,4 @@ func safeLoad(ctx context.Context, loader LoaderFunc) (resp *cache.CachedRespons
 }
 
 // InFlight reports the number of live flights (for tests and metrics).
-func (rc *RequestCoalescer) InFlight() int {
-	rc.mu.Lock()
-	defer rc.mu.Unlock()
-	return len(rc.flights)
-}
+func (rc *RequestCoalescer) InFlight() int { return int(rc.flightCount.Load()) }

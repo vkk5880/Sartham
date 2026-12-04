@@ -45,12 +45,15 @@ func attach(t *testing.T, rc *RequestCoalescer, n int, call func(i int)) *sync.W
 	}
 	deadline := time.Now().Add(2 * time.Second)
 	for time.Now().Before(deadline) {
-		rc.mu.Lock()
 		w := 0
-		for _, f := range rc.flights {
-			w += f.waiters
+		for i := range rc.shards {
+			sh := &rc.shards[i]
+			sh.mu.Lock()
+			for _, f := range sh.flights {
+				w += f.waiters
+			}
+			sh.mu.Unlock()
 		}
-		rc.mu.Unlock()
 		if w >= n {
 			return &wg
 		}

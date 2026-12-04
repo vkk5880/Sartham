@@ -10,8 +10,45 @@ import (
 	"net/url"
 	"path"
 	"strings"
+	"sync"
 	"time"
 )
+
+// proxyBufferSize is the size of each pooled ReverseProxy copy buffer.
+const proxyBufferSize = 32 << 10
+
+type bufferPool struct{ p sync.Pool }
+
+func newBufferPool() *bufferPool {
+	return &bufferPool{p: sync.Pool{New: func() any { b := make([]byte, proxyBufferSize); return &b }}}
+}
+
+// Get implements httputil.BufferPool.
+func (b *bufferPool) Get() []byte { return *(b.p.Get().(*[]byte)) }
+
+// Put implements httputil.BufferPool.
+func (b *bufferPool) Put(buf []byte) {
+	if cap(buf) != proxyBufferSize {
+		return
+	}
+	buf = buf[:proxyBufferSize]
+	b.p.Put(&buf)
+}
+
+// NewDefaultUpstreamTransport is the tuned upstream pool: no environment proxy,
+// 256 idle connections per upstream, HTTP/1.1 only and no transparent compression.
+func NewDefaultUpstreamTransport() *http.Transport {
+	return &http.Transport{
+		Proxy:                 nil,
+		MaxIdleConns:          2048,
+		MaxIdleConnsPerHost:   256,
+		IdleConnTimeout:       90 * time.Second,
+		ResponseHeaderTimeout: 60 * time.Second,
+		ForceAttemptHTTP2:     false,
+		DisableCompression:    true,
+		DialContext:           (&net.Dialer{Timeout: 5 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
+	}
+}
 
 // Proxy errors.
 var (
@@ -54,21 +91,16 @@ func NewReverseProxyHandler(pool *UpstreamPool, opts ProxyOptions) *ReverseProxy
 	}
 	rt := opts.Transport
 	if rt == nil {
-		rt = &http.Transport{
-			Proxy:                 nil,
-			MaxIdleConnsPerHost:   64,
-			IdleConnTimeout:       60 * time.Second,
-			ResponseHeaderTimeout: 60 * time.Second,
-			DisableCompression:    true,
-			DialContext:           (&net.Dialer{Timeout: 5 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
-		}
+		rt = NewDefaultUpstreamTransport()
 	}
 	h.rt = rt
 	h.rp = &httputil.ReverseProxy{
-		Transport:     rt,
-		FlushInterval: -1,
-		Rewrite:       h.rewrite,
-		ErrorHandler:  proxyError,
+		Transport: rt,
+		// FlushInterval stays 0: ReverseProxy itself flushes immediately for
+		// text/event-stream and for responses of unknown length (chunked).
+		BufferPool:   newBufferPool(),
+		Rewrite:      h.rewrite,
+		ErrorHandler: proxyError,
 	}
 	return h
 }

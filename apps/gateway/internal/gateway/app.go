@@ -126,11 +126,14 @@ type App struct {
 }
 
 // deferredReader opens cms.db the first time it exists (first-boot support).
+// Attach and Close serialize on mu; the per-request read is one atomic load.
 type deferredReader struct {
-	mu    sync.RWMutex
-	inner hydrator.LiveSlotReader
+	mu    sync.Mutex
+	inner atomic.Pointer[readerBox]
 	open  func() (hydrator.LiveSlotReader, error)
 }
+
+type readerBox struct{ r hydrator.LiveSlotReader }
 
 var errNoReader = errors.New("gateway: database is not attached yet")
 
@@ -138,28 +141,25 @@ var errNoReader = errors.New("gateway: database is not attached yet")
 func (d *deferredReader) Attach() error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	if d.inner != nil {
+	if d.inner.Load() != nil {
 		return nil
 	}
 	r, err := d.open()
 	if err != nil {
 		return err
 	}
-	d.inner = r
+	d.inner.Store(&readerBox{r: r})
 	return nil
 }
 
 // Attached reports whether the reader is open.
-func (d *deferredReader) Attached() bool {
-	d.mu.RLock()
-	defer d.mu.RUnlock()
-	return d.inner != nil
-}
+func (d *deferredReader) Attached() bool { return d.inner.Load() != nil }
 
 func (d *deferredReader) get() hydrator.LiveSlotReader {
-	d.mu.RLock()
-	defer d.mu.RUnlock()
-	return d.inner
+	if b := d.inner.Load(); b != nil {
+		return b.r
+	}
+	return nil
 }
 
 func (d *deferredReader) GetBatch(ctx context.Context, keys []hydrator.LiveSlotKey, uid string) (map[string]any, error) {
@@ -186,12 +186,11 @@ func (d *deferredReader) Dialect() string {
 func (d *deferredReader) Close() error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	if d.inner == nil {
+	b := d.inner.Swap(nil)
+	if b == nil {
 		return nil
 	}
-	err := d.inner.Close()
-	d.inner = nil
-	return err
+	return b.r.Close()
 }
 
 // NewApp builds every component. It starts no listener and no worker.
@@ -622,7 +621,7 @@ func (a *App) serveDynamic(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	origin := r
-	if decision.StripTokens {
+	if decision.StripTokens || decision.PublicEdge {
 		stripped, ok := cache.PreparePublicShellOriginRequest(r, decision.CacheMode)
 		if !ok {
 			w.Header().Set("X-Gateway-Cache", "bypass")
@@ -637,6 +636,17 @@ func (a *App) serveDynamic(w http.ResponseWriter, r *http.Request) {
 		a.proxyH.ServeHTTP(w, r)
 		return
 	}
+	if r.Method == http.MethodHead {
+		// Only the public edge endpoints reach here with HEAD. A hit is served from the
+		// GET entry; a miss is proxied and never stored (its empty body would poison the key).
+		if hit := a.cache.Lookup(r.Context(), key, nil); hit.Hit {
+			a.writeResponse(w, r, singleflight.Outcome{Resp: hit.Resp, Source: singleflight.SourceCache, Stale: hit.Stale})
+			return
+		}
+		w.Header().Set("X-Gateway-Cache", "bypass")
+		a.proxyH.ServeHTTP(w, origin)
+		return
+	}
 	loader := func(ctx context.Context) (*cache.CachedResponse, error) {
 		cr, err := a.proxyH.ForwardAndCapture(origin.WithContext(ctx), maxCaptureBytes)
 		if err != nil {
@@ -645,11 +655,12 @@ func (a *App) serveDynamic(w http.ResponseWriter, r *http.Request) {
 			}
 			return nil, err
 		}
-		return &cache.CachedResponse{StatusCode: cr.StatusCode, Header: stripHop(cr.Header), Body: cr.Body, Path: cache.CanonicalPath(r)}, nil
+		return &cache.CachedResponse{StatusCode: cr.StatusCode, Header: stripHop(cr.Header), Body: cr.Body, Path: cache.CanonicalPath(r), HasLiveSlots: cache.ContainsLiveSlotMarker(cr.Body)}, nil
 	}
 	out, err := a.coal.ExecuteWithPolicy(r.Context(), singleflight.Request{
-		Key: key, Path: cache.CanonicalPath(r), Method: r.Method, HasQuery: r.URL.RawQuery != "",
-		RouteTTL: time.Duration(decision.TTLSeconds) * time.Second,
+		Key: key, Path: cache.CanonicalPath(r), Method: r.Method, // The query-string micro-TTL clamp does not apply to the public edge endpoints.
+		HasQuery: r.URL.RawQuery != "" && !decision.PublicEdge,
+		RouteTTL: time.Duration(decision.TTLSeconds) * time.Second, CapToUpstream: decision.CapToUpstreamTTL,
 	}, loader)
 	if err != nil {
 		switch {
@@ -701,7 +712,7 @@ func (a *App) writeResponse(w http.ResponseWriter, r *http.Request, out singlefl
 		h[k] = append([]string(nil), vs...)
 	}
 	h.Set("X-Gateway-Cache", cacheLabel(out))
-	if isHTMLNonRSC(r, resp.Header) {
+	if resp.HasLiveSlots && isHTMLNonRSC(r, resp.Header) {
 		res := a.hydr.HydrateHTMLResult(r.Context(), r, body)
 		body = res.Body
 		hydrator.ApplyHydratedHeaders(h, res)

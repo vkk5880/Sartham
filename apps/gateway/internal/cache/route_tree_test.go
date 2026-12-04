@@ -20,7 +20,7 @@ func TestRouteTreeReservedAlwaysBypass(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, p := range []string{"/admin", "/admin/collections", "/api", "/api/paywalls/content", "/api/live-slots", "/api/internal/purge",
-		"/setup", "/__preview/home", "/cart", "/checkout", "/login", "/_next/static/x.js", "/_themes/a/dist/x.css", "/_plugins/a/dist/x.js", "/internal", "/ADMIN", "/foo/../admin"} {
+		"/setup", "/__preview/home", "/cart", "/checkout", "/login", "/_next/data/x.json", "/_next/static", "/_themes/a/dist/x.css", "/_plugins/a/dist/x.js", "/internal", "/ADMIN", "/foo/../admin"} {
 		d := tree.Match(routeReq("GET", p, nil))
 		if d.Action != ActionBypass || !d.KeepCredentials {
 			t.Errorf("%s must bypass, got %+v", p, d)

@@ -3,6 +3,7 @@
 package cache
 
 import (
+	"bytes"
 	"errors"
 	"net/http"
 	"net/url"
@@ -214,4 +215,10 @@ func IsCacheableResponse(status int, h http.Header) bool {
 		return false
 	}
 	return true
+}
+
+// ContainsLiveSlotMarker reports whether an HTML body carries LiveSlot markers.
+// It is computed once when a response is loaded, so cache hits skip scanning.
+func ContainsLiveSlotMarker(body []byte) bool {
+	return bytes.Contains(body, []byte(liveSlotMarker))
 }

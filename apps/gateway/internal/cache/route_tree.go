@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"path"
 	"strings"
 	"sync/atomic"
@@ -36,6 +37,57 @@ type RouteDecision struct {
 	KeepCredentials bool
 	// Reserved is true for the never-cached prefixes.
 	Reserved bool
+	// PublicEdge is true for the opt-in anonymous public read endpoints
+	// (/api/posts, /api/search and /_next/static/*).
+	PublicEdge bool
+	// CapToUpstreamTTL asks the TTL resolver to use min(TTLSeconds, upstream s-maxage/max-age).
+	CapToUpstreamTTL bool
+}
+
+// Public edge cache policy (design S7).
+const (
+	postsEdgeTTLSeconds  = 60
+	searchEdgeTTLSeconds = 60
+	staticEdgeTTLSeconds = 3600
+	maxPublicEdgeQuery   = 2048
+	staticAssetPrefix    = "/_next/static/"
+)
+
+// matchPublicEdge handles the allowlisted anonymous public read endpoints.
+// handled is false for every other path. A handled path that fails any
+// condition returns a reserved bypass decision, never a cache decision.
+func matchPublicEdge(r *http.Request, canon string) (d RouteDecision, handled bool) {
+	var ttl int
+	capUp := false
+	switch {
+	case canon == "/api/posts":
+		ttl = postsEdgeTTLSeconds
+	case canon == "/api/search":
+		ttl, capUp = searchEdgeTTLSeconds, true
+	case strings.HasPrefix(canon, staticAssetPrefix) && len(canon) > len(staticAssetPrefix):
+		ttl = staticEdgeTTLSeconds
+	default:
+		return RouteDecision{}, false
+	}
+	bypass := RouteDecision{Action: ActionBypass, CacheMode: RenderAlwaysBypass, KeepCredentials: true, Reserved: true}
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		return bypass, true
+	}
+	if r.Header.Get("Range") != "" || IsAuthenticatedRequest(r) || IsPreviewRequest(r) || len(r.URL.RawQuery) > maxPublicEdgeQuery {
+		return bypass, true
+	}
+	if r.URL.RawQuery != "" {
+		q, err := url.ParseQuery(r.URL.RawQuery)
+		if err != nil {
+			return bypass, true
+		}
+		for k := range q {
+			if strings.EqualFold(k, "draft") || strings.EqualFold(k, "preview") {
+				return bypass, true
+			}
+		}
+	}
+	return RouteDecision{Action: ActionServeFromCache, CacheMode: RenderPublicCached, TTLSeconds: ttl, PublicEdge: true, CapToUpstreamTTL: capUp}, true
 }
 
 // reservedPrefixes always bypass and keep credentials.
@@ -217,6 +269,9 @@ func (t *RouteTree) Match(r *http.Request) RouteDecision {
 	bypass := RouteDecision{Action: ActionBypass, CacheMode: RenderAlwaysBypass, KeepCredentials: true}
 	snap := t.snap.Load()
 	canon := CanonicalPath(r)
+	if d, ok := matchPublicEdge(r, canon); ok {
+		return d
+	}
 	if IsReservedPath(canon) {
 		bypass.Reserved = true
 		return bypass

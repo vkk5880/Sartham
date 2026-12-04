@@ -33,6 +33,8 @@ type CachedResponse struct {
 	Path string `json:"p,omitempty"`
 	// StoredAtUnixNano is when the entry was produced, used by revocation fences.
 	StoredAtUnixNano int64 `json:"t,omitempty"`
+	// HasLiveSlots is set once at store time: false lets L1 hits skip HTML scanning.
+	HasLiveSlots bool `json:"ls,omitempty"`
 }
 
 // Clone returns a deep copy.
