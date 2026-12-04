@@ -145,13 +145,14 @@ async function readGlobalOrEmpty(req: { payload: { findGlobal: (a: Rec) => Promi
 export function applyOnSaveSeoPipeline(collectionSlug: string): CollectionBeforeChangeHook {
   return async ({ data, originalDoc, req }) => {
     if (!isRec(data)) return data;
-    const [site, seo] = await Promise.all([
-      readGlobalOrEmpty(req as never, 'site-settings'),
-      readGlobalOrEmpty(req as never, 'seo-settings'),
-    ]);
-    const siteUrl = parseOrigin(site.siteUrl) ?? parseOrigin(process.env.NEXT_PUBLIC_SERVER_URL);
     const incomingMeta = isRec(data.meta) ? data.meta : undefined;
-    if (incomingMeta && 'canonicalUrl' in incomingMeta) {
+    // Without a manual canonical there is nothing to normalize and nothing to persist, so the globals are not read.
+    if (incomingMeta && str(incomingMeta.canonicalUrl) !== undefined) {
+      const [site, seo] = await Promise.all([
+        readGlobalOrEmpty(req as never, 'site-settings'),
+        readGlobalOrEmpty(req as never, 'seo-settings'),
+      ]);
+      const siteUrl = parseOrigin(site.siteUrl) ?? parseOrigin(process.env.NEXT_PUBLIC_SERVER_URL);
       try {
         const normalized = normalizeManualCanonical(incomingMeta.canonicalUrl, siteUrl);
         if (normalized !== undefined) data.meta = { ...incomingMeta, canonicalUrl: normalized };
@@ -161,14 +162,14 @@ export function applyOnSaveSeoPipeline(collectionSlug: string): CollectionBefore
           errors: [{ path: 'meta.canonicalUrl', message: error instanceof Error ? error.message : 'Invalid canonical URL.' }],
         });
       }
+      // Resolvability check only. The resolved values are never persisted.
+      resolveThreeTierSeoMeta({
+        doc: { ...(isRec(originalDoc) ? originalDoc : {}), ...data },
+        collectionSlug,
+        siteDefaults: site,
+        seoDefaults: seo,
+      });
     }
-    // Resolvability check only. The resolved values are never persisted.
-    resolveThreeTierSeoMeta({
-      doc: { ...(isRec(originalDoc) ? originalDoc : {}), ...data },
-      collectionSlug,
-      siteDefaults: site,
-      seoDefaults: seo,
-    });
     return data;
   };
 }

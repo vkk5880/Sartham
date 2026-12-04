@@ -5,6 +5,7 @@ import {
   GATEWAY_PURGE_ENDPOINT,
   PURGE_HMAC_PURPOSE,
   dispatchGatewayPurge,
+  flushPendingGatewayPurges,
   flushPendingPostCommitPurges,
   normalizePurgePaths,
   purgeGatewayCacheAfterChange,
@@ -163,6 +164,7 @@ describe('schedulePostCommitPurge', () => {
     await Promise.resolve();
     expect(fetchImpl).not.toHaveBeenCalled();
     await db.commitTransaction('tx1');
+    await flushPendingGatewayPurges(); // delivery is a background queue (V2-M8)
     expect(fetchImpl).toHaveBeenCalledTimes(1);
     const body = JSON.parse((fetchImpl.mock.calls[0] as any)[1].body);
     expect(body.paths).toEqual(['/a', '/b', '/c']);

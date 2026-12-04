@@ -10,6 +10,10 @@ export const dynamic = 'force-dynamic';
 
 const DEFAULT_PROBE_TIMEOUT_MS = 2000;
 const MAX_PROBE_TIMEOUT_MS = 30_000;
+/** A passing schema check is reused for this long. A failure is never latched. */
+const HEALTH_SCHEMA_LATCH_MS = 30_000;
+/** Keyed by the live adapter object, so a new adapter (restart, restore, tests) starts unlatched. */
+const schemaLatch = new WeakMap<object, number>();
 
 type Reason =
   | 'ok'
@@ -55,7 +59,13 @@ async function runProbe(): Promise<{ db: boolean; schema: boolean }> {
   const result = await checkDatabaseConnectivity(payload.db as unknown as DatabaseProbeTarget);
   if (!result.connected) return { db: false, schema: false };
   try {
-    await assertSchemaCurrent();
+    const target = payload.db as unknown as object;
+    const latchedUntil = schemaLatch.get(target);
+    if (latchedUntil === undefined || Date.now() >= latchedUntil) {
+      schemaLatch.delete(target);
+      await assertSchemaCurrent();
+      schemaLatch.set(target, Date.now() + HEALTH_SCHEMA_LATCH_MS);
+    }
     return { db: true, schema: true };
   } catch {
     return { db: true, schema: false };
