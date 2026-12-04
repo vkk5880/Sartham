@@ -49,7 +49,7 @@ async function makeWorld(rows = 1000): Promise<World> {
     mkdirSync(path.join(dirA, d), { recursive: true });
     await writeFile(path.join(dirA, d, f), c);
   }
-  const db = new DatabaseSync(path.join(dirA, 'data', 'cms.db'));
+  const db = new DatabaseSync(path.join(dirA, 'cms.db'));
   db.exec('PRAGMA journal_mode=WAL; CREATE TABLE users(id INTEGER PRIMARY KEY, name TEXT); CREATE TABLE posts(id INTEGER PRIMARY KEY, t TEXT)');
   db.exec('BEGIN');
   const ins = db.prepare('INSERT INTO users(name) VALUES (?)');
@@ -104,10 +104,10 @@ async function makeWorld(rows = 1000): Promise<World> {
         return ok();
       case 'env': {
         if (world.fail.restore) return { exitCode: 1, stdout: '', stderr: 'restore failed' };
-        const d = new DatabaseSync(path.join(dirA, 'data', 'cms.db'));
+        const d = new DatabaseSync(path.join(dirA, 'cms.db'));
         d.exec('PRAGMA wal_checkpoint(TRUNCATE)');
         d.close();
-        cpSync(path.join(dirA, 'data', 'cms.db'), path.join(hostDir(dest), 'data', 'cms.db'));
+        cpSync(path.join(dirA, 'cms.db'), path.join(hostDir(dest), 'cms.db'));
         return ok();
       }
       default:
@@ -184,7 +184,7 @@ describe('runServerMigration', () => {
     expect(r.rolledBackBarrier).toBe(false);
     expect(r.writePauseMs).toBeLessThan(5000);
     expect(phases).toEqual(['preflight', 'pass1', 'barrier', 'quiesce', 'litestream_flush', 'pass2', 'restore', 'health', 'parity', 'promote']);
-    const b = new DatabaseSync(path.join(w.dirB, 'data', 'cms.db'), { readOnly: true });
+    const b = new DatabaseSync(path.join(w.dirB, 'cms.db'), { readOnly: true });
     expect((b.prepare('SELECT count(*) AS c FROM users').get() as { c: number }).c).toBe(1000);
     b.close();
     expect(await computeZone3AssetManifest(w.dirB)).toEqual(await computeZone3AssetManifest(w.dirA));
@@ -244,7 +244,7 @@ describe('runServerMigration', () => {
       hooks: {
         after: {
           restore: () => {
-            const d = new DatabaseSync(path.join(w.dirB, 'data', 'cms.db'));
+            const d = new DatabaseSync(path.join(w.dirB, 'cms.db'));
             d.exec('DELETE FROM users WHERE id <= 3');
             d.close();
           },
