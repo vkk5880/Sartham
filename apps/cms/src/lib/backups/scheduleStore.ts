@@ -271,7 +271,20 @@ export function kickBackupJobInBackground(payload: Payload, options: { force?: b
   });
 }
 
-/** At most one timer per process. Not started under Vitest unless `force` is set. */
+/**
+ * True while the Payload database adapter has a live drizzle handle. Payload's `db.destroy()` (used by scripts and
+ * test seeders that boot Payload and then release it, and by dev HMR `reload()` before it reconnects) sets
+ * `drizzle` to `undefined`; raw SQL issued then fails with "Cannot read properties of undefined (reading 'all')".
+ */
+export function isPayloadDbConnected(payload: Pick<Payload, 'db'>): boolean {
+  const db = payload.db as { drizzle?: unknown } | undefined;
+  return db !== undefined && db !== null && db.drizzle !== undefined && db.drizzle !== null;
+}
+
+/**
+ * At most one timer per process. Not started under Vitest unless `force` is set. A tick is skipped while the
+ * adapter is disconnected, so a destroyed instance stays quiet and an HMR reconnect resumes scheduling.
+ */
 export function startBackupScheduleTimer(payload: Payload, options: { intervalMs?: number; force?: boolean } = {}): boolean {
   if (process.env.VITEST && !options.force) return false;
   const s = timerState();
@@ -282,7 +295,7 @@ export function startBackupScheduleTimer(payload: Payload, options: { intervalMs
       stopBackupScheduleTimer();
       return;
     }
-    if (running) return;
+    if (running || !isPayloadDbConnected(payload)) return;
     running = true;
     void (async () => {
       try {
