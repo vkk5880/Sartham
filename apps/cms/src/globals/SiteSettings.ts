@@ -1,6 +1,6 @@
 import { APIError } from 'payload';
 import type { FieldAccess, GlobalAfterChangeHook, GlobalConfig } from 'payload';
-import { validateVisibilityGroupValue } from '@/lib/admin/visibility';
+import { validateVisibilityGroupValue } from '@/lib/site/adminVisibilityContract';
 import { isAdmin, isPublic } from '@/lib/auth/access';
 import { schedulePostCommitPurge } from '@/lib/cache/purge';
 
