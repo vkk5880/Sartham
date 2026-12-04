@@ -1,8 +1,19 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createWebhookBuildWorker, getRevisionQueue, resetRevisionQueueForTests } from '@/lib/deploy/revisionQueue';
+
+let dataDir = '';
+beforeEach(() => {
+  dataDir = mkdtempSync(path.join(tmpdir(), 'rq-'));
+  process.env.CMS_DATA_DIR = dataDir;
+});
 
 afterEach(() => {
   resetRevisionQueueForTests();
+  delete process.env.CMS_DATA_DIR;
+  rmSync(dataDir, { recursive: true, force: true });
   delete process.env.DEPLOY_BUILD_WEBHOOK_URL;
 });
 
