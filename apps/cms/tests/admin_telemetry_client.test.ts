@@ -285,3 +285,67 @@ describe('telemetry buffer singleton', () => {
     resetTelemetryBufferForTests();
   });
 });
+
+describe('recordSsrPoolEvent', () => {
+  it('enqueues a schema-valid, scrubbed NEXT_SSR_POOL event with the parsed trace id', async () => {
+    const { recordSsrPoolEvent, flushTelemetryBuffer, resetTelemetryBufferForTests, parseTraceparent } = await import(
+      '@/lib/admin/telemetryClient'
+    );
+    const { TelemetryEventV2Schema } = await import('@sartham/sdk');
+    resetTelemetryBufferForTests();
+    const bodies: string[] = [];
+    const base = await listen((req, res) => {
+      let body = '';
+      req.on('data', (c) => (body += c));
+      req.on('end', () => {
+        bodies.push(body);
+        res.statusCode = 204;
+        res.end();
+      });
+    });
+    process.env.ANALYTICS_INTERNAL_URL = base;
+    process.env.GATEWAY_HMAC_SECRET = 'unit-secret';
+    process.env.CMS_MODE = 'studio';
+    process.env.WORKER_TOTAL = '2';
+    process.env.WORKER_INDEX = '1';
+    const trace = '4bf92f3577b34da6a3ce929d0e0e4736';
+    const request = new Request('http://localhost/api/live-query', {
+      headers: {
+        traceparent: `00-${trace}-00f067aa0ba902b7-01`,
+        cookie: 'payload-token=SECRET_COOKIE',
+        authorization: 'Bearer SECRET_AUTH',
+        'x-forwarded-for': '203.0.113.9',
+      },
+    });
+    expect(
+      recordSsrPoolEvent({
+        route: '/api/live-query?token=SECRET_TOKEN&keys=a',
+        status: 200,
+        ttfbMs: 12.5,
+        collectionSlug: 'posts',
+        liveSlotCount: 3,
+        request,
+      }),
+    ).toBe(true);
+    expect(recordSsrPoolEvent({ route: '/x', status: 99, ttfbMs: 1 })).toBe(false);
+    await flushTelemetryBuffer();
+    expect(bodies).toHaveLength(1);
+    expect(bodies[0]).not.toMatch(/SECRET_|203\.0\.113/);
+    const { events } = JSON.parse(bodies[0]!) as { events: unknown[] };
+    expect(events).toHaveLength(1);
+    const parsed = TelemetryEventV2Schema.parse(events[0]);
+    expect(parsed).toMatchObject({
+      layer: 'NEXT_SSR_POOL',
+      status: 200,
+      cms_mode: 'studio',
+      worker_id: 'worker-1',
+      collection_slug: 'posts',
+      live_slot_count: 3,
+      trace_id: trace,
+    });
+    expect(parsed.route).toBe('/api/live-query?token=[REDACTED]&keys=a');
+    expect(parseTraceparent('garbage')).toBeUndefined();
+    expect(parseTraceparent(`00-${'0'.repeat(32)}-00f067aa0ba902b7-01`)).toBeUndefined();
+    resetTelemetryBufferForTests();
+  });
+});

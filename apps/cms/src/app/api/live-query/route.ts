@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getPayload } from 'payload';
+import { recordSsrPoolEvent } from '@/lib/admin/telemetryClient';
 import config from '@/payload.config';
 import { qualifyTableName } from '@/lib/schemas/ddl';
 import { executeRawSql, getActivePostgresSchema, getActiveSqlDialect } from '@/lib/schemas/migrationRunner';
@@ -68,7 +69,7 @@ function json(status: number, body: unknown): NextResponse {
   return NextResponse.json(body, { status, headers: HEADERS });
 }
 
-export async function GET(request: Request): Promise<NextResponse> {
+async function handleGet(request: Request): Promise<NextResponse> {
   const payload = await getPayload({ config });
   let user: { id: number | string; collection?: string } | null = null;
   try {
@@ -128,4 +129,34 @@ export async function GET(request: Request): Promise<NextResponse> {
     // Read failure leaks nothing.
   }
   return json(200, { values });
+}
+
+function countKeys(request: Request): number | undefined {
+  try {
+    const raw = new URL(request.url).searchParams.get('keys');
+    return raw ? Math.min(raw.split(',').length, MAX_KEYS) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Records one NEXT_SSR_POOL event after the status is known. A telemetry failure never alters the response. */
+async function withTelemetry(request: Request, route: string, run: () => Promise<NextResponse>): Promise<NextResponse> {
+  const started = performance.now();
+  let status = 500;
+  try {
+    const res = await run();
+    status = res.status;
+    return res;
+  } finally {
+    try {
+      recordSsrPoolEvent({ route, status, ttfbMs: performance.now() - started, liveSlotCount: countKeys(request), request });
+    } catch {
+      // telemetry must never change the response
+    }
+  }
+}
+
+export function GET(request: Request): Promise<NextResponse> {
+  return withTelemetry(request, '/api/live-query', () => handleGet(request));
 }
