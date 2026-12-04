@@ -7,7 +7,8 @@ import {
 
 /**
  * Pure dual-dialect DDL builder for `table` storage. Emits only `CREATE TABLE`, `CREATE INDEX`,
- * `ALTER TABLE ... ADD COLUMN` and `ALTER TABLE ... RENAME TO`. Never `DROP`.
+ * `ALTER TABLE ... ADD COLUMN` and `ALTER TABLE ... RENAME TO`. Never `DROP` of data. The single exception is
+ * `DROP INDEX IF EXISTS` for a stale global unique index of a field that became `localized`.
  */
 
 export type SqlDialect = 'sqlite' | 'postgres';
@@ -142,6 +143,16 @@ function systemColumns(dialect: SqlDialect): string[] {
   ];
 }
 
+/** Per-locale values of a `table` schema (S6). The leading underscore keeps it clear of every field column. */
+export const LOCALE_TRANSLATIONS_COLUMN = '_translations';
+const QUOTED_TRANSLATIONS_COLUMN = `"${LOCALE_TRANSLATIONS_COLUMN}"`;
+
+export function schemaHasLocalizedFields(fields: readonly Pick<CustomFieldDefinition, 'localized'>[]): boolean {
+  return fields.some((field) => field.localized === true);
+}
+
+const translationsColumnType = (dialect: SqlDialect) => (dialect === 'postgres' ? 'JSONB' : 'TEXT');
+
 export function generateCreateTableSQL(schema: DdlSchemaInput, dialect: SqlDialect, options: DdlOptions = {}): string {
   const table = qualifyTableName(getDynamicTableName(schema.slug), dialect, options.pgSchema);
   const seen = new Set<string>();
@@ -151,6 +162,7 @@ export function generateCreateTableSQL(schema: DdlSchemaInput, dialect: SqlDiale
     seen.add(name);
     return `${quoteSqlIdentifier(name)} ${mapFieldToSqlType(field, dialect)}`;
   });
+  if (schemaHasLocalizedFields(schema.fields)) cols.push(`${QUOTED_TRANSLATIONS_COLUMN} ${translationsColumnType(dialect)}`);
   return `CREATE TABLE IF NOT EXISTS ${table} (${[...systemColumns(dialect), ...cols].join(', ')});`;
 }
 
@@ -165,7 +177,8 @@ export function generateCreateIndexSQL(schema: DdlSchemaInput, dialect: SqlDiale
   };
   add(['slug'], true);
   add(['status'], false);
-  for (const field of schema.fields) if (field.validation?.unique) add([field.name], true);
+  // A localized unique field is unique per locale, so the global index is not created. The ledger enforces it.
+  for (const field of schema.fields) if (field.validation?.unique && field.localized !== true) add([field.name], true);
   for (const index of schema.indexes ?? []) add(index.fields, index.unique === true);
   return out;
 }
@@ -208,6 +221,19 @@ export function generateAlterAddColumnSQL(
     suffix = ` DEFAULT ${sqlLiteral(field.defaultValue, dialect)}`;
   }
   return `ALTER TABLE ${table} ADD COLUMN ${quoteSqlIdentifier(name)} ${type}${suffix};`;
+}
+
+/** Additive `ADD COLUMN` of the nullable `_translations` column. */
+export function generateAddTranslationsColumnSQL(slug: string, dialect: SqlDialect, options: DdlOptions = {}): string {
+  const table = qualifyTableName(getDynamicTableName(slug), dialect, options.pgSchema);
+  return `ALTER TABLE ${table} ADD COLUMN ${QUOTED_TRANSLATIONS_COLUMN} ${translationsColumnType(dialect)};`;
+}
+
+/** Drops the global `uidx_ext_*` unique index that a field had before it became `localized`. Idempotent. */
+export function generateDropObsoleteLocalizedUniqueIndexSQL(slug: string, column: string, dialect: SqlDialect, options: DdlOptions = {}): string {
+  const tableName = getDynamicTableName(slug);
+  const idx = quoteSqlIdentifier(getDynamicIndexName(tableName, assertColumn(column), true));
+  return `DROP INDEX IF EXISTS ${dialect === 'postgres' ? `${quoteSqlIdentifier(options.pgSchema ?? DEFAULT_POSTGRES_SCHEMA)}.` : ''}${idx};`;
 }
 
 export interface ArchiveTableOptions extends DdlOptions {

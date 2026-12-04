@@ -1,6 +1,12 @@
 import type { Payload } from 'payload';
-import { CustomSchemaRbacRulesSchema, type CustomFieldDefinition } from '@sartham/sdk/schemas/customEntryContracts';
+import {
+  CustomSchemaRbacRulesSchema,
+  LocaleCodeSchema,
+  SupportedLocalesSchema,
+  type CustomFieldDefinition,
+} from '@sartham/sdk/schemas/customEntryContracts';
 import { CUSTOM_ENTRY_SLUG_REGEX } from '@/collections/CustomEntries';
+import { CUSTOM_SCHEMAS_SLUG } from '@/collections/CustomSchemas';
 import { extractUserRoles } from '@/lib/auth/access';
 import { dispatchGatewayPurge } from '@/lib/cache/purge';
 import { trackActiveWriter } from '@/lib/lifecycle/quiesce';
@@ -13,8 +19,11 @@ import {
   type EntryListQuery,
   type EntryOperator,
   type EntryPredicate,
+  type EntryWrite,
   type EntrySort,
+  type EntryTranslations,
   type StoredCustomSchema,
+  resolveStoredSchemaLocales,
 } from '@/lib/schemas/storageRegistry';
 import { schemaCompiler } from '@/lib/schemas/validator';
 
@@ -90,7 +99,149 @@ export async function loadCustomSchemaBySlug(payload: Payload, slug: string): Pr
   if (typeof slug !== 'string' || !/^[a-z][a-z0-9_-]{1,62}$/.test(slug)) throw new ExtQueryError(404, 'Not found.');
   const schema = await findSchemaBySlug(payload, slug);
   if (!schema || schema.status === 'archived') throw new ExtQueryError(404, 'Not found.');
-  return schema;
+  return withLocaleConfig(payload, schema);
+}
+
+/** `StoredCustomSchema` rows carry the locale config when the lifecycle loader maps it. Otherwise read the two columns. */
+async function withLocaleConfig(payload: Payload, schema: StoredCustomSchema): Promise<StoredCustomSchema> {
+  if ('defaultLocale' in schema || 'supportedLocales' in schema) return schema;
+  let doc: Record<string, unknown> | null = null;
+  try {
+    doc = (await payload.findByID({
+      collection: CUSTOM_SCHEMAS_SLUG as never,
+      id: schema.id,
+      depth: 0,
+      overrideAccess: true,
+      select: { defaultLocale: true, supportedLocales: true } as never,
+    })) as unknown as Record<string, unknown> | null;
+  } catch {
+    doc = null;
+  }
+  const defaultLocale = LocaleCodeSchema.safeParse(doc?.defaultLocale);
+  const supported = SupportedLocalesSchema.safeParse(doc?.supportedLocales);
+  return { ...schema, defaultLocale: defaultLocale.success ? defaultLocale.data : null, supportedLocales: supported.success ? supported.data : null };
+}
+
+// ---------------------------------------------------------------------------
+// Locale resolution
+// ---------------------------------------------------------------------------
+
+const UNSUPPORTED_LOCALE = 'Unsupported locale.';
+const MAX_ACCEPT_LANGUAGE_LENGTH = 512;
+const MAX_ACCEPT_LANGUAGE_TAGS = 32;
+
+export interface ExtLocaleMeta {
+  /** The locale that produced the values. `?locale=all` reports the default locale. */
+  locale: string;
+  isMultiLocale: boolean;
+}
+
+export interface ExtRequestOptions {
+  /** Raw `?locale=` value (`null` when absent). */
+  queryLocale?: string | null;
+  /** Raw `?fallback=` value (`null` when absent). */
+  fallback?: string | null;
+  /** `Accept-Language`, for read requests only. */
+  acceptLanguage?: string | null;
+  /** Called with the resolved locale before the operation runs, so the route can set response headers. */
+  onResolved?: (meta: ExtLocaleMeta) => void;
+}
+
+const findSupported = (supported: readonly string[], code: string): string | undefined => supported.find((c) => c.toLowerCase() === code.toLowerCase());
+
+function matchAcceptLanguage(supported: readonly string[], header: string): string | undefined {
+  const tags = header
+    .slice(0, MAX_ACCEPT_LANGUAGE_LENGTH)
+    .split(',')
+    .slice(0, MAX_ACCEPT_LANGUAGE_TAGS)
+    .flatMap((part, index) => {
+      const [rawTag = '', ...params] = part.trim().split(';');
+      const tag = LocaleCodeSchema.safeParse(rawTag.trim());
+      if (!tag.success) return [];
+      let q = 1;
+      for (const param of params) {
+        const m = /^\s*q\s*=\s*(0(?:\.\d{0,3})?|1(?:\.0{0,3})?)\s*$/i.exec(param);
+        if (!m) return [];
+        q = Number(m[1]);
+      }
+      return q > 0 ? [{ code: tag.data, q, index }] : [];
+    })
+    .sort((a, b) => b.q - a.q || a.index - b.index);
+  for (const { code } of tags) {
+    const exact = findSupported(supported, code);
+    if (exact) return exact;
+    const language = code.split('-')[0]?.toLowerCase();
+    const byLanguage = supported.find((c) => c.split('-')[0]?.toLowerCase() === language);
+    if (byLanguage) return byLanguage;
+  }
+  return undefined;
+}
+
+/**
+ * Order: explicit `?locale=`, then `Accept-Language`, then the schema default. A present but invalid or unsupported
+ * `?locale=` is a 400. `Accept-Language` never fails: an unmatched or malformed header falls to the default.
+ */
+export function resolveExtRequestLocale(
+  schema: Pick<StoredCustomSchema, 'defaultLocale' | 'supportedLocales'>,
+  queryLocale: string | null | undefined,
+  acceptLanguage?: string | null,
+): string {
+  const config = resolveStoredSchemaLocales(schema);
+  if (queryLocale !== null && queryLocale !== undefined) {
+    const parsed = LocaleCodeSchema.safeParse(queryLocale);
+    const hit = parsed.success ? findSupported(config.supportedLocales, parsed.data) : undefined;
+    if (!hit) throw new ExtQueryError(400, UNSUPPORTED_LOCALE);
+    return hit;
+  }
+  return (typeof acceptLanguage === 'string' ? matchAcceptLanguage(config.supportedLocales, acceptLanguage) : undefined) ?? config.defaultLocale;
+}
+
+function parseFallback(raw: string | null | undefined): boolean {
+  if (raw === null || raw === undefined || raw === 'true') return true;
+  if (raw === 'false') return false;
+  throw new ExtQueryError(400, 'fallback must be true or false.');
+}
+
+/** Writes use the explicit `?locale=` or the default. `Accept-Language`, `locale=all` and `fallback` are not for writes. */
+function resolveWriteLocale(schema: StoredCustomSchema, options: ExtRequestOptions): string {
+  if (options.queryLocale === 'all') throw new ExtQueryError(400, 'locale=all is only available on reads.');
+  if (options.fallback !== null && options.fallback !== undefined) throw new ExtQueryError(400, 'fallback is only available on reads.');
+  return resolveExtRequestLocale(schema, options.queryLocale ?? null, null);
+}
+
+interface LocaleView {
+  schema: StoredCustomSchema;
+  locale: string;
+  fallback: boolean;
+  all: boolean;
+}
+
+function effectiveData(view: LocaleView, entry: CustomEntry): Record<string, unknown> {
+  if (view.all || view.locale === resolveStoredSchemaLocales(view.schema).defaultLocale) return entry.data;
+  const translated = entry.translations?.[view.locale];
+  let data = entry.data;
+  for (const field of view.schema.fields) {
+    if (field.localized !== true) continue;
+    if (data === entry.data) data = { ...entry.data };
+    if (translated && Object.hasOwn(translated, field.name)) data[field.name] = translated[field.name];
+    else if (!view.fallback) delete data[field.name];
+  }
+  return data;
+}
+
+/** Only localized fields that exist in the schema and survive `select`. */
+function visibleTranslations(view: LocaleView, entry: CustomEntry, select?: string[]): EntryTranslations {
+  const out: EntryTranslations = {};
+  const localized = new Set(view.schema.fields.filter((f) => f.localized === true).map((f) => f.name));
+  for (const [locale, values] of Object.entries(entry.translations ?? {})) {
+    if (FORBIDDEN_KEYS.has(locale)) continue;
+    const kept: Record<string, unknown> = {};
+    for (const [name, value] of Object.entries(values)) {
+      if (localized.has(name) && !FORBIDDEN_KEYS.has(name) && (!select || select.includes(name))) kept[name] = value;
+    }
+    if (Object.keys(kept).length > 0) out[locale] = kept;
+  }
+  return out;
 }
 
 function driverFor(schema: StoredCustomSchema) {
@@ -108,6 +259,9 @@ function driverFor(schema: StoredCustomSchema) {
 
 export interface ExtListParams extends EntryListQuery {
   select?: string[];
+  /** Raw `?locale=` (`all` or a code). Validated against the schema by `listEntries`. */
+  requestedLocale?: string;
+  fallback?: boolean;
 }
 
 function allowedFieldNames(schema: Pick<StoredCustomSchema, 'fields'>): Set<string> {
@@ -141,6 +295,8 @@ export function parseExtListQueryParams(params: URLSearchParams, schema: Pick<St
   const where: EntryPredicate[] = [];
   let sort: EntrySort[] = [];
   let select: string[] | undefined;
+  let requestedLocale: string | undefined;
+  let fallback: boolean | undefined;
   let limit = DEFAULT_EXT_LIMIT;
   let page = 1;
   for (const [key, value] of params.entries()) {
@@ -170,13 +326,17 @@ export function parseExtListQueryParams(params: URLSearchParams, schema: Pick<St
     } else if (key === 'page') {
       if (!/^\d{1,6}$/.test(value) || Number(value) < 1) throw new ExtQueryError(400, 'Invalid page.');
       page = Number(value);
+    } else if (key === 'locale') {
+      requestedLocale = value;
+    } else if (key === 'fallback') {
+      fallback = parseFallback(value);
     } else if (key === 'by' || key === 'soft' || key === 'depth') {
       continue;
     } else {
       throw new ExtQueryError(400, `Unknown query parameter "${key}".`);
     }
   }
-  return { where, sort, limit, page, select };
+  return { where, sort, limit, page, select, ...(requestedLocale !== undefined ? { requestedLocale } : {}), ...(fallback !== undefined ? { fallback } : {}) };
 }
 
 export type TargetSelector = { by: 'id' | 'slug'; value: string; fallbackToSlug: boolean };
@@ -250,6 +410,18 @@ function validateData(schema: StoredCustomSchema, data: Record<string, unknown>)
   return res.data;
 }
 
+function validateLocalizedData(schema: StoredCustomSchema, data: Record<string, unknown>): Record<string, unknown> {
+  let compiled;
+  try {
+    compiled = schemaCompiler.compile({ id: schema.id, slug: schema.slug, schemaVersion: schema.schemaVersion, updatedAt: schema.updatedAt, fields: schema.fields });
+  } catch (error) {
+    throw new ExtQueryError(409, `Schema "${schema.slug}" cannot be compiled: ${(error as Error).message}`);
+  }
+  const res = compiled.validateLocalizedPartial(data);
+  if (!res.success) throw new ExtQueryError(400, 'Validation failed.', res.errors);
+  return res.data;
+}
+
 function assertTransition(from: string | undefined, to: string): void {
   if (!STATUSES.has(to)) throw new ExtQueryError(400, 'Invalid status.');
   if (from === 'archived' && to === 'published') throw new ExtQueryError(400, 'Archived entries must return to draft before publishing.');
@@ -266,15 +438,20 @@ export interface ExtEntryDto {
   data: Record<string, unknown>;
   createdAt: string;
   updatedAt: string;
+  /** Present only for `?locale=all`. */
+  translations?: EntryTranslations;
 }
 
-function toDto(entry: CustomEntry, select?: string[]): ExtEntryDto {
-  let data = entry.data;
+function toDto(entry: CustomEntry, select?: string[], view?: LocaleView): ExtEntryDto {
+  const source = view ? effectiveData(view, entry) : entry.data;
+  let data = source;
   if (select) {
     data = {};
-    for (const k of select) if (k in entry.data) data[k] = entry.data[k];
+    for (const k of select) if (k in source) data[k] = source[k];
   }
-  return { id: entry.id, slug: entry.slug, status: entry.status, data, createdAt: entry.createdAt, updatedAt: entry.updatedAt };
+  const dto: ExtEntryDto = { id: entry.id, slug: entry.slug, status: entry.status, data, createdAt: entry.createdAt, updatedAt: entry.updatedAt };
+  if (view?.all) dto.translations = visibleTranslations(view, entry, select);
+  return dto;
 }
 
 export interface ExtWriteResult {
@@ -282,10 +459,22 @@ export interface ExtWriteResult {
   purgeError?: string;
 }
 
-async function purgeAfterWrite(schema: StoredCustomSchema, before: CustomEntry | null, after: CustomEntry | null, actor: ExtActor): Promise<string | undefined> {
+async function purgeAfterWrite(
+  schema: StoredCustomSchema,
+  before: CustomEntry | null,
+  after: CustomEntry | null,
+  actor: ExtActor,
+  locales: readonly string[] = [],
+): Promise<string | undefined> {
   const paths = new Set<string>([`/${schema.slug}`]);
   if (before) paths.add(`/${schema.slug}/${before.slug}`);
   if (after) paths.add(`/${schema.slug}/${after.slug}`);
+  if (resolveStoredSchemaLocales(schema).isMultiLocale) {
+    for (const locale of locales) {
+      if (before) paths.add(`/${locale}/${schema.slug}/${before.slug}`);
+      if (after) paths.add(`/${locale}/${schema.slug}/${after.slug}`);
+    }
+  }
   const leftPublished = before?.status === 'published' && after?.status !== 'published';
   const renamed = Boolean(before && after && before.slug !== after.slug);
   const actorId = (actor.user as { id?: string | number } | null)?.id;
@@ -316,16 +505,21 @@ function mapStorageError(error: unknown): never {
 // Operations
 // ---------------------------------------------------------------------------
 
-export async function listEntries(payload: Payload, slug: string, params: URLSearchParams, actor: ExtActor) {
+export async function listEntries(payload: Payload, slug: string, params: URLSearchParams, actor: ExtActor, options: ExtRequestOptions = {}) {
   const schema = await loadCustomSchemaBySlug(payload, slug);
   assertAllowed(schema, 'read', actor);
-  const query = parseExtListQueryParams(params, schema);
+  const { requestedLocale, fallback, ...query } = parseExtListQueryParams(params, schema);
+  const config = resolveStoredSchemaLocales(schema);
+  const all = requestedLocale === 'all';
+  const locale = all ? config.defaultLocale : resolveExtRequestLocale(schema, requestedLocale ?? null, options.acceptLanguage);
+  const view: LocaleView = { schema, locale, fallback: fallback ?? true, all };
+  options.onResolved?.({ locale, isMultiLocale: config.isMultiLocale });
   if (!isPrivileged(actor)) {
     if (schema.status !== 'published') throw new ExtQueryError(404, 'Not found.');
     query.where.push({ field: 'status', op: 'equals', value: 'published' });
   }
-  const res = await driverFor(schema).listEntries({ payload }, schema, query);
-  return { ...res, docs: res.docs.map((d) => toDto(d, query.select)) };
+  const res = await driverFor(schema).listEntries({ payload }, schema, { ...query, locale: { code: locale, fallback: view.fallback } });
+  return { ...res, docs: res.docs.map((d) => toDto(d, query.select, view)) };
 }
 
 async function findTarget(payload: Payload, schema: StoredCustomSchema, target: TargetSelector): Promise<CustomEntry | null> {
@@ -335,21 +529,37 @@ async function findTarget(payload: Payload, schema: StoredCustomSchema, target: 
   return driver.getEntry({ payload }, schema, { by: 'slug', value: target.value });
 }
 
-export async function getEntry(payload: Payload, slug: string, target: TargetSelector, actor: ExtActor, select?: string[]): Promise<ExtEntryDto> {
+export async function getEntry(
+  payload: Payload,
+  slug: string,
+  target: TargetSelector,
+  actor: ExtActor,
+  select?: string[],
+  options: ExtRequestOptions = {},
+): Promise<ExtEntryDto> {
   const schema = await loadCustomSchemaBySlug(payload, slug);
   assertAllowed(schema, 'read', actor);
   const allowed = select ? allowedFieldNames(schema) : null;
   const checked = select && allowed ? select.map((s) => checkField(s, allowed)) : undefined;
+  const config = resolveStoredSchemaLocales(schema);
+  const all = options.queryLocale === 'all';
+  const locale = all ? config.defaultLocale : resolveExtRequestLocale(schema, options.queryLocale ?? null, options.acceptLanguage);
+  const view: LocaleView = { schema, locale, fallback: parseFallback(options.fallback), all };
+  options.onResolved?.({ locale, isMultiLocale: config.isMultiLocale });
   const entry = await findTarget(payload, schema, target);
   if (!entry) throw new ExtQueryError(404, 'Not found.');
   if (!isPrivileged(actor) && (schema.status !== 'published' || entry.status !== 'published')) throw new ExtQueryError(404, 'Not found.');
-  return toDto(entry, checked);
+  return toDto(entry, checked, view);
 }
 
-export async function createEntry(payload: Payload, slug: string, body: unknown, actor: ExtActor): Promise<ExtWriteResult> {
+export async function createEntry(payload: Payload, slug: string, body: unknown, actor: ExtActor, options: ExtRequestOptions = {}): Promise<ExtWriteResult> {
   const schema = await loadCustomSchemaBySlug(payload, slug);
   assertAllowed(schema, 'create', actor);
   if (!isPrivileged(actor) && schema.status !== 'published') throw new ExtQueryError(404, 'Not found.');
+  const config = resolveStoredSchemaLocales(schema);
+  const locale = resolveWriteLocale(schema, options);
+  if (locale !== config.defaultLocale) throw new ExtQueryError(400, 'Create entries in the default locale first.');
+  options.onResolved?.({ locale, isMultiLocale: config.isMultiLocale });
   const input = normalizeEntryBody(body, schema);
   if (!input.slug) throw new ExtQueryError(400, 'slug is required.');
   const status = input.status ?? 'draft';
@@ -359,9 +569,37 @@ export async function createEntry(payload: Payload, slug: string, body: unknown,
   const driver = driverFor(schema);
   return trackActiveWriter(async () => {
     const created = await driver.createEntry({ payload }, schema, { slug: input.slug as string, status, data }).catch(mapStorageError);
-    const purgeError = await purgeAfterWrite(schema, null, created, actor);
-    return { doc: toDto(created), purgeError };
+    const purgeError = await purgeAfterWrite(schema, null, created, actor, [locale]);
+    return { doc: toDto(created, undefined, { schema, locale, fallback: true, all: false }), purgeError };
   });
+}
+
+/**
+ * Splits a write for a non-default locale: localized fields go to `translations[locale]` (a `null` removes the key),
+ * everything else is validated and merged into the base store. `put` replaces only that locale's translations.
+ */
+function localizedUpdate(
+  schema: StoredCustomSchema,
+  existing: CustomEntry,
+  locale: string,
+  input: Record<string, unknown>,
+  mode: 'patch' | 'put',
+): { data: Record<string, unknown>; translations: EntryTranslations | null } {
+  const shared: Record<string, unknown> = {};
+  const perLocale: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(input)) {
+    if (schema.fields.find((f) => f.name === key)?.localized === true) perLocale[key] = value;
+    else shared[key] = value;
+  }
+  const data = validateData(schema, { ...existing.data, ...shared });
+  const validated = validateLocalizedData(schema, perLocale);
+  const merged = { ...(mode === 'put' ? {} : (existing.translations?.[locale] ?? {})), ...validated };
+  const next: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(merged)) if (value !== null && value !== undefined) next[key] = value;
+  const translations: EntryTranslations = { ...(existing.translations ?? {}) };
+  if (Object.keys(next).length > 0) translations[locale] = next;
+  else delete translations[locale];
+  return { data, translations: Object.keys(translations).length > 0 ? translations : null };
 }
 
 export async function updateEntry(
@@ -371,9 +609,13 @@ export async function updateEntry(
   body: unknown,
   actor: ExtActor,
   mode: 'patch' | 'put' = 'patch',
+  options: ExtRequestOptions = {},
 ): Promise<ExtWriteResult> {
   const schema = await loadCustomSchemaBySlug(payload, slug);
   assertAllowed(schema, 'update', actor);
+  const config = resolveStoredSchemaLocales(schema);
+  const locale = resolveWriteLocale(schema, options);
+  options.onResolved?.({ locale, isMultiLocale: config.isMultiLocale });
   const input = normalizeEntryBody(body, schema);
   const driver = driverFor(schema);
   return trackActiveWriter(async () => {
@@ -381,32 +623,48 @@ export async function updateEntry(
     if (!existing) throw new ExtQueryError(404, 'Not found.');
     const status = input.status ?? existing.status;
     assertTransition(existing.status, status);
-    const merged = mode === 'put' ? input.data : { ...existing.data, ...input.data };
-    const data = validateData(schema, merged);
-    const updated = await driver
-      .updateEntry({ payload }, schema, existing.id, { slug: input.slug ?? existing.slug, status, data })
-      .catch(mapStorageError);
-    const purgeError = await purgeAfterWrite(schema, existing, updated, actor);
-    return { doc: toDto(updated), purgeError };
+    let write: EntryWrite;
+    if (locale === config.defaultLocale) {
+      const merged = mode === 'put' ? input.data : { ...existing.data, ...input.data };
+      write = { slug: input.slug ?? existing.slug, status, data: validateData(schema, merged) };
+    } else {
+      write = { slug: input.slug ?? existing.slug, status, ...localizedUpdate(schema, existing, locale, input.data, mode) };
+    }
+    const updated = await driver.updateEntry({ payload }, schema, existing.id, write).catch(mapStorageError);
+    // A slug or status change moves the entry in every locale. A content change touches only the written locale.
+    const everyLocale = updated.slug !== existing.slug || updated.status !== existing.status;
+    const purgeError = await purgeAfterWrite(schema, existing, updated, actor, everyLocale ? config.supportedLocales : [locale]);
+    return { doc: toDto(updated, undefined, { schema, locale, fallback: true, all: false }), purgeError };
   });
 }
 
-export async function deleteEntry(payload: Payload, slug: string, target: TargetSelector, actor: ExtActor, soft = false): Promise<ExtWriteResult & { deleted: boolean }> {
+export async function deleteEntry(
+  payload: Payload,
+  slug: string,
+  target: TargetSelector,
+  actor: ExtActor,
+  soft = false,
+  options: ExtRequestOptions = {},
+): Promise<ExtWriteResult & { deleted: boolean }> {
   const schema = await loadCustomSchemaBySlug(payload, slug);
   assertAllowed(schema, soft ? 'update' : 'delete', actor);
+  const config = resolveStoredSchemaLocales(schema);
+  const locale = resolveWriteLocale(schema, options);
+  options.onResolved?.({ locale, isMultiLocale: config.isMultiLocale });
   const driver = driverFor(schema);
+  const view: LocaleView = { schema, locale, fallback: true, all: false };
   return trackActiveWriter(async () => {
     const existing = await findTarget(payload, schema, target);
     if (!existing) throw new ExtQueryError(404, 'Not found.');
     if (soft) {
       const archived = await driver.updateEntry({ payload }, schema, existing.id, { slug: existing.slug, status: 'archived', data: existing.data }).catch(mapStorageError);
-      const purgeError = await purgeAfterWrite(schema, existing, archived, actor);
-      return { doc: toDto(archived), deleted: false, purgeError };
+      const purgeError = await purgeAfterWrite(schema, existing, archived, actor, config.supportedLocales);
+      return { doc: toDto(archived, undefined, view), deleted: false, purgeError };
     }
     const removed = await driver.deleteEntry({ payload }, schema, existing.id);
     if (!removed) throw new ExtQueryError(404, 'Not found.');
-    const purgeError = await purgeAfterWrite(schema, existing, null, actor);
-    return { doc: toDto(removed), deleted: true, purgeError };
+    const purgeError = await purgeAfterWrite(schema, existing, null, actor, config.supportedLocales);
+    return { doc: toDto(removed, undefined, view), deleted: true, purgeError };
   });
 }
 
@@ -419,4 +677,5 @@ export const extQueryExecutor = {
   loadCustomSchemaBySlug,
   parseExtListQueryParams,
   resolveTargetSelector,
+  resolveExtRequestLocale,
 };

@@ -149,6 +149,8 @@ export interface CompiledCustomSchema {
   readonly slug?: string;
   validate(data: unknown): CustomEntryValidationResult;
   validatePartial(data: unknown): CustomEntryValidationResult;
+  /** Validates per-locale values: only `localized` fields are accepted, every one of them optional. */
+  validateLocalizedPartial(data: unknown): CustomEntryValidationResult;
 }
 
 function buildObject(fields: readonly CustomFieldDefinition[]): z.ZodObject {
@@ -218,12 +220,15 @@ export function compileCustomSchema(schema: CompilableCustomSchema, options: Com
     const res = zs.safeParse(data);
     return res.success ? { success: true, data: res.data as Record<string, unknown> } : { success: false, errors: toErrors(res.error) };
   };
+  let localizedPartial: z.ZodType | undefined;
+  const localized = () => (localizedPartial ??= buildObject(schema.fields.filter((f) => f.localized === true)).partial());
   return {
     cacheKey: revisionOf(schema),
     id: schema.id,
     slug: schema.slug,
     validate: (data) => run(full, data),
     validatePartial: (data) => run(partial, data),
+    validateLocalizedPartial: (data) => run(localized(), data),
   };
 }
 

@@ -16,6 +16,8 @@ import {
   resolveTargetSelector,
   updateEntry,
   type ExtActor,
+  type ExtLocaleMeta,
+  type ExtRequestOptions,
 } from '@/lib/schemas/extQueryExecutor';
 
 export const dynamic = 'force-dynamic';
@@ -63,6 +65,17 @@ export function resetExtPublicCreateRateLimiter(): void {
 
 function headersFor(authenticated: boolean, mutating: boolean): Record<string, string> {
   return { 'Cache-Control': authenticated || mutating ? 'private, no-store' : 'no-store' };
+}
+
+/** Locale headers exist only for multi-locale schemas, so V1 responses stay byte-identical. */
+function localeHeaders(meta: ExtLocaleMeta | undefined, read: boolean): Record<string, string> {
+  if (!meta?.isMultiLocale) return {};
+  return read ? { Vary: 'Accept-Language', 'X-Resolved-Locale': meta.locale } : { 'X-Resolved-Locale': meta.locale };
+}
+
+/** Writes read `locale` and `fallback` only to reject misuse. `Accept-Language` is ignored on writes. */
+function writeOptions(params: URLSearchParams, capture: (meta: ExtLocaleMeta) => void): ExtRequestOptions {
+  return { queryLocale: params.get('locale'), fallback: params.get('fallback'), onResolved: capture };
 }
 
 function errorResponse(error: unknown, authenticated: boolean, mutating: boolean): NextResponse {
@@ -156,12 +169,24 @@ export async function GET(req: Request, ctx: RouteContext): Promise<NextResponse
     authenticated = actor.user !== null;
     const { schemaSlug, item } = await segments(ctx);
     const params = new URL(req.url).searchParams;
-    const headers = headersFor(authenticated, false);
-    if (!item) return NextResponse.json(await listEntries(payload, schemaSlug, params, actor), { headers });
+    let meta: ExtLocaleMeta | undefined;
+    const options: ExtRequestOptions = {
+      queryLocale: params.get('locale'),
+      fallback: params.get('fallback'),
+      acceptLanguage: req.headers.get('accept-language'),
+      onResolved: (m) => {
+        meta = m;
+      },
+    };
+    if (!item) {
+      const list = await listEntries(payload, schemaSlug, params, actor, options);
+      return NextResponse.json(list, { headers: { ...headersFor(authenticated, false), ...localeHeaders(meta, true) } });
+    }
     const target = resolveTargetSelector(decodeItem(item), params.get('by'));
     const rawSelect = params.get('select');
     const select = rawSelect === null ? undefined : rawSelect.split(',').map((s) => s.trim());
-    return NextResponse.json({ doc: await getEntry(payload, schemaSlug, target, actor, select) }, { headers });
+    const doc = await getEntry(payload, schemaSlug, target, actor, select, options);
+    return NextResponse.json({ doc }, { headers: { ...headersFor(authenticated, false), ...localeHeaders(meta, true) } });
   } catch (error) {
     return errorResponse(error, authenticated, false);
   }
@@ -189,8 +214,9 @@ export async function POST(req: Request, ctx: RouteContext): Promise<NextRespons
       }
     }
     const body = await readBody(req);
-    const res = await createEntry(payload, schemaSlug, body, actor);
-    return withPurgeHeader({ doc: res.doc }, 201, headersFor(authenticated, true), res.purgeError);
+    let meta: ExtLocaleMeta | undefined;
+    const res = await createEntry(payload, schemaSlug, body, actor, writeOptions(new URL(req.url).searchParams, (m) => (meta = m)));
+    return withPurgeHeader({ doc: res.doc }, 201, { ...headersFor(authenticated, true), ...localeHeaders(meta, false) }, res.purgeError);
   } catch (error) {
     return errorResponse(error, authenticated, true);
   }
@@ -205,10 +231,12 @@ async function update(req: Request, ctx: RouteContext, mode: 'patch' | 'put'): P
     const { schemaSlug, item } = await segments(ctx);
     if (!item) return NextResponse.json({ error: 'An entry identifier is required.' }, { status: 405, headers: { ...headersFor(authenticated, true), Allow: 'GET, POST' } });
     assertCsrf(req, actor);
-    const target = resolveTargetSelector(decodeItem(item), new URL(req.url).searchParams.get('by'));
+    const params = new URL(req.url).searchParams;
+    const target = resolveTargetSelector(decodeItem(item), params.get('by'));
     const body = await readBody(req);
-    const res = await updateEntry(payload, schemaSlug, target, body, actor, mode);
-    return withPurgeHeader({ doc: res.doc }, 200, headersFor(authenticated, true), res.purgeError);
+    let meta: ExtLocaleMeta | undefined;
+    const res = await updateEntry(payload, schemaSlug, target, body, actor, mode, writeOptions(params, (m) => (meta = m)));
+    return withPurgeHeader({ doc: res.doc }, 200, { ...headersFor(authenticated, true), ...localeHeaders(meta, false) }, res.purgeError);
   } catch (error) {
     return errorResponse(error, authenticated, true);
   }
@@ -233,8 +261,9 @@ export async function DELETE(req: Request, ctx: RouteContext): Promise<NextRespo
     assertCsrf(req, actor);
     const params = new URL(req.url).searchParams;
     const target = resolveTargetSelector(decodeItem(item), params.get('by'));
-    const res = await deleteEntry(payload, schemaSlug, target, actor, params.get('soft') === 'true');
-    return withPurgeHeader({ doc: res.doc, deleted: res.deleted }, 200, headersFor(authenticated, true), res.purgeError);
+    let meta: ExtLocaleMeta | undefined;
+    const res = await deleteEntry(payload, schemaSlug, target, actor, params.get('soft') === 'true', writeOptions(params, (m) => (meta = m)));
+    return withPurgeHeader({ doc: res.doc, deleted: res.deleted }, 200, { ...headersFor(authenticated, true), ...localeHeaders(meta, false) }, res.purgeError);
   } catch (error) {
     return errorResponse(error, authenticated, true);
   }
