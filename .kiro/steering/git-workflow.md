@@ -34,5 +34,5 @@ Run independent tasks side by side: up to 15 sub-agents at once, taken from the 
 
 **Main session (handler).**
 - Merges with `--no-ff` as each branch finishes, checks `git merge-base --is-ancestor`, removes the worktree and branch, and checks the task off in `tasks.md`.
-- Runs the **batch gate** on `main` after every 10 to 20 merged tasks, at the end of each wave if that comes sooner, and again at the end of the spec. See `tech.md`. Tasks that fail the gate are unchecked and fixed on a new `wt/fix-<task-id>` branch.
+- Runs the **batch gate** on `main` after every 10 to 20 merged tasks, at the end of each wave if that comes sooner, and again at the end of the spec. See `tech.md` and `testing.md` (full suites run on GitHub Actions). Tasks that fail the gate are unchecked and fixed on a new `wt/fix-<task-id>` branch.
 - Applies reported contract differences to `design.md`, and records deferred items.

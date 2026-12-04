@@ -21,7 +21,7 @@ Distilled from the repo governance rules (`/docs/prebuiltfiles/AGENTS.md`, `/doc
 4. Confirm the exports match the contract in the spec's `design.md` and the milestone `OUTPUTS.md`. If they must differ, record the delta and say so in your report.
 5. Commit with the task's conventional commit message.
 
-A task is merged when its quick test passes. A task is **verified** only when the batch gate on `main` (the task's full `Verify:` line, typecheck and the targeted tests for the batch) passes. Report which of the two you have.
+A task is merged when its quick test passes. A task is **verified** only when the batch gate on `main` (the task's full `Verify:` line, typecheck and the targeted tests for the batch; full suites run on GitHub Actions per `testing.md`) passes. Report which of the two you have.
 
 ## Production hygiene
 

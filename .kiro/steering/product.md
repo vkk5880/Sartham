@@ -17,7 +17,7 @@ Sartham is a self-hosted CMS and commerce engine, built from scratch in this rep
 The source plans are local-only in `/docs/` (git-ignored) and are **read-only**:
 
 - `/docs/plans/milestone-*/`: 17 milestones (V1-M1, V1-M2A/B/C/D, V1-M3 to V1-M6, V2-M1 to V2-M8), each with `README.md`, `OUTPUTS.md` (locked API contracts), task files and a checkpoint runbook.
-- `/docs/prebuiltfiles/`: the governance rules the steering here is based on, the directory blueprint, the feature log and the **locked dependency manifests**.
+- `/docs/prebuiltfiles/`: the governance rules the steering here is based on, the directory blueprint, the feature log and the original dependency manifests (no longer locked).
 
 Each milestone is turned into one Kiro spec under `/.kiro/specs/`, one at a time. The Kiro specs are the working source of truth for implementation and progress. See the `specs` steering.
 

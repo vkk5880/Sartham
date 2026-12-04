@@ -2,7 +2,7 @@
 inclusion: always
 ---
 
-# Tech Stack, Locked Manifests & Commands
+# Tech Stack, Manifests & Commands
 
 ## Stack (exact pins, never widen)
 
@@ -13,15 +13,14 @@ inclusion: always
 - Go `1.27.4` for `/apps/gateway` (module `github.com/sartham/gateway`) and `/apps/analytics` (module `github.com/sartham/analytics`).
 - SQLite WAL and PostgreSQL 17.
 
-## Locked manifests
+## Manifests
 
-The full V1+V2 dependency graph is pre-resolved. These files are never hand-written, regenerated, upgraded or downgraded:
+The V1 and V2 dependency graph is resolved and the manifests are no longer locked (see `locked-files.md`):
 
 `/.npmrc`, `/package.json`, `/pnpm-lock.yaml`, `/pnpm-workspace.yaml`, `/tsconfig.base.json`, `/apps/cms/{package.json,tsconfig.json,vitest.config.ts}`, `/apps/gateway/{go.mod,go.sum}`, `/apps/analytics/{go.mod,go.sum}`, `/packages/sdk/{package.json,tsconfig.json}`, `/packages/sandbox/{package.json,tsconfig.json,vitest.config.ts}`, `/packages/cli/{package.json,tsconfig.json,vitest.config.ts}`.
 
-- All of these files are already in the repo, copied byte-for-byte from `/docs/prebuiltfiles/`. They are locked: see `locked-files.md`. Change one only when the user's prompt names the file and allows it.
-- Copy from `/docs/prebuiltfiles/` only when the prompt explicitly says to, and only the files it names.
-- Never run `pnpm add`, `pnpm update`, `go get` or `go mod tidy`. Install with `pnpm install --frozen-lockfile`.
+- Edit them when a task needs it. Install with `pnpm install --frozen-lockfile`. After a manifest change, regenerate the lockfile with `pnpm install` (or `go mod tidy`) and commit it with the manifest.
+- Do not copy from `/docs/prebuiltfiles/` over files that already changed in the repo.
 - No `^`, `~` or `@latest` anywhere. Workspace deps use `workspace:*`.
 
 ## Verification (two levels)
@@ -31,14 +30,13 @@ The full V1+V2 dependency graph is pre-resolved. These files are never hand-writ
 - Go: `go test ./<pkg>/... -run <TestName>` only when it runs within the limit.
 - Skip typecheck, `next build`, E2E and anything heavy. They belong to the gate.
 
-**Batch gate (main session, on `main`).** Runs after every 10 to 20 merged tasks, at the end of a wave, and at the end of the spec:
+**Batch gate (main session, on `main`).** The local part follows `testing.md`. Runs after every 10 to 20 merged tasks, at the end of a wave, and at the end of the spec:
 1. `pnpm install --frozen-lockfile` if the lockfile or a manifest changed.
-2. `pnpm --filter <pkg> typecheck` for each package the batch touched.
-3. The targeted tests for every task in the batch, plus the tasks' full `Verify:` lines.
-4. `go test ./<pkg>/...` in `/apps/gateway` or `/apps/analytics` if Go code changed.
-5. `pnpm check:licenses` and `pnpm check:workspace`.
+2. `tsc --noEmit` for each package the batch touched, and ESLint on the changed files.
+3. The targeted tests for every task in the batch.
+4. `go test -race ./<pkg>/...` for changed Go packages in `/apps/gateway` or `/apps/analytics`.
 
-Run full suites, `next build` or E2E only when the task is a checkpoint, build or E2E gate.
+Run on GitHub Actions only (manual `workflow_dispatch` workflows in `.github/workflows/`): the full `apps/cms` suite, `next build`, build-based tests, `pnpm check:licenses`, `pnpm check:workspace`, E2E and benchmarks.
 
 ## Environment
 
