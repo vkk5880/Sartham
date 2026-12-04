@@ -192,6 +192,7 @@ jobs:
           OUT: ${{ runner.temp }}/out
         run: |
           command -v ffmpeg >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q ffmpeg; }
+          [ -f /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf ] || { sudo apt-get update -q && sudo apt-get install -y -q fonts-dejavu-core; }
           mkdir -p "$OUT"
           find "$SRC" -name '*.webm' | sort | while IFS= read -r f; do
             rel="${f#"$SRC"/}"
@@ -200,6 +201,29 @@ jobs:
             ffmpeg -loglevel error -y -i "$f" -vf "fps=8,scale=640:-2:flags=lanczos,split[a][b];[a]palettegen[p];[b][p]paletteuse" -loop 0 "$OUT/$name.gif" < /dev/null
           done
           echo "recordings: $(find "$OUT" -name '*.webm' | wc -l)"
+      - name: Combine the recordings into one video
+        env:
+          OUT: ${{ runner.temp }}/out
+        run: |
+          # Each clip is scaled into 1280x720 with a 40 px title strip above it, then all clips are joined in name order.
+          set -euo pipefail
+          FONT=/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
+          work="$(mktemp -d)"
+          : > "$work/list.txt"
+          i=0
+          for f in "$OUT"/*.webm; do
+            [ -e "$f" ] || continue
+            i=$((i + 1))
+            printf '%s' "$(basename "$f" .webm)" > "$work/title-$i.txt"
+            ffmpeg -loglevel error -y -i "$f" -an \
+              -vf "fps=25,scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:760:(ow-iw)/2:40+(720-ih)/2:color=black,setsar=1,drawtext=fontfile=$FONT:textfile=$work/title-$i.txt:fontcolor=white:fontsize=20:x=12:y=10" \
+              -c:v libvpx -deadline realtime -cpu-used 8 -b:v 1M -pix_fmt yuv420p "$work/part-$i.webm" < /dev/null
+            echo "file '$work/part-$i.webm'" >> "$work/list.txt"
+          done
+          [ "$i" -gt 0 ] || { echo "no recordings to combine"; exit 0; }
+          ffmpeg -loglevel error -y -f concat -safe 0 -i "$work/list.txt" -c copy "$OUT/all-recordings.webm" < /dev/null
+          rm -rf "$work"
+          echo "combined $i recordings into all-recordings.webm"
       - name: Create the release for this run
         env:
           GH_TOKEN: ${{ github.token }}
@@ -223,6 +247,10 @@ jobs:
             echo '<!-- e2e-videos:start -->'
             echo "Latest recordings: commit \`${GITHUB_SHA:0:7}\`, release [\`$TAG\`]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$TAG). Click a recording for the full video."
             echo
+            if [ -f "$OUT/all-recordings.webm" ]; then
+              echo "**[Watch all recordings in one video]($BASE/all-recordings.webm)**"
+              echo
+            fi
             for g in "$OUT"/*.gif; do
               n="$(basename "$g" .gif)"
               echo "**$n**"
