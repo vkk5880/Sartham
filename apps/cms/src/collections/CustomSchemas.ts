@@ -13,7 +13,9 @@ import type {
 } from 'payload';
 import {
   CustomSchemaDefinitionSchema,
+  LocaleCodeSchema,
   StorageEngineIdSchema,
+  SupportedLocalesSchema,
 } from '@sartham/sdk/schemas/customEntryContracts';
 import { hasRole, isEditorOrAdmin } from '@/lib/auth/access';
 import { schedulePostCommitPurge } from '@/lib/cache/purge';
@@ -37,6 +39,8 @@ const DEFINITION_KEYS = [
   'puckTemplateSlug',
   'liveSlotTemplate',
   'status',
+  'defaultLocale',
+  'supportedLocales',
 ] as const;
 const MAX_MANIFEST_BYTES = 2 * 1024 * 1024;
 
@@ -51,6 +55,18 @@ export const canMutateCustomSchemas = ({ req }: { req: PayloadRequest }): boolea
 export function validateStorageEngineField(value: unknown): true | string {
   if (value === undefined || value === null || value === '') return true;
   return StorageEngineIdSchema.safeParse(value).success ? true : 'Invalid storage engine id.';
+}
+
+/** Empty is allowed (the schema falls back to `en`). Otherwise a valid locale code. */
+export function validateDefaultLocaleField(value: unknown): true | string {
+  if (value === undefined || value === null || value === '') return true;
+  return LocaleCodeSchema.safeParse(value).success ? true : 'Invalid default locale.';
+}
+
+/** Empty is allowed. Otherwise 1 to 32 distinct valid locale codes. */
+export function validateSupportedLocalesField(value: unknown): true | string {
+  if (value === undefined || value === null) return true;
+  return SupportedLocalesSchema.safeParse(value).success ? true : 'Invalid supported locales.';
 }
 
 // ---------------------------------------------------------------------------
@@ -175,6 +191,9 @@ export const validateCustomSchemaBeforeValidateHook: CollectionBeforeValidateHoo
   }
   const out: AnyDoc = { ...incoming };
   if (operation === 'create' || incoming.fields !== undefined) out.fields = parsed.data.fields;
+  // Store the canonical locale codes (`en-us` becomes `en-US`).
+  if (typeof incoming.defaultLocale === 'string' && incoming.defaultLocale !== '') out.defaultLocale = parsed.data.defaultLocale;
+  if (Array.isArray(incoming.supportedLocales)) out.supportedLocales = parsed.data.supportedLocales;
   if (operation === 'create') {
     out.storageEngine = parsed.data.storageEngine;
     out.ownerKind = parsed.data.ownerKind;
@@ -277,6 +296,8 @@ export const CustomSchemas: CollectionConfig = {
     { name: 'indexes', type: 'json' },
     { name: 'puckTemplateSlug', type: 'text' },
     { name: 'liveSlotTemplate', type: 'text' },
+    { name: 'defaultLocale', type: 'text', validate: validateDefaultLocaleField },
+    { name: 'supportedLocales', type: 'json', validate: validateSupportedLocalesField },
     { name: 'isSystem', type: 'checkbox', defaultValue: false },
     { name: 'schemaVersion', type: 'number', defaultValue: 1, min: 1, admin: { readOnly: true } },
     {

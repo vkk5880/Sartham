@@ -369,7 +369,8 @@ describe('SQLite migration', () => {
   const { createClient } = resolveRuntimeDbModule<{ createClient(c: { url: string }): Client }>('@libsql/client', '@payloadcms/db-sqlite');
   const ENV_KEYS = ['CMS_DATA_DIR', 'DB_DRIVER'] as const;
   const saved: Record<string, string | undefined> = {};
-  const all = sqliteMigrations as unknown as readonly DatabaseMigrationEntry[];
+  // Everything up to site settings: later migrations (V2-M7 7.4.2) are out of scope here.
+  const all = sqliteMigrations.slice(0, -1) as unknown as readonly DatabaseMigrationEntry[];
   let dir = '';
 
   async function exec(sql: string): Promise<Row[]> {
@@ -395,10 +396,10 @@ describe('SQLite migration', () => {
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
-  it('is registered last, after redirects', () => {
+  it('is registered second to last, after redirects', () => {
     const names = sqliteMigrations.map((m) => m.name);
-    expect(names.at(-1)).toBe(SQLITE_NAME);
-    expect(names.at(-2)).toBe('20261203_200000_v2_redirects');
+    expect(names.at(-2)).toBe(SQLITE_NAME);
+    expect(names.at(-3)).toBe('20261203_200000_v2_redirects');
   });
 
   it('adds the four columns, rolls back, and applies again', async () => {
@@ -407,7 +408,7 @@ describe('SQLite migration', () => {
     for (const c of COLUMNS) expect(before).not.toContain(c);
     await exec("INSERT INTO site_settings (site_name) VALUES ('keep me')");
 
-    await runMigrations();
+    await runMigrations({ migrations: all });
     const after = await columns();
     for (const c of COLUMNS) expect(after).toContain(c);
     expect((await exec('SELECT visibility_hidden_nav_groups AS g FROM site_settings'))[0]!.g).toBeNull();
@@ -419,7 +420,7 @@ describe('SQLite migration', () => {
     expect(down).toContain('visibility_show_author_name');
     expect((await exec('SELECT site_name AS n FROM site_settings'))[0]!.n).toBe('keep me');
 
-    await runMigrations();
+    await runMigrations({ migrations: all });
     expect(await columns()).toEqual(after);
   }, 50_000);
 
@@ -427,11 +428,11 @@ describe('SQLite migration', () => {
     await runMigrations({ migrations: all.slice(0, -1) });
     await exec('ALTER TABLE site_settings ADD COLUMN visibility_hidden_nav_groups text');
     await exec('ALTER TABLE site_settings ADD COLUMN visibility_discourage_search_engines integer DEFAULT false');
-    const result = await runMigrations();
+    const result = await runMigrations({ migrations: all });
     expect(result.applied).toEqual([SQLITE_NAME]);
     const cols = await columns();
     for (const c of COLUMNS) expect(cols.filter((n) => n === c)).toHaveLength(1);
-    const again = await runMigrations();
+    const again = await runMigrations({ migrations: all });
     expect(again.applied).toEqual([]);
   }, 50_000);
 });
@@ -439,10 +440,10 @@ describe('SQLite migration', () => {
 describe('PostgreSQL migration (static)', () => {
   const read = (dialect: 'sqlite' | 'postgres', name: string) => fs.readFileSync(path.join(migrationsDir, dialect, `${name}.ts`), 'utf8');
 
-  it('is registered last, after redirects', () => {
+  it('is registered second to last, after redirects', () => {
     const names = postgresMigrations.map((m) => m.name);
-    expect(names.at(-1)).toBe(POSTGRES_NAME);
-    expect(names.at(-2)).toBe('20261203_200001_v2_redirects');
+    expect(names.at(-2)).toBe(POSTGRES_NAME);
+    expect(names.at(-3)).toBe('20261203_200001_v2_redirects');
     expect(read('postgres', 'index').match(/site_settings_admin_visibility/g)?.length).toBeGreaterThanOrEqual(4);
     expect(read('sqlite', 'index').match(/site_settings_admin_visibility/g)?.length).toBeGreaterThanOrEqual(4);
     expect(sqliteMigrations).toHaveLength(postgresMigrations.length);
