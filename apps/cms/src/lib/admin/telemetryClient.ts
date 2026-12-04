@@ -1,4 +1,6 @@
 import { createHmac } from 'node:crypto';
+import { TelemetryBuffer, type TelemetryTransport } from '@sartham/sdk';
+import { registerQuiesceDrainHook } from '@/lib/lifecycle/quiesce';
 
 /**
  * Server-only telemetry adapter for the admin dashboard Site Health card.
@@ -301,4 +303,52 @@ export async function fetchSiteHealth(): Promise<SiteHealthSnapshot> {
       : Promise.resolve(offlineAnalytics),
   ]);
   return { gateway, analytics };
+}
+
+const TELEMETRY_INGEST_PATH = '/internal/telemetry/ingest';
+const TELEMETRY_DRAIN_HOOK = 'telemetry-buffer';
+const TELEMETRY_POST_TIMEOUT_MS = 5000;
+
+/** Posts a batch to the analytics ingest endpoint with the same HMAC scheme as the reads above. */
+const hmacTransport: TelemetryTransport = async (batch) => {
+  const base = resolveBaseUrl(process.env.ANALYTICS_INTERNAL_URL);
+  if (!base) throw new Error('telemetry endpoint not configured');
+  const secret = process.env.GATEWAY_HMAC_SECRET || undefined;
+  const url = `${base}${TELEMETRY_INGEST_PATH}`;
+  const body = JSON.stringify({ events: batch });
+  const headers: Record<string, string> = { 'content-type': 'application/json' };
+  if (secret) headers['X-Gateway-HMAC'] = signInternalRequestHmac('POST', new URL(url).pathname, body, secret);
+  const res = await fetch(url, {
+    method: 'POST',
+    cache: 'no-store',
+    headers,
+    body,
+    signal: AbortSignal.timeout(TELEMETRY_POST_TIMEOUT_MS),
+  });
+  if (!res.ok) throw new Error(`telemetry ingest ${res.status}`);
+};
+
+let telemetryBuffer: TelemetryBuffer | undefined;
+
+/** Lazily creates the per-worker buffer and registers its quiesce drain hook (idempotent). Enqueue never throws or blocks. */
+export function getTelemetryBuffer(): TelemetryBuffer {
+  if (!telemetryBuffer) telemetryBuffer = new TelemetryBuffer({ transport: hmacTransport });
+  // Re-registering is idempotent and restores the hook after a registry reset.
+  registerQuiesceDrainHook(TELEMETRY_DRAIN_HOOK, ({ timeoutMs }) => flushTelemetryBuffer(timeoutMs));
+  return telemetryBuffer;
+}
+
+/** Drains the buffer within `timeoutMs`. Never rejects. A no-op when the buffer was never created. */
+export async function flushTelemetryBuffer(timeoutMs: number = 2000): Promise<void> {
+  if (!telemetryBuffer) return;
+  try {
+    await telemetryBuffer.drain(timeoutMs);
+  } catch {
+    // drain never rejects; defensive so shutdown is never blocked
+  }
+}
+
+/** Test helper: forgets the singleton. */
+export function resetTelemetryBufferForTests(): void {
+  telemetryBuffer = undefined;
 }
