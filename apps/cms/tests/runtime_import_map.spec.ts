@@ -5,7 +5,8 @@
  * PLAYWRIGHT_SKIP_WEBSERVER=1 pnpm --filter cms exec playwright test tests/runtime_import_map.spec.ts
  *
  * Environment:
- * - IMPORTMAP_E2E_BASE_URL     production server (default http://127.0.0.1:3170, never port 3000)
+ * - IMPORTMAP_E2E_BASE_URL     running production server (never port 3000). Without it the spec starts its own
+ *                              seeded standalone server on a port in 3175..3179
  * - CMS_DATA_DIR               the data dir the running server uses (a temp dir; the theme is written under it)
  * - IMPORTMAP_E2E_ADMIN_TOKEN  superadmin `payload-token`, used to approve and activate the temp theme
  * - IMPORTMAP_E2E_PAGE_SLUG    slug of a published Puck page (public) to load
@@ -16,8 +17,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import { startStandaloneServer, type StandaloneServer } from './helpers/standaloneServer';
 
-const BASE = process.env.IMPORTMAP_E2E_BASE_URL ?? 'http://127.0.0.1:3170';
+const EXTERNAL_BASE = process.env.IMPORTMAP_E2E_BASE_URL;
+let BASE = EXTERNAL_BASE ?? '';
+let ownServer: StandaloneServer | null = null;
 const DATA_DIR = process.env.CMS_DATA_DIR ?? '';
 const ADMIN_TOKEN = process.env.IMPORTMAP_E2E_ADMIN_TOKEN ?? '';
 const PAGE_SLUG = process.env.IMPORTMAP_E2E_PAGE_SLUG ?? '';
@@ -65,6 +69,16 @@ test.describe('import map and EsmBlockLoader', () => {
   let tempRoot = '';
 
   test.beforeAll(async ({ request }) => {
+    if (!EXTERNAL_BASE) {
+      test.setTimeout(240_000);
+      ownServer = await startStandaloneServer({
+        portMin: 3175,
+        portMax: 3179,
+        payloadSecret: 'e2e-importmap-secret-0123456789abcdef',
+        dataDirPrefix: 'cms-importmap-e2e-',
+      });
+      BASE = ownServer.baseURL;
+    }
     if (!DATA_DIR || !ADMIN_TOKEN) return;
     tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'import-map-e2e-'));
     themeDir = path.join(DATA_DIR, 'themes', SLUG);
@@ -102,7 +116,9 @@ test.describe('import map and EsmBlockLoader', () => {
     expect(res.ok()).toBe(true);
   });
 
-  test.afterAll(() => {
+  test.afterAll(async () => {
+    await ownServer?.stop();
+    ownServer = null;
     try {
       if (themeDir) fs.rmSync(themeDir, { recursive: true, force: true });
       if (tempRoot) fs.rmSync(tempRoot, { recursive: true, force: true });

@@ -8,7 +8,7 @@
 import { expect, test } from '@playwright/test';
 import { spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
-import net from 'node:net';
+import { LOCAL_HOST, pickFreePort } from './helpers/localPort';
 import os from 'node:os';
 import path from 'node:path';
 import { markInstalled } from './helpers/installed';
@@ -27,17 +27,8 @@ let baseURL = '';
 let pageId: number | string = '';
 const log: string[] = [];
 
-function isFree(port: number): Promise<boolean> {
-  return new Promise((resolve) => {
-    const srv = net.createServer();
-    srv.once('error', () => resolve(false));
-    srv.listen(port, '127.0.0.1', () => srv.close(() => resolve(true)));
-  });
-}
-
 async function pickPort(): Promise<number> {
-  for (let p = PORT_MIN; p <= PORT_MAX; p += 1) if (await isFree(p)) return p;
-  throw new Error(`No free port in ${PORT_MIN}..${PORT_MAX}`);
+  return pickFreePort(PORT_MIN, PORT_MAX);
 }
 
 async function seed(): Promise<void> {
@@ -86,6 +77,9 @@ async function waitReady(): Promise<void> {
   throw new Error(`Server not ready:\n${log.join('').slice(-2000)}`);
 }
 
+// The file owns one standalone server started in beforeAll: keep all of its tests in a single worker.
+test.describe.configure({ mode: 'serial' });
+
 test.beforeAll(async () => {
   test.setTimeout(READY_TIMEOUT_MS + 60_000);
   const serverJs = path.join(STANDALONE_CMS_DIR, 'server.js');
@@ -93,14 +87,14 @@ test.beforeAll(async () => {
   dataDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'cms-islands-e2e-')));
   await seed();
   const port = await pickPort();
-  baseURL = `http://127.0.0.1:${port}`;
+  baseURL = `http://${LOCAL_HOST}:${port}`;
   child = spawn(process.execPath, [serverJs], {
     cwd: STANDALONE_CMS_DIR,
     env: {
       ...process.env,
       NODE_ENV: 'production',
       PORT: String(port),
-      NEXT_PUBLIC_SERVER_URL: `http://127.0.0.1:${port}`,
+      NEXT_PUBLIC_SERVER_URL: `http://${LOCAL_HOST}:${port}`,
       HOSTNAME: 'localhost', // a loopback IP literal turns Next proxy rewrites into external proxies (NextURL normalizes it to localhost)
       CMS_MODE: 'visual',
       CMS_DATA_DIR: dataDir,

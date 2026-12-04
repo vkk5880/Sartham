@@ -8,7 +8,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
-import net from 'node:net';
+import { LOCAL_HOST, pickFreePort } from './helpers/localPort';
 import os from 'node:os';
 import path from 'node:path';
 import { markInstalled } from './helpers/installed';
@@ -38,15 +38,7 @@ let starting: Promise<RunningServer> | undefined;
 let dataDirToClean: string | undefined;
 
 async function pickPort(): Promise<number> {
-  for (let port = PORT_MIN; port <= PORT_MAX; port += 1) {
-    const free = await new Promise<boolean>((resolve) => {
-      const srv = net.createServer();
-      srv.once('error', () => resolve(false));
-      srv.listen(port, '127.0.0.1', () => srv.close(() => resolve(true)));
-    });
-    if (free) return port;
-  }
-  throw new Error(`no free port in ${PORT_MIN}..${PORT_MAX}`);
+  return pickFreePort(PORT_MIN, PORT_MAX);
 }
 
 async function prepareDatabase(dataDir: string): Promise<void> {
@@ -99,7 +91,7 @@ async function startServer(): Promise<RunningServer> {
       ...process.env,
       NODE_ENV: 'production',
       PORT: String(port),
-      NEXT_PUBLIC_SERVER_URL: `http://127.0.0.1:${port}`,
+      NEXT_PUBLIC_SERVER_URL: `http://${LOCAL_HOST}:${port}`,
       HOSTNAME: 'localhost', // a loopback IP literal turns Next proxy rewrites into external proxies (NextURL normalizes it to localhost)
       CMS_MODE: 'visual',
       CMS_DATA_DIR: dataDir,
@@ -110,7 +102,7 @@ async function startServer(): Promise<RunningServer> {
   });
   child.stdout?.on('data', (d) => log.push(String(d)));
   child.stderr?.on('data', (d) => log.push(String(d)));
-  const running: RunningServer = { baseURL: `http://127.0.0.1:${port}`, dataDir, child, log };
+  const running: RunningServer = { baseURL: `http://${LOCAL_HOST}:${port}`, dataDir, child, log };
   server = running;
   const deadline = Date.now() + READY_TIMEOUT_MS;
   for (;;) {

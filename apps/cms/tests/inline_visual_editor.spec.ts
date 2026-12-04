@@ -8,7 +8,7 @@
 import { expect, test, type APIRequestContext } from '@playwright/test'
 import { spawn, type ChildProcess } from 'node:child_process'
 import fs from 'node:fs'
-import net from 'node:net'
+import { LOCAL_HOST, pickFreePort } from './helpers/localPort'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -31,17 +31,8 @@ let baseURL = ''
 let postId: number | string = ''
 const log: string[] = []
 
-function isFree(port: number): Promise<boolean> {
-  return new Promise((resolve) => {
-    const srv = net.createServer()
-    srv.once('error', () => resolve(false))
-    srv.listen(port, '127.0.0.1', () => srv.close(() => resolve(true)))
-  })
-}
-
 async function pickPort(): Promise<number> {
-  for (let p = PORT_MIN; p <= PORT_MAX; p += 1) if (await isFree(p)) return p
-  throw new Error(`No free port in ${PORT_MIN}..${PORT_MAX}`)
+  return pickFreePort(PORT_MIN, PORT_MAX);
 }
 
 type SeedPayload = {
@@ -114,7 +105,7 @@ async function waitReady(): Promise<void> {
 async function startServer(): Promise<void> {
   const serverJs = path.join(STANDALONE_CMS_DIR, 'server.js')
   const port = await pickPort()
-  baseURL = `http://127.0.0.1:${port}`
+  baseURL = `http://${LOCAL_HOST}:${port}`
   child = spawn(process.execPath, [serverJs], {
     cwd: STANDALONE_CMS_DIR,
     env: {
@@ -148,6 +139,9 @@ async function stopServer(): Promise<void> {
   })
   child = null
 }
+
+// The file owns one standalone server started in beforeAll: keep all of its tests in a single worker.
+test.describe.configure({ mode: 'serial' })
 
 test.beforeAll(async () => {
   test.setTimeout(READY_TIMEOUT_MS + 120_000)
