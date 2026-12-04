@@ -91,9 +91,9 @@ describe('hook wiring', () => {
       },
     };
     const hook = applyOnSaveSeoPipeline('posts') as any;
-    const data = { title: 'T', slug: 't', meta: { title: '', description: '' } };
+    const data = { title: 'T', slug: 't', meta: { title: '', description: '', canonicalUrl: '/t' } }; // the globals are read only for a manual canonical (V2-M8)
     const out = await hook({ data: { ...data }, req, operation: 'create' });
-    expect(out.meta).toEqual({ title: '', description: '' });
+    expect(out.meta).toEqual({ title: '', description: '', canonicalUrl: 'https://acme.test/t' });
     expect(calls).toContainEqual({ slug: 'site-settings', req });
     expect(calls).toContainEqual({ slug: 'seo-settings', req });
     req.payload.findGlobal = vi.fn(async () => {

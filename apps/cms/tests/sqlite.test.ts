@@ -139,8 +139,11 @@ describe('SQLITE_WAL_PRAGMAS', () => {
     expect([...SQLITE_WAL_PRAGMAS]).toEqual([
       'PRAGMA busy_timeout = 5000;',
       'PRAGMA journal_mode = WAL;',
-      'PRAGMA synchronous = FULL;',
+      'PRAGMA synchronous = NORMAL;',
       'PRAGMA journal_size_limit = 67108864;',
+      'PRAGMA cache_size = -65536;',
+      'PRAGMA mmap_size = 268435456;',
+      'PRAGMA temp_store = MEMORY;',
     ]);
   });
 });
@@ -231,7 +234,7 @@ describe('createSqliteAdapter on a real SQLite file', () => {
     const c = adapter.client;
     expect(String(pragmaValue((await c.execute('PRAGMA journal_mode;')).rows)).toLowerCase()).toBe('wal');
     expect(Number(pragmaValue((await c.execute('PRAGMA busy_timeout;')).rows))).toBe(5000);
-    expect(Number(pragmaValue((await c.execute('PRAGMA synchronous;')).rows))).toBe(2);
+    expect(Number(pragmaValue((await c.execute('PRAGMA synchronous;')).rows))).toBe(1); // NORMAL (V2-M8)
     expect(Number(pragmaValue((await c.execute('PRAGMA journal_size_limit;')).rows))).toBe(67108864);
   });
 
@@ -242,7 +245,7 @@ describe('createSqliteAdapter on a real SQLite file', () => {
     await applySqlitePragmas(client);
     expect(Number(pragmaValue((await client.execute('PRAGMA busy_timeout;')).rows))).toBe(5000);
     expect(String(pragmaValue((await client.execute('PRAGMA journal_mode;')).rows)).toLowerCase()).toBe('wal');
-    expect(Number(pragmaValue((await client.execute('PRAGMA synchronous;')).rows))).toBe(2);
+    expect(Number(pragmaValue((await client.execute('PRAGMA synchronous;')).rows))).toBe(1); // NORMAL (V2-M8)
   });
 
   it('re-applies the PRAGMAs on the fresh connection created after a transaction opens', async () => {
@@ -250,7 +253,7 @@ describe('createSqliteAdapter on a real SQLite file', () => {
     const tx = await adapter.client.transaction('write');
     try {
       expect(Number(pragmaValue((await adapter.client.execute('PRAGMA busy_timeout;')).rows))).toBe(5000);
-      expect(Number(pragmaValue((await adapter.client.execute('PRAGMA synchronous;')).rows))).toBe(2);
+      expect(Number(pragmaValue((await adapter.client.execute('PRAGMA synchronous;')).rows))).toBe(1); // NORMAL (V2-M8)
     } finally {
       await tx.rollback();
     }

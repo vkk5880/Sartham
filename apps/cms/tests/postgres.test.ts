@@ -95,8 +95,8 @@ describe('package pin (locked file, check-only)', () => {
 describe('getPostgresAdapterConfig', () => {
   it('exports the documented defaults', () => {
     expect(DEFAULT_DB_POOL_MIN).toBe(2);
-    expect(DEFAULT_DB_POOL_MAX).toBe(10);
-    expect(DEFAULT_DB_MAX_TOTAL_CONNECTIONS).toBe(100);
+    expect(DEFAULT_DB_POOL_MAX).toBe(20);
+    expect(DEFAULT_DB_MAX_TOTAL_CONNECTIONS).toBe(200);
     expect(POSTGRES_IDLE_TIMEOUT_MS).toBe(30000);
     expect(POSTGRES_CONNECTION_TIMEOUT_MS).toBe(5000);
   });
@@ -107,7 +107,7 @@ describe('getPostgresAdapterConfig', () => {
     expect(config.pool.connectionString).toBe(LOCAL_URI);
     expect(config.pool).toMatchObject({
       min: 2,
-      max: 10,
+      max: 20,
       idleTimeoutMillis: 30000,
       connectionTimeoutMillis: 5000,
     });
@@ -226,8 +226,12 @@ describe('pool validation', () => {
   });
 
   it('rejects WORKER_TOTAL * DB_POOL_MAX above DB_MAX_TOTAL_CONNECTIONS and accepts the boundary', () => {
-    setEnv({ WORKER_TOTAL: '11', DB_POOL_MAX: '10' });
+    setEnv({ WORKER_TOTAL: '11', DB_POOL_MAX: '20' });
     expectConfigError(() => getPostgresAdapterConfig());
+    setEnv({ WORKER_TOTAL: '10', DB_POOL_MAX: '10' });
+    expect(getPostgresAdapterConfig().pool.max).toBe(10);
+    setEnv({ WORKER_TOTAL: '10', DB_POOL_MAX: '20' });
+    expect(getPostgresAdapterConfig().pool.max).toBe(20);
     setEnv({ WORKER_TOTAL: '10', DB_POOL_MAX: '10' });
     expect(getPostgresAdapterConfig().pool.max).toBe(10);
     setEnv({ WORKER_TOTAL: '4', DB_POOL_MAX: '10', DB_MAX_TOTAL_CONNECTIONS: '39' });

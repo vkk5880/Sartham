@@ -6,8 +6,8 @@ import { postgresAdapter } from '@payloadcms/db-postgres';
 import { resolveRuntimeDbModule } from '@/db/resolveRuntimeDbModule';
 
 export const DEFAULT_DB_POOL_MIN = 2;
-export const DEFAULT_DB_POOL_MAX = 10;
-export const DEFAULT_DB_MAX_TOTAL_CONNECTIONS = 100;
+export const DEFAULT_DB_POOL_MAX = 20;
+export const DEFAULT_DB_MAX_TOTAL_CONNECTIONS = 200;
 export const POSTGRES_IDLE_TIMEOUT_MS = 30000;
 export const POSTGRES_CONNECTION_TIMEOUT_MS = 5000;
 

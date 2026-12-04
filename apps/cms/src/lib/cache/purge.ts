@@ -1,11 +1,17 @@
 import type { CollectionAfterChangeHook, CollectionAfterDeleteHook, PayloadRequest } from 'payload';
 import { signInternalRequest } from '@/lib/lifecycle/hmac';
+import { registerQuiesceDrainHook } from '@/lib/lifecycle/quiesce';
 
 export const PURGE_HMAC_PURPOSE = 'cache_purge';
 export const GATEWAY_PURGE_ENDPOINT = '/internal/purge';
 export const DEFAULT_PURGE_TIMEOUT_MS = 2000;
 export const DEFAULT_PURGE_MAX_RETRIES = 2;
 const DEFAULT_RETRY_DELAY_MS = 100;
+/** Entries arriving within this window share one gateway request. */
+export const PURGE_COALESCE_MS = 5;
+/** More pending paths than this collapse into one `version_bump`. */
+export const PURGE_MAX_PENDING_PATHS = 1000;
+const GATEWAY_PURGE_DRAIN_HOOK = 'gateway-purge';
 
 export type PurgeMode = 'url' | 'version_bump';
 type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
@@ -160,6 +166,9 @@ interface PendingEntry {
   actorId?: string;
   reloadRoutes?: boolean;
   options: Pick<DispatchGatewayPurgeOptions, 'fetchImpl' | 'timeoutMs' | 'maxRetries' | 'retryDelayMs'>;
+  /** Settles with the results of the delivery that carried this entry. Never rejects. */
+  settle: (results: GatewayPurgeResult[]) => void;
+  result: Promise<GatewayPurgeResult[]>;
 }
 
 const txBuckets = new Map<string, PendingEntry[]>();
@@ -180,20 +189,161 @@ async function drain(entries: PendingEntry[]): Promise<GatewayPurgeResult[]> {
     existing.reloadRoutes ||= entry.reloadRoutes;
   }
   const results: GatewayPurgeResult[] = [];
-  for (const entry of merged.values()) {
-    results.push(
-      await dispatchGatewayPurge({
-        ...entry.options,
-        mode: entry.mode,
-        paths: entry.paths,
-        reason: [...new Set(entry.reasons)].join('; '),
-        actorId: entry.actorId,
-        reloadRoutes: entry.reloadRoutes,
-      }),
-    );
+  try {
+    for (const entry of merged.values()) {
+      results.push(
+        await dispatchGatewayPurge({
+          ...entry.options,
+          mode: entry.mode,
+          paths: entry.paths,
+          reason: [...new Set(entry.reasons)].join('; '),
+          actorId: entry.actorId,
+          reloadRoutes: entry.reloadRoutes,
+        }),
+      );
+    }
+  } catch (error) {
+    for (const entry of entries) entry.settle([]);
+    throw error;
   }
+  for (const entry of entries) entry.settle(results);
   return results;
 }
+
+// ---------------------------------------------------------------------------------------------
+// Background queue: committed purges leave the request path (S6)
+// ---------------------------------------------------------------------------------------------
+
+let queue: PendingEntry[] = [];
+let queuedPaths = new Set<string>();
+let queueCollapsed = false;
+let coalesceTimer: ReturnType<typeof setTimeout> | null = null;
+let runPromise: Promise<void> | null = null;
+let unconfiguredWarned = false;
+
+/** Merges queued entries into one request. A `version_bump` (or overflow) supersedes every `url` entry. */
+function mergeBatch(entries: PendingEntry[], collapsed: boolean): PendingEntry {
+  const first = entries[0]!;
+  const bump = collapsed || entries.some((e) => e.mode === 'version_bump');
+  const paths = new Set<string>();
+  const reasons: string[] = [];
+  let actorId: string | undefined;
+  let reloadRoutes: boolean | undefined;
+  for (const e of entries) {
+    for (const p of e.paths) paths.add(p);
+    reasons.push(...e.reasons);
+    actorId ??= e.actorId;
+    reloadRoutes = reloadRoutes || e.reloadRoutes;
+  }
+  const overflow = paths.size > PURGE_MAX_PENDING_PATHS;
+  return {
+    mode: bump || overflow ? 'version_bump' : 'url',
+    paths: bump || overflow ? [] : [...paths],
+    reasons: [...new Set(reasons)],
+    actorId,
+    reloadRoutes,
+    options: first.options,
+    settle: () => {},
+    result: first.result,
+  };
+}
+
+async function deliverBatch(entries: PendingEntry[], collapsed: boolean): Promise<void> {
+  let results: GatewayPurgeResult[] = [];
+  try {
+    const merged = mergeBatch(entries, collapsed);
+    if (isProduction() && !process.env.GATEWAY_INTERNAL_URL?.trim()) {
+      if (!unconfiguredWarned) {
+        unconfiguredWarned = true;
+        console.warn(
+          JSON.stringify({ level: 'warn', event: 'gateway_purge_unconfigured', detail: 'GATEWAY_INTERNAL_URL is unset; post-commit purges are skipped.' }),
+        );
+      }
+      results = [
+        {
+          delivered: false,
+          skipped: true,
+          attempts: 0,
+          payload: { mode: merged.mode, paths: merged.paths, reason: merged.reasons.join('; ') },
+          reason: 'GATEWAY_INTERNAL_URL_UNSET',
+        },
+      ];
+    } else {
+      // dispatchGatewayPurge already retried and logged (once) when it throws. The batch degrades to the edge TTL.
+      results = [
+        await dispatchGatewayPurge({
+          ...merged.options,
+          mode: merged.mode,
+          paths: merged.paths,
+          reason: merged.reasons.join('; '),
+          actorId: merged.actorId,
+          reloadRoutes: merged.reloadRoutes,
+        }),
+      ];
+    }
+  } catch {
+    results = [];
+  }
+  for (const e of entries) e.settle(results);
+}
+
+function startRun(): Promise<void> {
+  if (runPromise) return runPromise;
+  const run = (async () => {
+    while (queue.length > 0) {
+      const batch = queue;
+      const collapsed = queueCollapsed;
+      queue = [];
+      queuedPaths = new Set();
+      queueCollapsed = false;
+      await deliverBatch(batch, collapsed);
+    }
+  })().finally(() => {
+    if (runPromise === run) runPromise = null;
+  });
+  runPromise = run;
+  return run;
+}
+
+function enqueueCommitted(entries: PendingEntry[]): void {
+  if (entries.length === 0) return;
+  // Re-registering is idempotent. It also restores the hook after a test or tool cleared the registry.
+  registerQuiesceDrainHook(GATEWAY_PURGE_DRAIN_HOOK, () => flushPendingGatewayPurges());
+  for (const entry of entries) {
+    queue.push(entry);
+    for (const p of entry.paths) queuedPaths.add(p);
+  }
+  if (queuedPaths.size > PURGE_MAX_PENDING_PATHS) {
+    queueCollapsed = true;
+    queuedPaths = new Set();
+  }
+  if (coalesceTimer || runPromise) return;
+  coalesceTimer = setTimeout(() => {
+    coalesceTimer = null;
+    void startRun();
+  }, PURGE_COALESCE_MS);
+  coalesceTimer.unref?.();
+}
+
+/** Resolves once the background queue is empty and nothing is in flight. Never rejects. */
+export async function flushPendingGatewayPurges(): Promise<void> {
+  for (;;) {
+    if (coalesceTimer) {
+      clearTimeout(coalesceTimer);
+      coalesceTimer = null;
+    }
+    if (queue.length > 0) void startRun();
+    const running = runPromise;
+    if (!running) return;
+    try {
+      await running;
+    } catch {
+      /* deliverBatch never rejects */
+    }
+  }
+}
+
+registerQuiesceDrainHook(GATEWAY_PURGE_DRAIN_HOOK, () => flushPendingGatewayPurges());
 
 /** Drains queued purges for a transaction id or a request object. Safe to call twice. */
 export async function flushPendingPostCommitPurges(target: string | number | object): Promise<GatewayPurgeResult[]> {
@@ -216,13 +366,18 @@ function wrapTransactionLifecycle(db: any): void {
 
   db.commitTransaction = async (id: unknown) => {
     const result = await commit(id);
-    // Reached only when the commit succeeded.
-    await flushPendingPostCommitPurges(String(id));
+    // Reached only when the commit succeeded. Delivery happens in the background, so the write never waits on HTTP.
+    const key = String(id);
+    const entries = txBuckets.get(key);
+    txBuckets.delete(key);
+    if (entries) enqueueCommitted(entries);
     return result;
   };
   if (rollback) {
     db.rollbackTransaction = async (id: unknown) => {
+      const discarded = txBuckets.get(String(id));
       txBuckets.delete(String(id));
+      for (const entry of discarded ?? []) entry.settle([]);
       return rollback(id);
     };
   }
@@ -242,7 +397,13 @@ export function schedulePostCommitPurge(options: SchedulePostCommitPurgeOptions)
   if (ctx.disableRevalidate === true || ctx.skipPurge === true) return noop;
   if (!options.reason?.trim()) throw new Error('[PURGE ERROR] A non-empty reason is required.');
 
+  let settle: PendingEntry['settle'] = () => {};
+  const result = new Promise<GatewayPurgeResult[]>((resolve) => {
+    settle = resolve;
+  });
   const entry: PendingEntry = {
+    settle,
+    result,
     mode: options.mode,
     paths,
     reasons: [options.reason.trim()],
@@ -263,7 +424,17 @@ export function schedulePostCommitPurge(options: SchedulePostCommitPurgeOptions)
     const bucket = txBuckets.get(key) ?? [];
     bucket.push(entry);
     txBuckets.set(key, bucket);
-    return { mode: options.mode, paths, viaTransaction: true, flush: () => flushPendingPostCommitPurges(key) };
+    return {
+      mode: options.mode,
+      paths,
+      viaTransaction: true,
+      // Before the commit this delivers the bucket now (as before). After it, the entry is on the background queue.
+      flush: async () => {
+        if (txBuckets.get(key)?.includes(entry)) await flushPendingPostCommitPurges(key);
+        else if (queue.includes(entry)) await flushPendingGatewayPurges();
+        return entry.result;
+      },
+    };
   }
 
   const owner = req as unknown as object;

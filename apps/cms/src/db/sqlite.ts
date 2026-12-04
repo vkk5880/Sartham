@@ -8,13 +8,46 @@ import { resolveRuntimeDbModule } from './resolveRuntimeDbModule';
 const BUSY_TIMEOUT_MS = 5000;
 const JOURNAL_SIZE_LIMIT_BYTES = 67108864;
 
-/** Applied in this order on every connection. `busy_timeout` goes first so later statements wait for locks. */
-export const SQLITE_WAL_PRAGMAS = [
-  `PRAGMA busy_timeout = ${BUSY_TIMEOUT_MS};`,
-  'PRAGMA journal_mode = WAL;',
-  'PRAGMA synchronous = FULL;',
-  `PRAGMA journal_size_limit = ${JOURNAL_SIZE_LIMIT_BYTES};`,
-] as const;
+const CACHE_SIZE_KIB_NEGATIVE = -65536; // 64 MiB page cache per connection
+const MMAP_SIZE_BYTES = 268435456; // 256 MiB
+
+export type SqliteSynchronousMode = 'FULL' | 'NORMAL' | 'EXTRA';
+const SYNCHRONOUS_MODES: readonly SqliteSynchronousMode[] = ['FULL', 'NORMAL', 'EXTRA'];
+
+/**
+ * Resolves `SQLITE_SYNCHRONOUS` (case-insensitive, trimmed). Unset or blank gives `NORMAL`.
+ *
+ * Durability trade-off: in WAL mode `NORMAL` never corrupts the database, but the last committed
+ * transactions can be lost on power loss or an OS crash. A process crash loses nothing. Litestream
+ * recommends `NORMAL`. Operators who need per-commit durability set `SQLITE_SYNCHRONOUS=FULL` (or `EXTRA`).
+ */
+export function resolveSqliteSynchronous(env: NodeJS.ProcessEnv = process.env): SqliteSynchronousMode {
+  const raw = env.SQLITE_SYNCHRONOUS?.trim().toUpperCase();
+  if (!raw) return 'NORMAL';
+  if ((SYNCHRONOUS_MODES as readonly string[]).includes(raw)) return raw as SqliteSynchronousMode;
+  throw new Error('[DATABASE CONFIG ERROR] SQLITE_SYNCHRONOUS must be FULL, NORMAL or EXTRA.');
+}
+
+/** Connection-scoped PRAGMAs in application order. `busy_timeout` goes first so later statements wait for locks. */
+export function buildConnectionPragmas(synchronous: SqliteSynchronousMode): string[] {
+  return [
+    `PRAGMA busy_timeout = ${BUSY_TIMEOUT_MS};`,
+    `PRAGMA synchronous = ${synchronous};`,
+    `PRAGMA journal_size_limit = ${JOURNAL_SIZE_LIMIT_BYTES};`,
+    `PRAGMA cache_size = ${CACHE_SIZE_KIB_NEGATIVE};`,
+    `PRAGMA mmap_size = ${MMAP_SIZE_BYTES};`,
+    'PRAGMA temp_store = MEMORY;',
+  ];
+}
+
+/**
+ * Default-mode (`NORMAL`) PRAGMA list. `journal_mode = WAL` is persistent in the database header, so it is only
+ * issued once at connect (see `applySqlitePragmas`). Every other entry is re-applied on each new physical connection.
+ */
+export const SQLITE_WAL_PRAGMAS = (() => {
+  const [busy, ...rest] = buildConnectionPragmas('NORMAL');
+  return [busy, 'PRAGMA journal_mode = WAL;', ...rest] as const;
+})();
 
 /** Smallest client surface `applySqlitePragmas` needs. `@libsql/client` satisfies it. */
 export interface SqlitePragmaClient {
@@ -45,15 +78,18 @@ type SqliteAdapterArgs = Parameters<typeof sqliteAdapter>[0];
 type SqliteAdapterObject = ReturnType<typeof sqliteAdapter>;
 
 /**
- * Applies the WAL PRAGMAs. `journal_mode = WAL` is only issued when the file is not
- * already in WAL mode, so a second connection never asks for a mode switch while a writer is active.
+ * Applies the full PRAGMA set on the connect-time connection. `journal_mode = WAL` is only issued when the file
+ * is not already in WAL mode, so a second connection never asks for a mode switch while a writer is active.
  */
-export async function applySqlitePragmas(client: SqlitePragmaClient): Promise<void> {
-  const [busyTimeout, journalMode, ...rest] = SQLITE_WAL_PRAGMAS;
+export async function applySqlitePragmas(
+  client: SqlitePragmaClient,
+  synchronous: SqliteSynchronousMode = resolveSqliteSynchronous(),
+): Promise<void> {
+  const [busyTimeout, ...rest] = buildConnectionPragmas(synchronous);
   await client.execute(busyTimeout);
   const current = await client.execute('PRAGMA journal_mode;');
   if (String(current.rows[0]?.[0] ?? '').toLowerCase() !== 'wal') {
-    await client.execute(journalMode);
+    await client.execute('PRAGMA journal_mode = WAL;');
   }
   for (const pragma of rest) {
     await client.execute(pragma);
@@ -78,7 +114,7 @@ export function getSqliteAdapterConfig(): SqliteAdapterArgs & {
     migrationDir: resolveMigrationDir(),
     push: process.env.NODE_ENV !== 'production',
     transactionOptions: { behavior: 'immediate' },
-    wal: { journalSizeLimit: JOURNAL_SIZE_LIMIT_BYTES, synchronous: 'FULL' },
+    wal: { journalSizeLimit: JOURNAL_SIZE_LIMIT_BYTES, synchronous: resolveSqliteSynchronous() },
   };
 }
 
@@ -92,17 +128,63 @@ interface MutableSqliteAdapter {
   rollbackTransaction(id?: unknown): Promise<void>;
 }
 
-/** A libSQL client hands its connection to a transaction and lazily opens a fresh one. Re-apply PRAGMAs on it. */
-function installTransactionPragmaHook(client: SqliteClient): void {
+/**
+ * A libSQL client hands its connection to a transaction and lazily opens a fresh one. The fresh connection is
+ * configured once, in one pass, off the writer-wake path:
+ * - right after a transaction starts, a background pass configures the replacement connection while the
+ *   transaction body runs (it never delays COMMIT or the release of the next writer);
+ * - any statement or the next `transaction()` awaits that pass first, so no connection is ever used unconfigured.
+ */
+export function installConnectionPragmaHook(client: SqliteClient, synchronous: SqliteSynchronousMode): void {
+  const rawExecute = client.execute.bind(client);
   const originalTransaction = client.transaction.bind(client);
-  client.transaction = async (mode) => {
-    const transaction = await originalTransaction(mode);
+  let needsPragmas = false;
+  let inflight: Promise<void> | null = null;
+
+  const runPass = async (): Promise<void> => {
     try {
-      await applySqlitePragmas(client);
+      for (const pragma of buildConnectionPragmas(synchronous)) await rawExecute(pragma);
     } catch (error) {
-      await transaction.rollback().catch(() => undefined);
+      needsPragmas = true;
       throw error;
     }
+  };
+
+  const ensure = (): Promise<void> => {
+    if (inflight) return inflight;
+    if (!needsPragmas) return Promise.resolve();
+    needsPragmas = false;
+    const run = runPass();
+    inflight = run;
+    const clear = () => {
+      if (inflight === run) inflight = null;
+    };
+    run.then(clear, clear);
+    return run;
+  };
+
+  client.execute = (async (...args: Parameters<SqliteClient['execute']>) => {
+    if (needsPragmas || inflight) await ensure();
+    return rawExecute(...args);
+  }) as SqliteClient['execute'];
+
+  const loose = client as unknown as Record<string, unknown>;
+  for (const name of ['batch', 'executeMultiple', 'migrate']) {
+    const original = loose[name];
+    if (typeof original !== 'function') continue;
+    const bound = (original as (...a: unknown[]) => unknown).bind(client);
+    loose[name] = async (...args: unknown[]) => {
+      if (needsPragmas || inflight) await ensure();
+      return bound(...args);
+    };
+  }
+
+  client.transaction = async (mode) => {
+    // The connection about to be handed to the transaction must already be configured.
+    if (needsPragmas || inflight) await ensure();
+    needsPragmas = true; // the replacement connection libSQL opens lazily
+    const transaction = await originalTransaction(mode);
+    ensure().catch(() => undefined); // a failed pass is retried and surfaced by the next statement
     return transaction;
   };
 }
@@ -173,6 +255,7 @@ function installTransactionSerialization(adapter: MutableSqliteAdapter): void {
  * preflight, then `ensureDataDirs()`, then opens the database and applies the PRAGMAs.
  */
 export function createSqliteAdapter(options: CreateSqliteAdapterOptions = {}): SqliteAdapterObject {
+  const synchronous = resolveSqliteSynchronous(); // throws at adapter creation on an invalid value
   const base = sqliteAdapter(getSqliteAdapterConfig());
 
   return {
@@ -193,12 +276,12 @@ export function createSqliteAdapter(options: CreateSqliteAdapterOptions = {}): S
           }>('@libsql/client', '@payloadcms/db-sqlite');
           const client = createClient(adapter.clientConfig);
           try {
-            await applySqlitePragmas(client);
+            await applySqlitePragmas(client, synchronous);
           } catch (error) {
             client.close();
             throw error;
           }
-          installTransactionPragmaHook(client);
+          installConnectionPragmaHook(client, synchronous);
           adapter.client = client;
         }
 
