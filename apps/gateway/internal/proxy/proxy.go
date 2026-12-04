@@ -282,6 +282,42 @@ func (h *ReverseProxyHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) 
 	h.rp.ServeHTTP(w, r.WithContext(ctx))
 }
 
+// healthAuthority is the Host the worker sees on a probe whose Host is not configured.
+const healthAuthority = "127.0.0.1"
+
+// ServeHealth forwards a probe like ServeHTTP but accepts any well-formed Host.
+// An unrecognized Host is replaced by a loopback authority before it reaches the
+// worker. Malformed hosts and internal or malformed paths are still rejected.
+func (h *ReverseProxyHandler) ServeHealth(w http.ResponseWriter, r *http.Request) {
+	authority, err := h.matchAuthority(r.Host)
+	if err != nil {
+		if errors.Is(err, ErrInvalidHost) {
+			http.Error(w, "Bad Request", http.StatusBadRequest)
+			return
+		}
+		authority = healthAuthority
+	}
+	for _, candidate := range []string{r.URL.EscapedPath(), r.URL.Path} {
+		internal, ok := IsInternalPath(candidate)
+		if !ok {
+			http.Error(w, "Bad Request", http.StatusBadRequest)
+			return
+		}
+		if internal {
+			w.Header().Set("Cache-Control", "no-store")
+			http.NotFound(w, r)
+			return
+		}
+	}
+	node, release, ok := h.selectNode(w, r)
+	if !ok {
+		return
+	}
+	defer release()
+	ctx := context.WithValue(context.WithValue(r.Context(), ctxNode, node), ctxAuthority, authority)
+	h.rp.ServeHTTP(w, r.WithContext(ctx))
+}
+
 // CapturedResponse is a fully buffered upstream response.
 type CapturedResponse struct {
 	StatusCode int

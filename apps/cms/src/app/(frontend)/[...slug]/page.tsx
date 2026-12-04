@@ -41,7 +41,7 @@ interface PublicPage {
  * production runtime, and malformed non-empty values always throw.
  */
 function resolveValidatedSiteUrl(settingsUrl: unknown): string {
-  const candidates = [settingsUrl, process.env.NEXT_PUBLIC_SERVER_URL].filter(
+  const candidates = [settingsUrl, process.env.NEXT_PUBLIC_SERVER_URL, process.env.RENDER_EXTERNAL_URL].filter(
     (v): v is string => typeof v === 'string' && v.trim() !== '',
   )
   for (const raw of candidates) {

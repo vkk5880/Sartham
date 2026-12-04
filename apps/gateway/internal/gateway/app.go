@@ -206,6 +206,10 @@ func NewApp(cfg config.GatewayConfig, options ...AppOption) (*App, error) {
 	if mode == "" {
 		mode = strings.TrimSpace(o.getenv("TLS_MODE"))
 	}
+	if mode == "" && cfg.IsProduction && detectPaaS(cfg, o.getenv) {
+		// A PaaS terminates TLS in front of the gateway, and the non-root user cannot bind :443.
+		mode = string(proxy.TLSModeExternal)
+	}
 	resolved, err := proxy.ResolveTLSMode(mode, cfg.IsProduction)
 	if err != nil {
 		return nil, err
@@ -336,7 +340,7 @@ func (a *App) buildProxyLayer() error {
 			return err
 		}
 	}
-	a.proxyH = proxy.NewReverseProxyHandler(pool, proxy.ProxyOptions{AllowedHosts: ResolveProxyAuthorities(cfg, a.tls.hosts)})
+	a.proxyH = proxy.NewReverseProxyHandler(pool, proxy.ProxyOptions{AllowedHosts: ResolveProxyAuthoritiesEnv(cfg, a.tls.hosts, a.opts.getenv)})
 
 	sc := proxy.StaticAssetsConfig{DataDir: cfg.DataDir, R2PublicURL: cfg.R2PublicURL}
 	if cfg.R2PublicURL != "" {
@@ -436,7 +440,7 @@ func (a *App) buildSupervisor() error {
 	env := []string{"CMS_DATA_DIR=" + cfg.DataDir, "DB_DRIVER=" + cfg.DBDriver, "CMS_MODE=" + cfg.CMSMode}
 	for k, v := range map[string]string{"DATABASE_URL": cfg.DatabaseURL, "PAYLOAD_SECRET": cfg.PayloadSecret, "INTERNAL_HMAC_SECRET": cfg.InternalHMACSecret,
 		"GATEWAY_HMAC_SECRET": cfg.GatewayHMACSecret, "VALKEY_URL": cfg.ValkeyURL, "R2_PUBLIC_URL": cfg.R2PublicURL,
-		"NEXT_PUBLIC_SERVER_URL": cfg.PublicServerURL} {
+		"NEXT_PUBLIC_SERVER_URL": cfg.PublicServerURL, "RENDER_EXTERNAL_URL": strings.TrimSpace(a.opts.getenv("RENDER_EXTERNAL_URL"))} {
 		if v != "" {
 			env = append(env, k+"="+v)
 		}
@@ -520,10 +524,61 @@ func fileExists(p string) bool {
 	return err == nil && fi.Mode().IsRegular()
 }
 
+// detectPaaS reports whether the process runs on a platform that terminates TLS
+// in front of the gateway: Render, Fly.io, Railway, or any host that injects PORT
+// while no TLS_DOMAIN is configured.
+func detectPaaS(cfg config.GatewayConfig, getenv config.Getenv) bool {
+	for _, k := range []string{"RENDER", "FLY_APP_NAME", "RAILWAY_ENVIRONMENT"} {
+		if strings.TrimSpace(getenv(k)) != "" {
+			return true
+		}
+	}
+	return cfg.TLSDomain == "" && strings.TrimSpace(getenv("PORT")) != ""
+}
+
+// hostOfURL returns the lowercase host name (without port) of a URL, or "".
+func hostOfURL(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return ""
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" {
+		return ""
+	}
+	return strings.ToLower(u.Hostname())
+}
+
+// platformHosts lists the public host names a PaaS injects into the environment.
+func platformHosts(cfg config.GatewayConfig, getenv config.Getenv) []string {
+	var out []string
+	add := func(h string) {
+		if h = strings.ToLower(strings.TrimSpace(h)); h != "" {
+			out = append(out, h)
+		}
+	}
+	add(getenv("RENDER_EXTERNAL_HOSTNAME"))
+	add(getenv("RAILWAY_PUBLIC_DOMAIN"))
+	if app := strings.TrimSpace(getenv("FLY_APP_NAME")); app != "" {
+		add(app + ".fly.dev")
+	}
+	add(hostOfURL(getenv("RENDER_EXTERNAL_URL")))
+	add(hostOfURL(getenv("NEXT_PUBLIC_SERVER_URL")))
+	add(hostOfURL(cfg.PublicServerURL))
+	return out
+}
+
 // ResolveProxyAuthorities lists the Host values the proxy accepts: the
 // canonical TLS domain, GATEWAY_ALLOWED_HOSTS, and loopback names outside
 // production (including the IPv6 literal [::1]).
 func ResolveProxyAuthorities(cfg config.GatewayConfig, extra string) []string {
+	return ResolveProxyAuthoritiesEnv(cfg, extra, func(string) string { return "" })
+}
+
+// ResolveProxyAuthoritiesEnv is ResolveProxyAuthorities plus the platform host
+// names found in the environment (RENDER_EXTERNAL_HOSTNAME, RENDER_EXTERNAL_URL,
+// RAILWAY_PUBLIC_DOMAIN, FLY_APP_NAME and NEXT_PUBLIC_SERVER_URL).
+func ResolveProxyAuthoritiesEnv(cfg config.GatewayConfig, extra string, getenv config.Getenv) []string {
 	var out []string
 	if cfg.TLSDomain != "" {
 		out = append(out, strings.ToLower(cfg.TLSDomain))
@@ -533,6 +588,7 @@ func ResolveProxyAuthorities(cfg config.GatewayConfig, extra string) []string {
 			out = append(out, h)
 		}
 	}
+	out = append(out, platformHosts(cfg, getenv)...)
 	if !cfg.IsProduction {
 		out = append(out, "localhost", "127.0.0.1", "[::1]")
 	}
@@ -561,6 +617,9 @@ func (a *App) BuildPublicRouter() http.Handler {
 	if a.sup != nil {
 		r.Use(a.sup.ResponseStatusMiddleware)
 	}
+	// Platform probes (Docker, Render, Fly, Railway, Kubernetes) send arbitrary Host values.
+	r.Method(http.MethodGet, "/api/health", http.HandlerFunc(a.serveHealth))
+	r.Method(http.MethodHead, "/api/health", http.HandlerFunc(a.serveHealth))
 	r.Handle("/_themes/*", http.HandlerFunc(a.static.ServeThemes))
 	r.Handle("/_plugins/*", http.HandlerFunc(a.static.ServePlugins))
 	r.Handle("/api/live-slots", a.live)
@@ -597,6 +656,14 @@ func (w noStoreWriter) WriteHeader(code int) {
 }
 
 func (w noStoreWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+
+// serveHealth forwards the readiness probe to a worker without the AllowedHosts
+// check. A malformed Host or path is still rejected, and the answer is 503 when
+// no worker is healthy.
+func (a *App) serveHealth(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("X-Gateway-Cache", "bypass")
+	a.proxyH.ServeHealth(noStoreWriter{w}, r)
+}
 
 func (a *App) serveSetup(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Gateway-Cache", "bypass")

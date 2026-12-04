@@ -67,7 +67,7 @@ function parsePage(value: string | string[] | undefined): number {
 
 function siteUrl(): string {
   return (
-    process.env.NEXT_PUBLIC_SERVER_URL || process.env.NEXT_PUBLIC_SITE_URL || process.env.CMS_PUBLIC_URL || 'http://localhost:3000'
+    process.env.NEXT_PUBLIC_SERVER_URL || process.env.RENDER_EXTERNAL_URL || process.env.NEXT_PUBLIC_SITE_URL || process.env.CMS_PUBLIC_URL || 'http://localhost:3000'
   ).replace(/\/+$/, '');
 }
 
