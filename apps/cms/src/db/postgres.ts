@@ -34,7 +34,8 @@ const SSL_QUERY_KEYS = ['ssl', 'sslmode', 'sslrootcert'] as const;
 /** Removes `user:password@` from every URI in a string and masks `password=...` DSN pairs. */
 export function redactPostgresUri(value: string): string {
   return value
-    .replace(/([a-z][a-z0-9+.-]*:\/\/)\S*@/gi, '$1***@')
+    // Bounded scheme length keeps this linear on long whitespace-free input (no O(n^2) backtracking).
+    .replace(/([a-z][a-z0-9+.-]{0,31}:\/\/)\S*@/gi, '$1***@')
     .replace(/(\bpassword\s*=\s*)('[^']*'|\S+)/gi, '$1***');
 }
 
