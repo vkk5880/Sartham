@@ -14,6 +14,7 @@ import {
 } from '@/lib/seo/jsonLd'
 import { ExtQueryError, anonymousActor, extQueryExecutor } from '@/lib/schemas/extQueryExecutor'
 import { resolveDynamicMetadata } from '@/features/seo/onRequest'
+import { performConfiguredRedirectIfFound } from '@/lib/redirects/resolveRedirect'
 
 export interface DynamicSlugPageProps {
   params: Promise<{ slug: string[] }>
@@ -158,7 +159,11 @@ async function resolvePage(
   const page =
     (await findPublishedPage(payload, segments.join('/'), select)) ??
     (await findCustomEntryTemplate(payload, segments, select))
-  if (!page) notFound()
+  if (!page) {
+    // Unmatched public route: apply a configured 301/302 rule before the 404. Throws a Next redirect when one matches.
+    await performConfiguredRedirectIfFound(`/${segments.join('/')}`, payload)
+    notFound()
+  }
   return { payload, page, segments }
 }
 
