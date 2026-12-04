@@ -576,7 +576,7 @@ func SignInternal(secret, purpose, method, pathAndQuery string, body []byte, ts 
 
 // ExecRunner runs workers as OS processes.
 type ExecRunner struct {
-	// Cmd is CMS_WORKER_CMD, split on spaces (default "node server.js").
+	// Cmd is CMS_WORKER_CMD, split on spaces (default "node apps/cms/server.js").
 	Cmd string
 	Dir string
 	// Stdout and Stderr receive worker output. Nil discards it.
@@ -604,7 +604,7 @@ func (e *execProcess) Kill() error { return e.cmd.Process.Kill() }
 func (r ExecRunner) Start(ctx context.Context, spec WorkerSpec) (WorkerProcess, error) {
 	fields := strings.Fields(r.Cmd)
 	if len(fields) == 0 {
-		fields = []string{"node", "server.js"}
+		fields = []string{"node", "apps/cms/server.js"}
 	}
 	cmd := exec.Command(fields[0], fields[1:]...)
 	cmd.Dir = r.Dir

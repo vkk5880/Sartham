@@ -50,7 +50,7 @@ export interface MigrateServerOptions {
   secret: string;
   keyPath?: string;
   dbDriver?: 'sqlite' | 'postgres';
-  /** Data root on Host A (contains uploads/, themes/, ... and data/cms.db). Default /var/cms. */
+  /** Data root on Host A (CMS_DATA_DIR: contains uploads/, themes/, ... and cms.db). Default /var/cms/shared. */
   dataDir?: string;
   /** Data root on Host B. Defaults to `dataDir`. */
   targetDataDir?: string;
@@ -80,7 +80,7 @@ export interface MigrateServerResult {
 export const MODE_A_GUIDANCE =
   'mycms migrate-server only moves Mode B (DB_DRIVER=sqlite) installs. For Mode A (DB_DRIVER=postgres) use the managed database migration guide: back up, restore into the new PostgreSQL instance, sync Zone 3 assets, then repoint DATABASE_URL.';
 
-const DEFAULT_DATA_DIR = '/var/cms';
+const DEFAULT_DATA_DIR = '/var/cms/shared';
 const MIN_SECRET_LENGTH = 32;
 const HTTP_TIMEOUT_MS = 15_000;
 const BARRIER_TIMEOUT_MS = 30_000;
@@ -191,7 +191,7 @@ function validateWorkers(urls: string[] | undefined, label: string): string[] {
 }
 
 function dbPath(dataDir: string): string {
-  return `${dataDir === '/' ? '' : dataDir}/data/cms.db`;
+  return `${dataDir === '/' ? '' : dataDir}/cms.db`;
 }
 
 function sleep(ms: number): Promise<void> {

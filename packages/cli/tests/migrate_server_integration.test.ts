@@ -46,7 +46,7 @@ interface World {
   options: MigrateServerOptions;
 }
 
-const dbOf = (dir: string): string => path.join(dir, 'data', 'cms.db');
+const dbOf = (dir: string): string => path.join(dir, 'cms.db');
 
 async function makeWorld(rows = 25): Promise<World> {
   const dirA = await mkdtemp(path.join(tmpdir(), 'mig-ix-a-'));

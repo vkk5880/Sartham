@@ -239,12 +239,14 @@ runCheck('fixture: peer mismatch is detected', () =>
 for (const [label, licenseOrSpec] of [
   ['caret range', { dependencies: { left: '^1.0.0' }, license: 'MIT' }],
   ['GPL-3.0', { license: 'GPL-3.0' }],
-  ['AGPL-3.0', { license: 'AGPL-3.0' }],
+  ['AGPL-3.0 in a starter', { license: 'AGPL-3.0' }],
 ] as const) {
   runCheck(`fixture: license guard rejects ${label}`, () =>
     withTempDir((dir) => {
       writeJson(dir, 'package.json', { name: 'root', version: '1.0.0', license: 'MIT' })
-      writeJson(dir, 'packages/pkg/package.json', { name: 'pkg', version: '1.0.0', ...licenseOrSpec })
+      // First-party packages may be AGPL-3.0; a starter (third-party-style) may not.
+      const where = label.startsWith('AGPL-3.0') ? 'starters/pkg/package.json' : 'packages/pkg/package.json'
+      writeJson(dir, where, { name: 'pkg', version: '1.0.0', ...licenseOrSpec })
       assert(licenseGuard(dir) !== 0, 'guard exited 0 (expected non-zero)')
     }))
 }

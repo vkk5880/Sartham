@@ -101,7 +101,9 @@ describe('check-theme-licenses', () => {
 
       it(`fails ${label} in a direct manifest`, () => {
         const root = fixture()
-        write(root, 'packages/sdk/package.json', manifest('@sartham/sdk'))
+        // First-party manifests may be AGPL-3.0 (see 'first-party AGPL-3.0'); a starter may not.
+        if (license === 'AGPL-3.0') write(root, 'starters/theme-x/package.json', manifest('theme-x'))
+        else write(root, 'packages/sdk/package.json', manifest('@sartham/sdk'))
         const r = run(root)
         assert.equal(r.code, 1, r.out)
         assert.match(r.out, /\[FORBIDDEN_LICENSE\]/)
@@ -149,6 +151,29 @@ describe('check-theme-licenses', () => {
       const root = fixture()
       write(root, 'node_modules/other/package.json', { name: 'other', version: '1.0.0', license: 'MPL-2.0' })
       assert.equal(run(root).code, 1)
+    })
+  })
+
+  describe('first-party AGPL-3.0', () => {
+    it('allows AGPL-3.0 on the root, apps and packages manifests', () => {
+      const root = fixture()
+      write(root, 'package.json', { name: 'root', version: '1.0.0', license: 'AGPL-3.0', devDependencies: { typescript: '5.7.2' } })
+      write(root, 'apps/cms/package.json', { name: 'cms', version: '1.0.0', license: 'AGPL-3.0', dependencies: { '@sartham/sdk': 'workspace:*' } })
+      assert.equal(run(root).code, 0)
+    })
+
+    it('rejects AGPL-3.0 on a starter manifest', () => {
+      const root = fixture()
+      write(root, 'starters/theme-x/package.json', { name: 'theme-x', version: '1.0.0', license: 'AGPL-3.0' })
+      assert.equal(run(root).code, 1)
+    })
+
+    it('rejects AGPL-3.0 and GPL-3.0 on an installed third-party package', () => {
+      for (const license of ['AGPL-3.0', 'GPL-3.0']) {
+        const root = fixture()
+        write(root, 'node_modules/dep/package.json', { name: 'dep', version: '1.0.0', license })
+        assert.equal(run(root).code, 1)
+      }
     })
   })
 
