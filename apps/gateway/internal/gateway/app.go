@@ -441,7 +441,8 @@ func (a *App) buildSupervisor() error {
 	env := []string{"CMS_DATA_DIR=" + cfg.DataDir, "DB_DRIVER=" + cfg.DBDriver, "CMS_MODE=" + cfg.CMSMode}
 	for k, v := range map[string]string{"DATABASE_URL": cfg.DatabaseURL, "PAYLOAD_SECRET": cfg.PayloadSecret, "INTERNAL_HMAC_SECRET": cfg.InternalHMACSecret,
 		"GATEWAY_HMAC_SECRET": cfg.GatewayHMACSecret, "VALKEY_URL": cfg.ValkeyURL, "R2_PUBLIC_URL": cfg.R2PublicURL,
-		"NEXT_PUBLIC_SERVER_URL": cfg.PublicServerURL, "RENDER_EXTERNAL_URL": strings.TrimSpace(a.opts.getenv("RENDER_EXTERNAL_URL"))} {
+		"NEXT_PUBLIC_SERVER_URL": cfg.PublicServerURL, "RENDER_EXTERNAL_URL": strings.TrimSpace(a.opts.getenv("RENDER_EXTERNAL_URL")),
+		"SETUP_BOOTSTRAP_TOKEN": strings.TrimSpace(a.opts.getenv("SETUP_BOOTSTRAP_TOKEN"))} {
 		if v != "" {
 			env = append(env, k+"="+v)
 		}
