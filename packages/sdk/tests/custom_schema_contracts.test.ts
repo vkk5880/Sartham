@@ -150,7 +150,7 @@ describe('fields', () => {
     expect(CustomFieldDefinitionSchema.safeParse({ name: 'x', type: 'text', validation: { format: 'none' } }).success).toBe(false)
     expect(CustomFieldDefinitionSchema.safeParse({ name: 'x', type: 'number', validation: { format: 'email' } }).success).toBe(false)
     expect(CustomFieldDefinitionSchema.safeParse({ name: 'x', type: 'text', validation: { format: 'email' } }).success).toBe(true)
-    expect(CustomFieldDefinitionSchema.safeParse({ name: 'x', type: 'text', localized: true }).success).toBe(false)
+    expect(CustomFieldDefinitionSchema.safeParse({ name: 'x', type: 'text', notAKnownKey: true }).success).toBe(false)
   })
 
   it('defaults liveSlotPublic to false and validates relation targets and presets', () => {
