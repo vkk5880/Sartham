@@ -1,0 +1,29 @@
+# Render Blueprint: https://render.com/docs/blueprint-spec
+# Deploys the prebuilt runtime image published by the "Build Image" GitHub Actions workflow.
+# Render injects PORT, RENDER, RENDER_EXTERNAL_HOSTNAME and RENDER_EXTERNAL_URL. The gateway uses them to
+# pick external TLS mode, to accept the service hostname and to set the site origin, so no domain variables are needed.
+services:
+  - type: web
+    name: sartham
+    runtime: image
+    image:
+      url: ghcr.io/vkk5880/sartham:latest
+    plan: starter # persistent disks are not available on the free plan
+    healthCheckPath: /api/health
+    disk:
+      name: sartham-data
+      mountPath: /var/cms/shared # CMS_DATA_DIR: SQLite database, uploads, backups
+      sizeGB: 5
+    envVars:
+      - key: CMS_ENV
+        value: production
+      - key: GATEWAY_TLS_MODE
+        value: external
+      - key: DB_DRIVER
+        value: sqlite
+      - key: PAYLOAD_SECRET
+        generateValue: true
+      - key: GATEWAY_HMAC_SECRET
+        generateValue: true
+      - key: INTERNAL_HMAC_SECRET
+        generateValue: true
