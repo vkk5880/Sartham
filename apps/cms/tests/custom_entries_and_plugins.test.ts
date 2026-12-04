@@ -181,7 +181,8 @@ describe.skipIf(!hasTestPostgres)('Door 1 entry indexes on PostgreSQL (TEST_POST
 
   it.each([
     ['custom_entries', 'schema_slug,slug'],
-    ['custom_entry_unique_keys', 'schema_slug,field_name,value_hash'],
+    // V2-M7 added `locale` to the ledger key (migrations 20261204_200000/200001).
+    ['custom_entry_unique_keys', 'schema_slug,locale,field_name,value_hash'],
     ['plugin_records', 'plugin_id,namespace,record_key'],
   ])('defines the same composite unique index on %s as SQLite', async (table, columns) => {
     const onPg = await listPostgresUniqueIndexColumns(pg.admin, pg.schema, table);
