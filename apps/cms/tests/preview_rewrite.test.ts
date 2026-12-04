@@ -137,6 +137,11 @@ describe('proxy preview rewrite', () => {
     expect(isRewrite(proxy(proxyReq('/about', [admin, intent])), '/__preview/about')).toBe(true);
   });
 
+  it('marks the preview rewrite response X-Render-Mode: private', () => {
+    const res = proxy(proxyReq('/', [good(), intent]));
+    expect(res.headers.get('x-render-mode')).toBe('private');
+  });
+
   it('accepts the raw-secret key fallback and same-origin iframe intent', () => {
     const raw = `payload-token=${jwt(editorClaims(), { key: SECRET })}`;
     const res = proxy(

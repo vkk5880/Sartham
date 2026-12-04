@@ -3,6 +3,7 @@ import type { CollectionBeforeChangeHook } from 'payload';
 import { MAX_META_DESCRIPTION_LENGTH } from '@sartham/sdk/features/seo';
 import type { SeoMeta } from '@sartham/sdk/features/seo';
 
+import { envServerUrl } from './serverUrl';
 type Rec = Record<string, unknown>;
 const isRec = (v: unknown): v is Rec => typeof v === 'object' && v !== null && !Array.isArray(v);
 const str = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() !== '' ? v.trim() : undefined);
@@ -90,7 +91,7 @@ export function resolveThreeTierSeoMeta(input: ResolveSeoInput): SeoMeta & { des
   const image =
     imageOf(meta.image) ?? imageOf(doc.featuredImage) ?? imageOf(seo.defaultOgImage) ?? imageOf(siteSeo.defaultShareImage);
 
-  const base = parseOrigin(input.baseUrl) ?? parseOrigin(site.siteUrl) ?? parseOrigin(process.env.NEXT_PUBLIC_SERVER_URL) ?? '';
+  const base = parseOrigin(input.baseUrl) ?? parseOrigin(site.siteUrl) ?? parseOrigin(envServerUrl()) ?? '';
   const path = documentPath(input.collectionSlug, doc);
   const manual = str(meta.canonicalUrl);
   const canonicalUrl = manual ?? `${base}${path === '/' && base ? '/' : path}`;
@@ -151,7 +152,7 @@ export function applyOnSaveSeoPipeline(collectionSlug: string): CollectionBefore
         readGlobalOrEmpty(req as never, 'site-settings'),
         readGlobalOrEmpty(req as never, 'seo-settings'),
       ]);
-      const siteUrl = parseOrigin(site.siteUrl) ?? parseOrigin(process.env.NEXT_PUBLIC_SERVER_URL);
+      const siteUrl = parseOrigin(site.siteUrl) ?? parseOrigin(envServerUrl());
       try {
         const normalized = normalizeManualCanonical(incomingMeta.canonicalUrl, siteUrl);
         if (normalized !== undefined) data.meta = { ...incomingMeta, canonicalUrl: normalized };

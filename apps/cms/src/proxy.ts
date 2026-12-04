@@ -51,7 +51,7 @@ function getAllowedOrigins(request: NextRequest): string[] {
     if (origin) allowed.push(origin);
   }
 
-  const trustProxy = readEnv('TRUST_PROXY_', 'HEADERS') === 'true';
+  const trustProxy = readEnv('TRUST_PROXY', '') === 'true' || readEnv('TRUST_PROXY_', 'HEADERS') === 'true';
   const host =
     (trustProxy ? firstValue(request.headers.get('x-forwarded-host')) : '') ||
     request.headers.get('host') ||
@@ -294,6 +294,7 @@ export function proxy(request: NextRequest): NextResponse {
     const { headers: previewHeaders, csp } = applyCsp(new Headers(request.headers), 'preview');
     const rewritten = NextResponse.rewrite(url, { request: { headers: previewHeaders } });
     rewritten.headers.set('Cache-Control', 'private, no-store');
+    rewritten.headers.set('X-Render-Mode', 'private');
     rewritten.headers.set('Content-Security-Policy', csp);
     return rewritten;
   }

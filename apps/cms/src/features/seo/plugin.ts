@@ -12,6 +12,7 @@ import { invalidateFrontendCacheForChange } from '@/lib/cache/frontendMemoryCach
 import { runAfterTransactionCommit, schedulePostCommitPurge } from '@/lib/cache/purge';
 import { validateBoundedInteger, validateRobotsDisallowPathsValue } from '@/globals/SiteSettings';
 
+import { envServerUrl } from './serverUrl';
 type Rec = Record<string, unknown>;
 const isRec = (v: unknown): v is Rec => typeof v === 'object' && v !== null && !Array.isArray(v);
 
@@ -39,7 +40,7 @@ async function readSiteUrl(req: { payload?: { findGlobal?: (a: Rec) => Promise<u
   } catch {
     // fall through to the environment value
   }
-  return (process.env.NEXT_PUBLIC_SERVER_URL ?? '').trim().replace(/\/+$/, '');
+  return envServerUrl().replace(/\/+$/, '');
 }
 
 const metaExtras: Field[] = [

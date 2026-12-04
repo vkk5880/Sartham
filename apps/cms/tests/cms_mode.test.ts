@@ -28,7 +28,7 @@ const FREE_MARKER = `FREE-BODY-${randomBytes(6).toString('hex')}`;
 // Unit: cookie-authenticated mutation CSRF in proxy (Requirement 29.1, 29.2)
 // ---------------------------------------------------------------------------
 
-const CSRF_ENV = ['CMS_MODE', 'PAYLOAD_CSRF_ORIGINS', 'CMS_PUBLIC_URL', 'NEXT_PUBLIC_SITE_URL', 'TRUST_PROXY_HEADERS'] as const;
+const CSRF_ENV = ['CMS_MODE', 'PAYLOAD_CSRF_ORIGINS', 'CMS_PUBLIC_URL', 'NEXT_PUBLIC_SITE_URL', 'TRUST_PROXY_HEADERS', 'TRUST_PROXY'] as const;
 
 describe('proxy cookie-mutation CSRF', () => {
   const saved: Record<string, string | undefined> = {};
@@ -83,6 +83,19 @@ describe('proxy cookie-mutation CSRF', () => {
     process.env.TRUST_PROXY_HEADERS = '1';
     expect(call('POST', spoof).status).toBe(403);
     process.env.TRUST_PROXY_HEADERS = 'true';
+    expect(passed(call('POST', spoof))).toBe(true);
+  });
+
+  it('also trusts forwarded headers when TRUST_PROXY is exactly true', () => {
+    const spoof = {
+      ...cookie,
+      origin: 'https://evil.example',
+      'x-forwarded-host': 'evil.example',
+      'x-forwarded-proto': 'https',
+    };
+    process.env.TRUST_PROXY = '1';
+    expect(call('POST', spoof).status).toBe(403);
+    process.env.TRUST_PROXY = 'true';
     expect(passed(call('POST', spoof))).toBe(true);
   });
 
