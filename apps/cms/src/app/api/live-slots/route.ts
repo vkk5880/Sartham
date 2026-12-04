@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getPayload } from 'payload';
 import config from '@/payload.config';
-import { parseCustomEntryLiveSlotKey, resolveCustomEntryLiveSlots } from '@/lib/schemas/liveSlotResolver';
+import { parseCommerceLiveSlotKey, parseCustomEntryLiveSlotKey, resolveCustomEntryLiveSlots } from '@/lib/schemas/liveSlotResolver';
 
 export const dynamic = 'force-dynamic';
 
@@ -79,7 +79,11 @@ async function resolve(parsed: ParsedKey[]): Promise<Record<string, unknown>> {
   // Keys outside `posts` and `pages` are custom-entry keys, resolved by the V1-M4 four-gate resolver.
   const customEntryKeys: string[] = [];
   for (const p of parsed) {
-    if (p.kind !== 'standard') continue;
+    if (p.kind === 'custom') {
+      // Only the commerce price/stock keys are Node-resolved; every other `custom:` key is Go-edge only.
+      if (parseCommerceLiveSlotKey(p.key)) customEntryKeys.push(p.key);
+      continue;
+    }
     const { collection, field, id } = p.value;
     if (id === 'auth') continue;
     if (!PUBLIC_ALLOWLIST[collection]) {
