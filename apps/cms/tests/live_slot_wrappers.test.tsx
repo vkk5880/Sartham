@@ -47,13 +47,13 @@ describe('ViewCounter', () => {
   });
 });
 
-describe.each(['edge', 'client', 'ssr'] as const)('unavailable commerce wrappers (mode=%s)', (mode) => {
-  it('render data-unavailable, no tokens and no network requests', async () => {
+describe.each(['edge', 'client', 'ssr'] as const)('commerce wrappers (mode=%s)', (mode) => {
+  it('without a valid rowId render data-unavailable, no tokens and no network requests', async () => {
     const { container } = render(
       <>
-        <PriceField rowId="1" mode={mode} initialValue={9.99} />
-        <StockBadge rowId="1" mode={mode} initialValue="in-stock" />
-        <CartCountBadge mode={mode} initialValue={3} />
+        <PriceField mode={mode} initialValue={9.99} />
+        <StockBadge rowId="" mode={mode} initialValue="in-stock" />
+        <CartCountBadge />
       </>,
     );
     const unavailable = container.querySelectorAll('[data-unavailable="true"]');
@@ -63,6 +63,26 @@ describe.each(['edge', 'client', 'ssr'] as const)('unavailable commerce wrappers
     expect(container.querySelector('[data-live-slot]')).toBeNull();
     await new Promise((r) => setTimeout(r, 10));
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('with a valid rowId or explicit mode mount the live slots', () => {
+    const { container } = render(
+      <>
+        <PriceField rowId="1" mode={mode} initialValue={9.99} />
+        <StockBadge rowId="1" mode={mode} initialValue={3} />
+        <CartCountBadge mode={mode} initialValue={3} />
+      </>,
+    );
+    expect(container.querySelector('[data-unavailable]')).toBeNull();
+    if (mode === 'ssr') {
+      // ssr mode renders the static value with no live marker.
+      expect(container.querySelector('[data-live-slot]')).toBeNull();
+      expect(container.textContent).toContain('3');
+      return;
+    }
+    for (const key of ['products:price:1', 'inventory:stock:1', 'cart:badge:auth']) {
+      expect(container.querySelector(`[data-live-slot="${key}"]`), key).not.toBeNull();
+    }
   });
 });
 
