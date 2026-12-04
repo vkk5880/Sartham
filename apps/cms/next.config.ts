@@ -25,6 +25,11 @@ const nextConfig: NextConfig = {
       './node_modules/react-dom/cjs/react-dom.production.js',
       './node_modules/react-dom/cjs/react-dom-client.production.js',
       '../../node_modules/.pnpm/scheduler@*/node_modules/scheduler/cjs/scheduler.production.js',
+      // The runtime image is Alpine (musl) while builds run on glibc, so tracing only finds the glibc
+      // native binaries. Copy the musl variants of sharp and libsql explicitly.
+      '../../node_modules/.pnpm/@img+sharp-linuxmusl-x64@*/node_modules/@img/sharp-linuxmusl-x64/**/*',
+      '../../node_modules/.pnpm/@img+sharp-libvips-linuxmusl-x64@*/node_modules/@img/sharp-libvips-linuxmusl-x64/**/*',
+      '../../node_modules/.pnpm/@libsql+linux-x64-musl@*/node_modules/@libsql/linux-x64-musl/**/*',
     ],
   },
   // The sandbox shim route takes one segment, so the two nested React specifiers are rewritten onto it.

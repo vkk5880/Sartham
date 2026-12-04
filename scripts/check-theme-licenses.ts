@@ -60,6 +60,7 @@ export const LICENSE_EXCEPTIONS: Readonly<Record<string, string | null>> = {
   'parse-cache-control': 'BSD',
   lightningcss: 'MPL-2.0',
   'lightningcss-linux-x64-gnu': 'MPL-2.0',
+  'lightningcss-linux-x64-musl': 'MPL-2.0',
   'axe-core': 'MPL-2.0',
   '@axe-core/playwright': 'MPL-2.0',
   '@img/sharp-libvips-linux-x64': 'LGPL-3.0-or-later',

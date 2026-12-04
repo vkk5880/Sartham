@@ -81,7 +81,7 @@ type BarrierControlResponse struct {
 
 type waiter struct {
 	ready    chan struct{} // closed when the waiter may proceed
-	started  chan struct{} // closed by the waiter right before it calls next
+	started  chan struct{} // closed once the waiter's write has reached next (see handOff)
 	released bool          // guarded by WriteHoldBarrier.mu
 	elem     *list.Element
 }
@@ -230,9 +230,46 @@ func (b *WriteHoldBarrier) Middleware(next http.Handler) http.Handler {
 			b.reject(w)
 			return
 		}
-		close(wt.started)
+		h := newHandOff(wt.started)
+		defer h.signal()
+		if r.Body != nil && r.Body != http.NoBody {
+			r.Body = &handOffBody{ReadCloser: r.Body, h: h}
+		}
+		stop := time.AfterFunc(maxFlushHandOff, h.signal)
+		defer stop.Stop()
 		next.ServeHTTP(w, r)
 	})
+}
+
+// maxFlushHandOff bounds how long one released write can delay the next one during a flush.
+const maxFlushHandOff = 25 * time.Millisecond
+
+// handOff tells Release that a write has reached next, so the next parked write may go.
+// Closing started before calling next let a later write overtake it, so the signal fires when
+// next first reads the request body (the proxy is forwarding it), when next returns, or after
+// maxFlushHandOff, whichever comes first.
+type handOff struct {
+	once    sync.Once
+	started chan struct{}
+}
+
+func newHandOff(started chan struct{}) *handOff { return &handOff{started: started} }
+
+func (h *handOff) signal() { h.once.Do(func() { close(h.started) }) }
+
+type handOffBody struct {
+	io.ReadCloser
+	h *handOff
+}
+
+func (b *handOffBody) Read(p []byte) (int, error) {
+	b.h.signal()
+	return b.ReadCloser.Read(p)
+}
+
+func (b *handOffBody) Close() error {
+	b.h.signal()
+	return b.ReadCloser.Close()
 }
 
 // abandon removes a still-queued waiter. It returns false if Release already took it.

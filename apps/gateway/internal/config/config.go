@@ -118,7 +118,12 @@ func LoadConfig(get Getenv) (GatewayConfig, error) {
 	c.DataDir = filepath.Clean(dataDir)
 
 	var err error
-	if c.HTTPPort, err = portVar(get, "GATEWAY_HTTP_ADDR", "GATEWAY_HTTP_PORT", DefaultHTTPPort); err != nil {
+	httpPortName := "GATEWAY_HTTP_PORT"
+	// Platforms such as Render inject PORT; use it only when no gateway-specific HTTP variable is set.
+	if strings.TrimSpace(get("GATEWAY_HTTP_ADDR")) == "" && strings.TrimSpace(get(httpPortName)) == "" && strings.TrimSpace(get("PORT")) != "" {
+		httpPortName = "PORT"
+	}
+	if c.HTTPPort, err = portVar(get, "GATEWAY_HTTP_ADDR", httpPortName, DefaultHTTPPort); err != nil {
 		return c, err
 	}
 	if c.HTTPSPort, err = portVar(get, "GATEWAY_HTTPS_ADDR", "GATEWAY_HTTPS_PORT", DefaultHTTPSPort); err != nil {

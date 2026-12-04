@@ -158,3 +158,28 @@ func TestConfigFix10Alignment(t *testing.T) {
 		}
 	}
 }
+
+// Render and similar hosts inject PORT. It applies only when neither gateway-specific variable is set.
+func TestConfigPlatformPortFallback(t *testing.T) {
+	c, err := LoadConfig(env(map[string]string{"PORT": "10000"}))
+	if err != nil || c.HTTPPort != 10000 {
+		t.Fatalf("PORT fallback: %+v %v", c.HTTPPort, err)
+	}
+	if c.HTTPSPort != DefaultHTTPSPort {
+		t.Fatalf("PORT must not change the HTTPS port: %d", c.HTTPSPort)
+	}
+	if c, err = LoadConfig(env(map[string]string{"PORT": "10000", "GATEWAY_HTTP_PORT": "9000"})); err != nil || c.HTTPPort != 9000 {
+		t.Fatalf("GATEWAY_HTTP_PORT must win over PORT: %+v %v", c.HTTPPort, err)
+	}
+	if c, err = LoadConfig(env(map[string]string{"PORT": "10000", "GATEWAY_HTTP_ADDR": ":8080"})); err != nil || c.HTTPPort != 8080 {
+		t.Fatalf("GATEWAY_HTTP_ADDR must win over PORT: %+v %v", c.HTTPPort, err)
+	}
+	if c, err = LoadConfig(env(map[string]string{"PORT": "  "})); err != nil || c.HTTPPort != DefaultHTTPPort {
+		t.Fatalf("blank PORT keeps the default: %+v %v", c.HTTPPort, err)
+	}
+	for _, bad := range []string{"0", "65536", "abc", "-1"} {
+		if _, err := LoadConfig(env(map[string]string{"PORT": bad})); err == nil {
+			t.Fatalf("PORT=%q must fail", bad)
+		}
+	}
+}
