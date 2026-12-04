@@ -444,10 +444,10 @@ describe('wiring', () => {
     const { isSafeSearchEndpoint } = await import('@/components/islands/SearchModalIsland');
     expect(isSafeSearchEndpoint('/api/search')).toBe(true);
   });
-  it('payload config bounds depth at 5 and leaves defaultDepth alone', () => {
+  it('payload config bounds depth at 5 and defaults depth to 1', () => {
     process.env.PAYLOAD_SECRET = process.env.PAYLOAD_SECRET ?? 'k'.repeat(40);
     const config = getBasePayloadConfig() as Record<string, unknown>;
     expect(config.maxDepth).toBe(5);
-    expect('defaultDepth' in config).toBe(false);
+    expect(config.defaultDepth).toBe(1);
   });
 });

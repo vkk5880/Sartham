@@ -27,6 +27,9 @@ import { createInlineVisualEditorPlugin } from '@/features/inline-editor/plugin'
 import { createCmsPuckPlugin } from '@/features/puck/plugin';
 import { createLexicalEditor } from '@/fields/lexicalEditor';
 import { getDatabaseAdapter, runDatabasePreflight } from '@/db';
+import { createMcpPlugin } from '@/lib/ai/mcpPlugin';
+import { bootTrustedPlugins } from '@/lib/plugins/bootPlugins';
+import { registerAiBatchJobHandler } from '@/mastra/aiBatchJob';
 import { wireBackupScheduleOnInit } from '@/lib/backups/scheduleStore';
 import { AISettings } from '@/globals/AISettings';
 import { SiteSettings } from '@/globals/SiteSettings';
@@ -86,7 +89,7 @@ export async function onInitLifecycle(args?: { payload?: unknown }): Promise<voi
   if (!process.env.VITEST) registerGracefulShutdownHandlers();
 }
 
-export function getBasePayloadConfig(): Pick<Config, 'db' | 'editor' | 'email' | 'maxDepth' | 'onInit' | 'secret' | 'sharp' | 'typescript'> {
+export function getBasePayloadConfig(): Pick<Config, 'db' | 'defaultDepth' | 'editor' | 'email' | 'maxDepth' | 'onInit' | 'secret' | 'sharp' | 'typescript'> {
   return {
     db: getDatabaseAdapter(),
     editor: createLexicalEditor(),
@@ -98,12 +101,19 @@ export function getBasePayloadConfig(): Pick<Config, 'db' | 'editor' | 'email' |
       registerEmailJobHandler({ payload: payload as never });
       // V2-M3: the WordPress importer claims 'import' jobs through the leased runner.
       registerMigratorJobHandler({ payload: payload as never });
+      // V2-M2: Mastra workflows run as leased 'ai_batch' jobs.
+      registerAiBatchJobHandler(payload);
       // V1-M4: fail exhausted backup jobs, enqueue a due schedule slot, start the single schedule timer.
-      if (process.env.NEXT_PHASE !== 'phase-production-build') await wireBackupScheduleOnInit(payload);
+      if (process.env.NEXT_PHASE !== 'phase-production-build') {
+        await wireBackupScheduleOnInit(payload);
+        // V2-M1: load enabled trusted plugins. Never throws.
+        await bootTrustedPlugins(payload);
+      }
     },
     secret: resolvePayloadSecret(),
     sharp,
-    // Bounds client-supplied `depth` on the REST and Local API. `defaultDepth` is left unchanged.
+    // V2-M8: relationships populate one level by default; `maxDepth` bounds client-supplied `depth`.
+    defaultDepth: 1,
     maxDepth: 5,
     typescript: { outputFile: path.resolve(dirname, 'payload-types.ts') },
   };
@@ -142,6 +152,8 @@ export default buildConfig({
   globals: [ThemeTokens, SiteSettings, SystemSettings, Header, Footer, SeoSettings, BillingSettings, EmailSettings, AISettings],
   plugins: [createCmsPuckPlugin(), createInlineVisualEditorPlugin(), createCmsFormsPlugin(),
     createCmsSeoPlugin(),
+    // V2-M2: provides the payload-mcp-api-keys collection used by /api/mcp.
+    createMcpPlugin(),
     // V2-M3: legacy WordPress permalinks become 301/302 rules. Public read, writes limited to editors and admins.
     redirectsPlugin({
       collections: ['pages', 'posts'],
