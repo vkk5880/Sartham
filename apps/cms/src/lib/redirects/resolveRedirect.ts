@@ -67,6 +67,8 @@ export async function resolveRedirect(path: string, payload?: Payload): Promise<
     if (!doc) return null;
     const to = targetFrom(doc.to);
     if (to === null) return null;
+    // Site-relative target equal to the source path would loop forever; absolute URLs are exempt.
+    if (to.startsWith('/') && normalizeRedirectFromPath(to) === from) return null;
     const statusCode = doc.type === '302' ? 302 : doc.type === '301' ? 301 : null;
     if (statusCode === null) return null;
     return { to, statusCode };
