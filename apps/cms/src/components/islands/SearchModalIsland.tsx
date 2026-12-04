@@ -38,7 +38,6 @@ const NATIVE_SEARCH_ENDPOINT = '/api/search';
 const DEBOUNCE_MS = 250;
 const MAX_QUERY_LENGTH = 100;
 const RESULT_LIMIT = 10;
-// eslint-disable-next-line no-control-regex
 const CONTROL_CHARS_RE = /[\u0000-\u001F\u007F]/;
 const SAFE_ENDPOINT_RE = /^\/api\/[A-Za-z0-9._~/-]+$/;
 const SAFE_SEGMENT_RE = /^[A-Za-z0-9._~-]+$/;
