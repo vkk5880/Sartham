@@ -30,6 +30,10 @@ const nextConfig: NextConfig = {
       '../../node_modules/.pnpm/@img+sharp-linuxmusl-x64@*/node_modules/@img/sharp-linuxmusl-x64/**/*',
       '../../node_modules/.pnpm/@img+sharp-libvips-linuxmusl-x64@*/node_modules/@img/sharp-libvips-linuxmusl-x64/**/*',
       '../../node_modules/.pnpm/@libsql+linux-x64-musl@*/node_modules/@libsql/linux-x64-musl/**/*',
+      // resolveRuntimeDbModule.ts loads these through createRequire, which tracing cannot see.
+      '../../node_modules/.pnpm/drizzle-orm@*/node_modules/drizzle-orm/**/*',
+      '../../node_modules/.pnpm/@libsql+client@*/node_modules/@libsql/client/**/*',
+      '../../node_modules/.pnpm/pg@*/node_modules/pg/**/*',
     ],
   },
   // The sandbox shim route takes one segment, so the two nested React specifiers are rewritten onto it.

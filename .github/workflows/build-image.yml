@@ -72,12 +72,12 @@ jobs:
             --revision "$REVISION" \
             --build-image \
             --image "${LOCAL_IMAGE}:${IMAGE_TAG}"
-      - name: Check musl native binaries in the release tarball
+      - name: Check musl native binaries and DB modules in the release tarball
         run: |
           set -euo pipefail
           tarball="dist/release/rev_${REVISION}.tar.gz"
           listing="$(tar -tzf "$tarball")"
-          for pkg in '@img/sharp-linuxmusl-x64/' '@img/sharp-libvips-linuxmusl-x64/' '@libsql/linux-x64-musl/'; do
+          for pkg in '@img/sharp-linuxmusl-x64/' '@img/sharp-libvips-linuxmusl-x64/' '@libsql/linux-x64-musl/' 'drizzle-orm/libsql/' 'drizzle-orm/node-postgres/'; do
             if ! grep -qF "$pkg" <<<"$listing"; then
               echo "::error::$tarball is missing $pkg (the Alpine runtime cannot load it)"
               exit 1
