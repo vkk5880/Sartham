@@ -72,7 +72,7 @@ Baseline (main 27bab81): see `.agents/tasks/task-v2-m8/logs/baseline-*.log`.
     - Each agent reports every cross-task mismatch. The main session dispatches `wt/fix-<id>` for each.
     - _Requirements: 13.1_
 
-- [ ] 7. Checkpoint: gate on `main`
+- [x] 7. Checkpoint: gate on `main`
   - `source <tools-dir>/env.sh`; `tsc --noEmit` in `apps/cms`, `packages/sdk`, `packages/cli`; SDK vitest (all); `apps/gateway`: `gofmt -l .`, `go vet ./...`, `go test -race -count=1 ./...`; `apps/analytics`: `go test -race -count=1 ./...`; the full `apps/cms` vitest suite (rerun `plugin_consent.test.ts` alone if it flakes under load); `node --import tsx --test deploy/tests/*.test.ts scripts/*.test.ts`; ESLint `--max-warnings 0` on every changed `apps/cms` file; `node --import tsx scripts/check-theme-licenses.ts` and `scripts/test-workspace.ts`; no Python, no `^`/`~` pins, no locked file, nothing under `.github/` or `docs/`.
   - Live PostgreSQL through `<tools-dir>/with-pg.sh`: `migrations-postgres`, `door1_static_migrations`, `api-search-and-paywall-memo`, `v2m8_integration_search`, `postgres`, `db-and-write-perf`. Record the server version and counts.
   - `next build` on `main` in a temp `CMS_DATA_DIR`: exit 0 and only the baseline "whole project traced" warnings. Commit regenerated `payload-types.ts` unedited if it changed (`chore(cms): regenerate payload types for v2-m8`).
@@ -80,6 +80,14 @@ Baseline (main 27bab81): see `.agents/tasks/task-v2-m8/logs/baseline-*.log`.
   - _Requirements: 13.2_
 
 ## Checkpoint evidence
+
+**Signed off on `main` `8057872`** (GitHub Actions `CI` run 47317970883, workflow_dispatch, success):
+- `verify` job (Node 24.22.1, pnpm 12.25.1, Go 1.27.4): licenses 0 violations; `pnpm lint` and `pnpm typecheck` exit 0; `apps/cms` 264 files, 4241 passed, 104 skipped, 1 todo, 0 failed, including `tests/cms_mode.test.ts` (15) and `tests/auth-integration.test.ts` (7), which run `next build`; sdk 400, sandbox 34, cli 75 passed; deploy template tests 137 passed, 21 skipped, 0 failed.
+- `go-tests` job: `go test -race -count=1 ./...` ok for every gateway and analytics package. Locally: `gofmt -l .` empty and `go vet ./...` clean in `apps/gateway`.
+- Live PostgreSQL 17.12 (local throwaway server): `migrations-postgres`, `door1_static_migrations`, `api-search-and-paywall-memo`, `v2m8_integration_search`, `postgres`, `db-and-write-perf`, `backups_postgres_snapshot`: 7 files, 231 passed, 0 skipped.
+- `payload generate:types` leaves `apps/cms/src/payload-types.ts` unchanged, so no regeneration commit.
+- Not inspected: the build warning count inside the build-based tests (they pass). Benchmarks stay with the manual `benchmarks` workflow.
+- Fixes found by the CI runs before sign-off: Payload telemetry off, sandbox CPU-time watchdog, linear Postgres URI redaction, restore-verify baseline, CI Go setup, stale deploy compose and systemd tests.
 
 Status: tasks 1 to 4 and integration 6.1 to 6.4 are merged. The local gate ran on `main` `a6b6c34`, but checkpoint 7 is **not signed off**: per the user (handoff), the full cms suite and the build-based gates (`next build`, `tests/cms_mode.test.ts`, `tests/auth-integration.test.ts`) move to GitHub Actions. Logs are in `.agents/tasks/task-v2-m8/logs/` (local only).
 
