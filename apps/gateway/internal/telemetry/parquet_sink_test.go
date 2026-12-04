@@ -375,3 +375,28 @@ func TestParquetSinkConcurrentEmitAndCloseIsRaceFree(t *testing.T) {
 		t.Fatal("expected accounting")
 	}
 }
+
+func TestParquetSinkScrubRouteRejectsInvalidUTF8Escapes(t *testing.T) {
+	for _, in := range []string{"/a%ffb", "/%C0%AF", "/%e2%82"} {
+		if got := ScrubRoute(in); got != "" {
+			t.Fatalf("ScrubRoute(%q) = %q, want rejection", in, got)
+		}
+	}
+	if got := ScrubRoute("/caf%C3%A9"); got != "/caf%C3%A9" {
+		t.Fatalf("valid escape changed: %q", got)
+	}
+	if got := ScrubRoute("/p?%ff=1"); got != "/p?%ff=1" {
+		t.Fatalf("invalid UTF-8 key must stay untouched, got %q", got)
+	}
+}
+
+func TestParquetSinkNormalizeRejectsEpochZero(t *testing.T) {
+	e := EdgeTelemetryEvent{Timestamp: time.Unix(0, 0).UTC(), Route: "/", Status: 200, CacheStatus: "HIT"}
+	if _, ok := normalize(e); ok {
+		t.Fatal("epoch zero timestamp must be rejected")
+	}
+	e.Timestamp = time.Unix(-5, 0).UTC()
+	if _, ok := normalize(e); ok {
+		t.Fatal("negative timestamp must be rejected")
+	}
+}

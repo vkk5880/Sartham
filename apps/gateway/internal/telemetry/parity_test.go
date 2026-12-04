@@ -90,14 +90,10 @@ func loadVectors(t *testing.T) vectorFile {
 }
 
 // routeDifferences lists vectors where the gateway scrubber differs from the SDK.
-var routeDifferences = map[string]string{
-	"invalid utf-8 percent escape":  "MISMATCH (reported): Go url.PathUnescape accepts %ff, the SDK decodeURIComponent throws, so the SDK drops the route and the gateway keeps it. Fix: reject a percent-decoded segment that is not valid UTF-8 in parquet_sink.go ScrubRoute (and analytics writer.go ScrubTelemetryRoute).",
-	"overlong utf-8 percent escape": "MISMATCH (reported): same cause as the %ff vector (%C0%AF decodes to invalid UTF-8).",
-}
+var routeDifferences = map[string]string{}
 
 // eventDifferences lists event vectors where the gateway sink and the SDK disagree.
 var eventDifferences = map[string]string{
-	"unix epoch timestamp":  "MISMATCH (reported, minor): the SDK rejects epoch 0 (ms <= 0), the sink only rejects the zero time.Time. Fix: reject Timestamp.UnixMilli() <= 0 in normalize.",
 	"empty worker id":       "The sink cannot tell an empty optional string from an absent one, the SDK rejects \"\". Accepted leniency.",
 	"empty collection slug": "Same as empty worker id.",
 	"empty layer":           "Same as empty worker id: the sink infers the layer, the SDK rejects \"\".",

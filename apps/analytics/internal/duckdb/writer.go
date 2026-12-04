@@ -91,7 +91,7 @@ func ScrubTelemetryRoute(rawRoute string) string {
 	}
 	for _, seg := range strings.Split(path, "/") {
 		dec, err := url.PathUnescape(seg)
-		if err != nil {
+		if err != nil || !utf8.ValidString(dec) {
 			return ""
 		}
 		if dec == "." || dec == ".." || hasControl(dec) || strings.ContainsAny(dec, "\\/") {
@@ -107,7 +107,7 @@ func ScrubTelemetryRoute(rawRoute string) string {
 				key = p[:eq]
 			}
 			dec, err := url.PathUnescape(key)
-			if err != nil {
+			if err != nil || !utf8.ValidString(dec) {
 				dec = key
 			}
 			if _, bad := redactedKeys[strings.ToLower(dec)]; bad {
@@ -174,7 +174,7 @@ func SanitizeTelemetryEvent(ev TelemetryEvent, now time.Time) (TelemetryEvent, b
 	default:
 		return TelemetryEvent{}, false
 	}
-	if ev.Timestamp.IsZero() {
+	if ev.Timestamp.IsZero() || ev.Timestamp.UnixMilli() <= 0 {
 		return TelemetryEvent{}, false
 	}
 	ev.Timestamp = ev.Timestamp.UTC().Truncate(time.Microsecond)
