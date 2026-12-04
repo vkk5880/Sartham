@@ -35,6 +35,8 @@ export interface AnalyticsSummarySnapshot {
   status: 'online' | 'offline';
   p95TtfbMs?: number;
   totalRequests?: number;
+  /** Percent of requests with status >= 500 (analytics summary `error_rate`). */
+  errorRatePercent?: number;
   layers?: AnalyticsLayerMetric[];
   topRoutes?: AnalyticsRouteMetric[];
 }
@@ -265,6 +267,7 @@ async function fetchAnalytics(base: string, secret: string | undefined): Promise
     status: 'online',
     p95TtfbMs: num(s, 'p95TtfbMs', 'p95_ttfb_ms'),
     totalRequests: num(s, 'totalRequests', 'total_requests', 'requests'),
+    errorRatePercent: num(s, 'errorRatePercent', 'error_rate'),
     layers: layers.status === 'fulfilled' ? normalizeLayers(layers.value) : [],
     topRoutes: routes.status === 'fulfilled' ? normalizeRoutes(routes.value) : [],
   };
