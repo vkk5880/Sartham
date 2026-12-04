@@ -2,10 +2,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const nav = vi.hoisted(() => ({ redirect: vi.fn(), permanentRedirect: vi.fn() }))
 vi.mock('next/navigation', () => nav)
-vi.mock('@/features/migrator/redirectMapper', async () => {
-  const actual = await vi.importActual<typeof import('@/features/migrator/redirectMapper')>('@/features/migrator/redirectMapper')
-  return { normalizeRedirectFromPath: actual.normalizeRedirectFromPath }
-})
 
 import type { Payload } from 'payload'
 import { performConfiguredRedirectIfFound, resolveRedirect, sanitizeRedirectTarget } from './resolveRedirect'
