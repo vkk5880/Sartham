@@ -6,8 +6,8 @@ jobs:
   gateway:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-go@v7.1.0
         with:
           go-version-file: apps/gateway/go.mod
       - name: Purge benchmarks (no -race)
@@ -20,11 +20,13 @@ jobs:
   cms-m4:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7.0.1
+      - uses: pnpm/action-setup@v6.1.1
         with:
-          node-version: 24
+          version: 12.25.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24.22.1
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: M4 benchmark tests

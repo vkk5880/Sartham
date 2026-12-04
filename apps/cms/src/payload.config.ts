@@ -120,6 +120,8 @@ export const M4_COLLECTIONS = [CustomSchemas, CustomEntries, CustomEntryUniqueKe
 
 export default buildConfig({
   ...getBasePayloadConfig(),
+  // Payload anonymous usage telemetry is off: no outbound phone-home from a self-hosted install.
+  telemetry: false,
   admin: {
     user: Users.slug,
     components: {
