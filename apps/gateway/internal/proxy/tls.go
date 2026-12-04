@@ -33,6 +33,8 @@ var (
 	ErrDevModeForbiddenInProd = errors.New("proxy: TLS dev mode is forbidden in production")
 	ErrDisallowedSNI          = errors.New("proxy: server name is not allowed")
 	ErrUnsafeCertDir          = errors.New("proxy: certificate directory is unsafe")
+	ErrInvalidCertStorage     = errors.New("proxy: CERTMAGIC_STORAGE must be file or valkey")
+	ErrCertStorageNeedsValkey = errors.New("proxy: CERTMAGIC_STORAGE=valkey requires VALKEY_URL")
 )
 
 var domainRe = regexp.MustCompile(`^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$`)
@@ -73,12 +75,30 @@ type TLSOptions struct {
 	Staging bool
 	// HTTPSPort is used when redirecting. Zero means 443.
 	HTTPSPort int
+	// Storage selects the certificate store: "" or "file" for <DataDir>/certs,
+	// "valkey" for ValkeyCertStorage (requires ValkeyURL).
+	Storage string
+	// ValkeyURL is VALKEY_URL, used only when Storage is "valkey".
+	ValkeyURL string
+	// ValkeyKeyPrefix is an optional namespace appended to sartham:certmagic:.
+	ValkeyKeyPrefix string
+	// StorageOverride, when set, replaces the storage selection (tests).
+	StorageOverride certmagic.Storage
 }
 
 // ValidateTLSOptions checks the mode and the canonical domain.
 func ValidateTLSOptions(o TLSOptions) error {
 	if o.Mode == TLSModeDev && o.IsProduction {
 		return ErrDevModeForbiddenInProd
+	}
+	switch strings.ToLower(strings.TrimSpace(o.Storage)) {
+	case "", "file":
+	case "valkey":
+		if strings.TrimSpace(o.ValkeyURL) == "" && o.StorageOverride == nil {
+			return ErrCertStorageNeedsValkey
+		}
+	default:
+		return ErrInvalidCertStorage
 	}
 	switch o.Mode {
 	case TLSModeDirect:
@@ -102,10 +122,16 @@ type TLSBundle struct {
 	Issuer *certmagic.ACMEIssuer
 	cache  *certmagic.Cache
 	domain string
+	closer func()
 }
 
-// Close stops certificate maintenance.
-func (b *TLSBundle) Close() { b.cache.Stop() }
+// Close stops certificate maintenance and releases the storage backend.
+func (b *TLSBundle) Close() {
+	b.cache.Stop()
+	if b.closer != nil {
+		b.closer()
+	}
+}
 
 // prepareCertDir creates <dataDir>/certs with mode 0700 and rejects symlinks.
 func prepareCertDir(dataDir string) (string, error) {
@@ -148,22 +174,36 @@ func BuildCertmagicConfig(o TLSOptions) (*TLSBundle, error) {
 	if err := ValidateTLSOptions(o); err != nil {
 		return nil, err
 	}
-	dir, err := prepareCertDir(o.DataDir)
-	if err != nil {
-		return nil, err
+	var storage certmagic.Storage
+	var closer func()
+	switch {
+	case o.StorageOverride != nil:
+		storage = o.StorageOverride
+	case strings.EqualFold(strings.TrimSpace(o.Storage), "valkey"):
+		vs, err := NewValkeyCertStorage(strings.TrimSpace(o.ValkeyURL), o.ValkeyKeyPrefix)
+		if err != nil {
+			return nil, err
+		}
+		storage, closer = vs, vs.Close
+	default:
+		dir, err := prepareCertDir(o.DataDir)
+		if err != nil {
+			return nil, err
+		}
+		storage = &certmagic.FileStorage{Path: dir}
 	}
 	var cfg *certmagic.Config
 	cache := certmagic.NewCache(certmagic.CacheOptions{
 		GetConfigForCert: func(certmagic.Certificate) (*certmagic.Config, error) { return cfg, nil },
 	})
-	cfg = certmagic.New(cache, certmagic.Config{Storage: &certmagic.FileStorage{Path: dir}})
+	cfg = certmagic.New(cache, certmagic.Config{Storage: storage})
 	ca := certmagic.LetsEncryptProductionCA
 	if o.Staging {
 		ca = certmagic.LetsEncryptStagingCA
 	}
 	issuer := certmagic.NewACMEIssuer(cfg, certmagic.ACMEIssuer{CA: ca, Email: strings.TrimSpace(o.Email), Agreed: true})
 	cfg.Issuers = []certmagic.Issuer{issuer}
-	return &TLSBundle{Config: cfg, Issuer: issuer, cache: cache, domain: o.Domain}, nil
+	return &TLSBundle{Config: cfg, Issuer: issuer, cache: cache, domain: o.Domain, closer: closer}, nil
 }
 
 // Manage obtains and renews the certificate for the canonical domain.
