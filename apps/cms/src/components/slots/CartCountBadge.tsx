@@ -1,22 +1,52 @@
-import { Badge } from '@/components/ui/badge';
+import { LiveSlot, type LiveSlotProps } from '@/components/islands/LiveSlot';
+import { Badge, type BadgeProps } from '@/components/ui/badge';
 
 export interface CartCountBadgeProps {
-  /** Client-supplied count (e.g. from CartDrawerIsland). Omitted means unavailable. */
+  /** Client-supplied count (e.g. from CartDrawerIsland). A number is static and makes no request. */
   count?: number;
-  mode?: 'edge' | 'client' | 'ssr';
+  /** `true` mounts `cart:badge:auth`; `false` forces the unavailable fallback. */
+  live?: boolean;
+  mode?: LiveSlotProps['mode'];
   initialValue?: string | number;
+  ssrValue?: string | number;
+  variant?: BadgeProps['variant'];
+  fallbackLabel?: string;
   className?: string;
 }
 
 /**
- * Explicitly unavailable in M2 unless a client `count` is supplied: the `cart:badge:auth`
- * producer does not exist yet. Mounts no `<LiveSlot>` and makes no request.
+ * Cart badge. A numeric `count` is static. `live` or an explicit `mode` mounts the
+ * `cart:badge:auth` slot (default mode `client`). Anything else is the unavailable fallback.
  */
-export function CartCountBadge({ count, className }: CartCountBadgeProps) {
+export function CartCountBadge({
+  count,
+  live,
+  mode,
+  initialValue,
+  ssrValue,
+  variant = 'default',
+  fallbackLabel = 'Cart unavailable',
+  className,
+}: CartCountBadgeProps) {
   if (typeof count === 'number' && Number.isFinite(count)) {
     return (
-      <Badge variant="default" className={className}>
+      <Badge variant={variant} className={className}>
         {count}
+      </Badge>
+    );
+  }
+  if (live === true || (live !== false && mode !== undefined)) {
+    return (
+      <Badge variant={variant} className={className}>
+        <LiveSlot
+          collection="cart"
+          field="badge"
+          id="auth"
+          mode={mode ?? 'client'}
+          format="number"
+          initialValue={initialValue}
+          ssrValue={ssrValue}
+        />
       </Badge>
     );
   }
@@ -28,7 +58,7 @@ export function CartCountBadge({ count, className }: CartCountBadgeProps) {
       aria-label="Cart count unavailable"
       className={className}
     >
-      Cart unavailable
+      {fallbackLabel}
     </Badge>
   );
 }
