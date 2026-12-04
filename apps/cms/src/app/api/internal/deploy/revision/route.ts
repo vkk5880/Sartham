@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { getDeployNonceStore } from '@/lib/deploy/sharedState';
 import { getRevisionQueue } from '@/lib/deploy/revisionQueue';
 import { INTERNAL_HMAC_HEADERS, readBoundedRequestBody, verifyInternalHmac } from '@/lib/lifecycle/hmac';
 
@@ -43,6 +44,8 @@ async function authenticate(request: Request): Promise<Buffer | NextResponse> {
     timestamp: request.headers.get(INTERNAL_HMAC_HEADERS.timestamp),
     nonce: request.headers.get(INTERNAL_HMAC_HEADERS.nonce),
     maxBodyBytes: MAX_BODY_BYTES,
+    // Shared across workers on this box so a signed request cannot be replayed once per worker.
+    nonceStore: getDeployNonceStore(),
   });
   return verified.valid ? rawBody : respond({ error: 'Unauthorized' }, 401);
 }
@@ -62,6 +65,7 @@ export async function POST(request: Request): Promise<NextResponse> {
 
   const queue = getRevisionQueue();
   const { revision, sha } = parsed.data;
+  // `accepted` is advisory: it reads the shared latestRevision just before enqueue, and a concurrent worker may win.
   const latestBefore = queue.getSnapshot().latestRevision;
   const accepted = latestBefore === null || revision > latestBefore;
   // The build runs in the background. A failure is reported through the snapshot, not this response.

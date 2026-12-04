@@ -1,4 +1,7 @@
 import { randomBytes } from 'node:crypto';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const enqueue = vi.fn(() => Promise.resolve({ status: 'completed', revision: 1 }));
@@ -19,6 +22,7 @@ import { resetDefaultNonceStore, signInternalRequest } from '@/lib/lifecycle/hma
 const PATH = '/api/internal/deploy/revision';
 let secret = '';
 let saved: string | undefined;
+let dataDir = '';
 
 function req(method: 'POST' | 'GET', body: unknown, opts: { secret?: string; timestamp?: number; unsigned?: boolean; purpose?: string } = {}): Request {
   const raw = body === undefined ? '' : JSON.stringify(body);
@@ -40,6 +44,8 @@ function req(method: 'POST' | 'GET', body: unknown, opts: { secret?: string; tim
 }
 
 beforeEach(() => {
+  dataDir = mkdtempSync(path.join(tmpdir(), 'rr-'));
+  process.env.CMS_DATA_DIR = dataDir;
   saved = process.env.INTERNAL_HMAC_SECRET;
   secret = randomBytes(24).toString('hex');
   process.env.INTERNAL_HMAC_SECRET = secret;
@@ -48,6 +54,8 @@ beforeEach(() => {
   getRevisionQueue.mockClear();
 });
 afterEach(() => {
+  delete process.env.CMS_DATA_DIR;
+  rmSync(dataDir, { recursive: true, force: true });
   if (saved === undefined) delete process.env.INTERNAL_HMAC_SECRET;
   else process.env.INTERNAL_HMAC_SECRET = saved;
 });
