@@ -54,6 +54,18 @@ jobs:
       ARTIFACT_BASE_URL: ${{ vars.ARTIFACT_BASE_URL }}
       ARTIFACT_UPLOAD_URL: ${{ vars.ARTIFACT_UPLOAD_URL }}
     steps:
+      - name: Check release hosting configuration
+        env:
+          ARTIFACT_UPLOAD_TOKEN: ${{ secrets.ARTIFACT_UPLOAD_TOKEN }}
+        run: |
+          missing=""
+          [ -n "$ARTIFACT_BASE_URL" ] || missing="$missing variable:ARTIFACT_BASE_URL"
+          [ -n "$ARTIFACT_UPLOAD_URL" ] || missing="$missing variable:ARTIFACT_UPLOAD_URL"
+          [ -n "$ARTIFACT_UPLOAD_TOKEN" ] || missing="$missing secret:ARTIFACT_UPLOAD_TOKEN"
+          if [ -n "$missing" ]; then
+            echo "Build Release needs these repository settings (Settings > Secrets and variables > Actions):$missing" >&2
+            exit 1
+          fi
       - uses: actions/checkout@v7.0.1
       - uses: pnpm/action-setup@v6.1.1
         with:
