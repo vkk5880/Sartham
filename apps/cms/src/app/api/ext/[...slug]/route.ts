@@ -3,6 +3,7 @@ import { getPayload, type Payload } from 'payload';
 import config from '@/payload.config';
 import { AdminAuthError, assertSameOriginMutation } from '@/lib/admin/requireAdminRole';
 import { QuiescingError } from '@/lib/lifecycle/quiesce';
+import { dispatchEnabledPluginHooks } from '@/hooks/pluginDispatch';
 import {
   ExtQueryError,
   actorFromUser,
@@ -153,6 +154,16 @@ function decodeItem(item: string): string {
   }
 }
 
+/** Fire-and-forget `onExtRequest` plugin hook. It logs its own failures and never delays or fails the response. */
+function notifyPlugins(payload: Payload, method: string, schemaSlug: string, item: string | undefined, actor: ExtActor): void {
+  void dispatchEnabledPluginHooks({
+    payload,
+    hookName: 'onExtRequest',
+    capability: 'entries:read',
+    data: { method, schemaSlug, item: item ?? null, authenticated: actor.user !== null },
+  }).catch(() => undefined);
+}
+
 function withPurgeHeader(body: unknown, status: number, headers: Record<string, string>, purgeError?: string): NextResponse {
   return NextResponse.json(body, { status, headers: purgeError ? { ...headers, 'X-Gateway-Purge-Error': purgeError } : headers });
 }
@@ -168,6 +179,7 @@ export async function GET(req: Request, ctx: RouteContext): Promise<NextResponse
     const actor = await resolveActor(payload, req);
     authenticated = actor.user !== null;
     const { schemaSlug, item } = await segments(ctx);
+    notifyPlugins(payload, 'GET', schemaSlug, item, actor);
     const params = new URL(req.url).searchParams;
     let meta: ExtLocaleMeta | undefined;
     const options: ExtRequestOptions = {
@@ -203,6 +215,7 @@ export async function POST(req: Request, ctx: RouteContext): Promise<NextRespons
       return NextResponse.json({ error: 'POST is not allowed on an entry. Use PATCH or PUT.' }, { status: 405, headers: { ...headersFor(authenticated, true), Allow: 'GET, PATCH, PUT, DELETE' } });
     }
     assertCsrf(req, actor);
+    notifyPlugins(payload, 'POST', schemaSlug, item, actor);
     if (!actor.user) {
       const schema = await loadCustomSchemaBySlug(payload, schemaSlug);
       const rules = parseRbacRules(schema.rbacRules);
@@ -231,6 +244,7 @@ async function update(req: Request, ctx: RouteContext, mode: 'patch' | 'put'): P
     const { schemaSlug, item } = await segments(ctx);
     if (!item) return NextResponse.json({ error: 'An entry identifier is required.' }, { status: 405, headers: { ...headersFor(authenticated, true), Allow: 'GET, POST' } });
     assertCsrf(req, actor);
+    notifyPlugins(payload, mode === 'put' ? 'PUT' : 'PATCH', schemaSlug, item, actor);
     const params = new URL(req.url).searchParams;
     const target = resolveTargetSelector(decodeItem(item), params.get('by'));
     const body = await readBody(req);
@@ -259,6 +273,7 @@ export async function DELETE(req: Request, ctx: RouteContext): Promise<NextRespo
     const { schemaSlug, item } = await segments(ctx);
     if (!item) return NextResponse.json({ error: 'An entry identifier is required.' }, { status: 405, headers: { ...headersFor(authenticated, true), Allow: 'GET, POST' } });
     assertCsrf(req, actor);
+    notifyPlugins(payload, 'DELETE', schemaSlug, item, actor);
     const params = new URL(req.url).searchParams;
     const target = resolveTargetSelector(decodeItem(item), params.get('by'));
     let meta: ExtLocaleMeta | undefined;

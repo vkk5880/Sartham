@@ -8,6 +8,7 @@ import type {
 } from 'payload';
 import { CustomEntryStatusSchema, CustomSchemaSlugSchema, EntryTranslationsSchema } from '@sartham/sdk/schemas/customEntryContracts';
 import { schedulePostCommitPurge } from '@/lib/cache/purge';
+import { dispatchPluginsAfterChange, dispatchPluginsAfterDelete } from '@/hooks/pluginDispatch';
 
 export const CUSTOM_ENTRIES_SLUG = 'custom_entries';
 export const CUSTOM_ENTRY_SLUG_REGEX = /^[a-z0-9][a-z0-9_-]{0,127}$/;
@@ -100,8 +101,8 @@ export const CustomEntries: CollectionConfig = {
   access: { read: executorOnly, create: executorOnly, update: executorOnly, delete: executorOnly },
   hooks: {
     beforeValidate: [validateCustomEntryEnvelopeHook],
-    afterChange: [purgeCustomEntryAfterChangeHook],
-    afterDelete: [purgeCustomEntryAfterDeleteHook],
+    afterChange: [purgeCustomEntryAfterChangeHook, dispatchPluginsAfterChange('custom_entries')],
+    afterDelete: [purgeCustomEntryAfterDeleteHook, dispatchPluginsAfterDelete('custom_entries')],
   },
   indexes: [
     { fields: ['schemaSlug', 'slug'], unique: true },
