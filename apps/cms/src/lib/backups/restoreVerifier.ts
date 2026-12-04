@@ -437,8 +437,9 @@ export function assertSafeTestPostgresUri(testUri: string, options: { liveUri?: 
   return testUri;
 }
 
+/** The scheme length is bounded so a long stderr without `://` cannot backtrack quadratically. */
 function redactUri(text: string, uri?: string): string {
-  let out = text.replace(/([a-z][a-z0-9+.-]*:\/\/)[^@\s/]*@/gi, '$1***@');
+  let out = text.replace(/([a-z][a-z0-9+.-]{0,31}:\/\/)[^@\s/]*@/gi, '$1***@');
   if (uri) {
     try {
       const pw = decodeURIComponent(new URL(uri).password);
