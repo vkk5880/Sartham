@@ -370,7 +370,7 @@ describe('SQLite migration', () => {
   const ENV_KEYS = ['CMS_DATA_DIR', 'DB_DRIVER'] as const;
   const saved: Record<string, string | undefined> = {};
   // Everything up to site settings: later migrations (V2-M7 7.4.2) are out of scope here.
-  const all = sqliteMigrations.slice(0, -2) as unknown as readonly DatabaseMigrationEntry[];
+  const all = sqliteMigrations.slice(0, -3) as unknown as readonly DatabaseMigrationEntry[];
   let dir = '';
 
   async function exec(sql: string): Promise<Row[]> {
@@ -398,8 +398,8 @@ describe('SQLite migration', () => {
 
   it('is registered second to last, after redirects', () => {
     const names = sqliteMigrations.map((m) => m.name);
-    expect(names.at(-3)).toBe(SQLITE_NAME);
-    expect(names.at(-4)).toBe('20261203_200000_v2_redirects');
+    expect(names.at(-4)).toBe(SQLITE_NAME);
+    expect(names.at(-5)).toBe('20261203_200000_v2_redirects');
   });
 
   it('adds the four columns, rolls back, and applies again', async () => {
@@ -442,8 +442,8 @@ describe('PostgreSQL migration (static)', () => {
 
   it('is registered second to last, after redirects', () => {
     const names = postgresMigrations.map((m) => m.name);
-    expect(names.at(-3)).toBe(POSTGRES_NAME);
-    expect(names.at(-4)).toBe('20261203_200001_v2_redirects');
+    expect(names.at(-4)).toBe(POSTGRES_NAME);
+    expect(names.at(-5)).toBe('20261203_200001_v2_redirects');
     expect(read('postgres', 'index').match(/site_settings_admin_visibility/g)?.length).toBeGreaterThanOrEqual(4);
     expect(read('sqlite', 'index').match(/site_settings_admin_visibility/g)?.length).toBeGreaterThanOrEqual(4);
     expect(sqliteMigrations).toHaveLength(postgresMigrations.length);

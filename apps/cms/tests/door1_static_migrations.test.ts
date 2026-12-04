@@ -22,8 +22,8 @@ const { createClient } = resolveRuntimeDbModule<{ createClient(c: { url: string 
 const M4_SQLITE = '20261202_185115_m4_door1_collections';
 const M4_POSTGRES = '20261202_185124_m4_door1_collections';
 /** Latest migration on each dialect: V2-M8 feed index and FTS (8.2.1), after V2-M7 localized custom schemas. */
-const LATEST_SQLITE = '20261205_100000_v2_m8_perf_indexes_and_fts';
-const LATEST_POSTGRES = '20261205_100001_v2_m8_perf_indexes_and_fts';
+const LATEST_SQLITE = '20261206_100000_mcp_api_keys';
+const LATEST_POSTGRES = '20261206_100001_mcp_api_keys';
 const DOOR1_TABLES = ['custom_schemas', 'custom_entries', 'custom_entry_unique_keys', 'plugin_records'];
 const ENV_KEYS = ['CMS_DATA_DIR', 'DB_DRIVER'] as const;
 const saved: Record<string, string | undefined> = {};
@@ -61,10 +61,10 @@ describe('Door 1 migration files', () => {
     const p = postgresMigrations.map((m) => m.name);
     expect(s.at(-1)).toBe(LATEST_SQLITE);
     expect(p.at(-1)).toBe(LATEST_POSTGRES);
-    expect(s.indexOf(M4_SQLITE)).toBe(s.length - 7);
-    expect(p.indexOf(M4_POSTGRES)).toBe(p.length - 7);
-    expect(s.indexOf('20261202_181952_m3_m4_schemas_and_door1')).toBe(s.length - 8);
-    expect(p.indexOf('20261202_182009_m3_m4_schemas_and_door1')).toBe(p.length - 8);
+    expect(s.indexOf(M4_SQLITE)).toBe(s.length - 8);
+    expect(p.indexOf(M4_POSTGRES)).toBe(p.length - 8);
+    expect(s.indexOf('20261202_181952_m3_m4_schemas_and_door1')).toBe(s.length - 9);
+    expect(p.indexOf('20261202_182009_m3_m4_schemas_and_door1')).toBe(p.length - 9);
     expect(s).toHaveLength(p.length);
     for (const name of [...s, ...p]) expect(name).toMatch(/^\d{8}_\d{6}_[a-z0-9_]+$/);
   });

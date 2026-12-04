@@ -71,7 +71,7 @@ describe('V2-M7 migration registration (static, both dialects)', () => {
     expect(postgresNames[visibilityPgIdx]).toBe('20261204_100001_site_settings_admin_visibility');
     expect(sqliteNames[localesSqliteIdx]).toBe('20261204_200000_custom_schemas_localized');
     expect(postgresNames[localesPgIdx]).toBe('20261204_200001_custom_schemas_localized');
-    expect(localesSqliteIdx).toBe(sqliteNames.length - 2);
+    expect(localesSqliteIdx).toBe(sqliteNames.length - 3);
     expect(sqliteNames[visibilitySqliteIdx - 1]).toBe('20261203_200000_v2_redirects');
     expect(postgresNames[visibilityPgIdx - 1]).toBe('20261203_200001_v2_redirects');
   });
