@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	_ "github.com/duckdb/duckdb-go/v2" // registers the "duckdb" database/sql driver
 )
@@ -155,20 +156,88 @@ func (r *TelemetryReader) resolveFiles(ctx context.Context, pattern string) ([]s
 	return files, nil
 }
 
-// source builds the parameterized FROM/WHERE fragment. Only placeholder
-// counts are generated here; all caller values are bound arguments.
-func source(files []string, filters []QueryFilter) (string, []any, error) {
-	args := make([]any, 0, len(files)+2)
+// v2Columns is the whitelist of optional columns that may exist in a shard.
+// Missing ones are projected as typed NULLs.
+var v2Columns = map[string]string{
+	"layer":           "VARCHAR",
+	"worker_id":       "VARCHAR",
+	"collection_slug": "VARCHAR",
+	"live_slot_count": "INTEGER",
+}
+
+const layerInferenceCase = `CASE cache_status
+		WHEN 'HIT' THEN 'L1_CACHE' WHEN 'L1_HIT' THEN 'L1_CACHE' WHEN 'SWR_HIT' THEN 'L1_CACHE'
+		WHEN 'L2_HIT' THEN 'L2_CACHE'
+		WHEN 'LIVESLOT_EDGE' THEN 'LIVESLOT_EDGE' WHEN 'LIVE_SLOT_HYDRATED' THEN 'LIVESLOT_EDGE'
+		ELSE 'NEXT_SSR_POOL' END`
+
+func fileList(files []string) (string, []any) {
+	args := make([]any, len(files))
 	ph := make([]string, len(files))
 	for i, f := range files {
 		ph[i] = "?"
-		args = append(args, f)
+		args[i] = f
 	}
-	from := "read_parquet([" + strings.Join(ph, ", ") + "])"
+	return "read_parquet([" + strings.Join(ph, ", ") + "], union_by_name=true)", args
+}
+
+// source builds the parameterized FROM/WHERE fragment over a normalized
+// projection (V1 and V2 shards alike). Only placeholders and whitelisted
+// column names are generated here; all caller values are bound arguments.
+func (r *TelemetryReader) source(ctx context.Context, files []string, filters []QueryFilter) (string, []any, error) {
+	rp, fileArgs := fileList(files)
+	rows, err := r.db.QueryContext(ctx, "SELECT column_name FROM (DESCRIBE SELECT * FROM "+rp+")", fileArgs...)
+	if err != nil {
+		return "", nil, fmt.Errorf("describe shards: %w", err)
+	}
+	have := map[string]bool{}
+	for rows.Next() {
+		var n string
+		if err := rows.Scan(&n); err != nil {
+			rows.Close()
+			return "", nil, err
+		}
+		have[n] = true
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return "", nil, err
+	}
+	rows.Close()
+
+	proj := []string{`"timestamp"`, "route", "ttfb_ms", "status", "worker_port", "cache_status"}
+	for _, c := range []string{"timestamp", "route", "ttfb_ms", "status", "worker_port", "cache_status"} {
+		if !have[c] {
+			return "", nil, fmt.Errorf("shard is missing required column %q", c)
+		}
+	}
+	if have["layer"] {
+		proj = append(proj, "COALESCE(NULLIF(CAST(layer AS VARCHAR), ''), "+layerInferenceCase+") AS layer")
+	} else {
+		proj = append(proj, layerInferenceCase+" AS layer")
+	}
+	for _, c := range []string{"worker_id", "collection_slug", "live_slot_count"} {
+		if have[c] {
+			proj = append(proj, c)
+		} else {
+			proj = append(proj, "CAST(NULL AS "+v2Columns[c]+") AS "+c)
+		}
+	}
+	from := "(SELECT " + strings.Join(proj, ", ") + " FROM " + rp + ") AS t"
+	args := fileArgs
+
 	var conds []string
 	for _, f := range filters {
-		if f.Layer != "" || f.CollectionSlug != "" {
-			return "", nil, errors.New("Layer and CollectionSlug filters are not supported by V1 telemetry shards")
+		if f.Layer != "" {
+			if !validLayer(f.Layer) {
+				return "", nil, fmt.Errorf("invalid layer filter %q", f.Layer)
+			}
+			conds = append(conds, "layer = ?")
+			args = append(args, f.Layer)
+		}
+		if f.CollectionSlug != "" {
+			conds = append(conds, "collection_slug = ?")
+			args = append(args, f.CollectionSlug)
 		}
 		if !f.Since.IsZero() {
 			conds = append(conds, "\"timestamp\" >= ?")
@@ -185,6 +254,148 @@ func source(files []string, filters []QueryFilter) (string, []any, error) {
 	return from, args, nil
 }
 
+// DefaultErrorSpikesLimit is used by GetErrorSpikes when no Limit is set.
+const DefaultErrorSpikesLimit = 50
+
+// GetLayerBreakdown aggregates rows per telemetry layer in the fixed order
+// L1_CACHE, L2_CACHE, LIVESLOT_EDGE, NEXT_SSR_POOL. Layers without matching
+// rows are omitted. Collections is never nil.
+func (r *TelemetryReader) GetLayerBreakdown(ctx context.Context, filePattern string, opts ...QueryFilter) ([]LayerMetric, error) {
+	files, err := r.resolveFiles(ctx, filePattern)
+	if err != nil {
+		return nil, err
+	}
+	out := []LayerMetric{}
+	if len(files) == 0 {
+		return out, nil
+	}
+	from, args, err := r.source(ctx, files, opts)
+	if err != nil {
+		return nil, err
+	}
+	q := `SELECT layer, COUNT(*),
+		COALESCE(AVG(CAST(ttfb_ms AS DOUBLE)), 0),
+		COALESCE(quantile_cont(CAST(ttfb_ms AS DOUBLE), 0.95), 0)
+		FROM ` + from + ` GROUP BY layer`
+	rows, err := r.db.QueryContext(ctx, q, args...)
+	if err != nil {
+		return nil, fmt.Errorf("layer breakdown query: %w", err)
+	}
+	byLayer := map[string]*LayerMetric{}
+	var total int64
+	for rows.Next() {
+		m := &LayerMetric{Collections: []CollectionMetric{}}
+		if err := rows.Scan(&m.Layer, &m.RequestCount, &m.AvgTTFBMs, &m.P95TTFBMs); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		total += m.RequestCount
+		byLayer[m.Layer] = m
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return nil, fmt.Errorf("layer breakdown query: %w", err)
+	}
+	rows.Close()
+	if total == 0 {
+		return out, nil
+	}
+
+	cq := `SELECT layer, collection_slug, COUNT(*) AS c,
+		COALESCE(MAX(live_slot_count), 0),
+		COALESCE(AVG(CAST(ttfb_ms AS DOUBLE)), 0)
+		FROM ` + from
+	if strings.Contains(from, " WHERE ") {
+		cq += " AND collection_slug IS NOT NULL AND collection_slug <> ''"
+	} else {
+		cq += " WHERE collection_slug IS NOT NULL AND collection_slug <> ''"
+	}
+	cq += ` GROUP BY layer, collection_slug ORDER BY layer ASC, c DESC, collection_slug ASC`
+	crows, err := r.db.QueryContext(ctx, cq, args...)
+	if err != nil {
+		return nil, fmt.Errorf("layer collections query: %w", err)
+	}
+	defer crows.Close()
+	for crows.Next() {
+		var layer string
+		var c CollectionMetric
+		if err := crows.Scan(&layer, &c.CollectionSlug, &c.RequestCount, &c.LiveSlotCount, &c.AvgTTFBMs); err != nil {
+			return nil, err
+		}
+		if m, ok := byLayer[layer]; ok {
+			m.Collections = append(m.Collections, c)
+		}
+	}
+	if err := crows.Err(); err != nil {
+		return nil, fmt.Errorf("layer collections query: %w", err)
+	}
+	for _, l := range []string{LayerL1Cache, LayerL2Cache, LayerLiveSlotEdge, LayerNextSSRPool} {
+		if m, ok := byLayer[l]; ok {
+			m.Percentage = float64(m.RequestCount) * 100 / float64(total)
+			out = append(out, *m)
+		}
+	}
+	return out, nil
+}
+
+// GetErrorSpikes groups status >= 400 rows by route, status, layer and worker
+// port, ordered by error_count desc, route asc, status asc. The first non-zero
+// Limit in opts applies (default 50, capped at MaxTopRoutesLimit).
+func (r *TelemetryReader) GetErrorSpikes(ctx context.Context, filePattern string, opts ...QueryFilter) ([]ErrorSpikeMetric, error) {
+	limit := DefaultErrorSpikesLimit
+	for _, f := range opts {
+		if f.Limit < 0 {
+			return nil, fmt.Errorf("limit must be >= 1, got %d", f.Limit)
+		}
+		if f.Limit > 0 {
+			limit = f.Limit
+			break
+		}
+	}
+	if limit > MaxTopRoutesLimit {
+		limit = MaxTopRoutesLimit
+	}
+	files, err := r.resolveFiles(ctx, filePattern)
+	if err != nil {
+		return nil, err
+	}
+	out := []ErrorSpikeMetric{}
+	if len(files) == 0 {
+		return out, nil
+	}
+	from, args, err := r.source(ctx, files, opts)
+	if err != nil {
+		return nil, err
+	}
+	cond := " WHERE status >= 400"
+	if strings.Contains(from, " WHERE ") {
+		cond = " AND status >= 400"
+	}
+	args = append(args, limit)
+	q := `SELECT route, CAST(status AS INTEGER) AS s, layer, CAST(worker_port AS INTEGER) AS p,
+		COUNT(*) AS c, MAX("timestamp")
+		FROM ` + from + cond + ` GROUP BY route, s, layer, p
+		ORDER BY c DESC, route ASC, s ASC, layer ASC, p ASC LIMIT ?`
+	rows, err := r.db.QueryContext(ctx, q, args...)
+	if err != nil {
+		return nil, fmt.Errorf("error spikes query: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var m ErrorSpikeMetric
+		var last time.Time
+		if err := rows.Scan(&m.Route, &m.Status, &m.Layer, &m.WorkerPort, &m.ErrorCount, &last); err != nil {
+			return nil, err
+		}
+		m.LastSeen = last.UTC().Format(time.RFC3339)
+		out = append(out, m)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("error spikes query: %w", err)
+	}
+	return out, nil
+}
+
 // GetSummaryMetrics aggregates all matched shards. No matching shard gives zeroed metrics.
 func (r *TelemetryReader) GetSummaryMetrics(ctx context.Context, filePattern string, opts ...QueryFilter) (*SummaryMetrics, error) {
 	files, err := r.resolveFiles(ctx, filePattern)
@@ -195,7 +406,7 @@ func (r *TelemetryReader) GetSummaryMetrics(ctx context.Context, filePattern str
 	if len(files) == 0 {
 		return m, nil
 	}
-	from, args, err := source(files, opts)
+	from, args, err := r.source(ctx, files, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -235,7 +446,7 @@ func (r *TelemetryReader) GetTopRoutes(ctx context.Context, filePattern string, 
 	if len(files) == 0 {
 		return out, nil
 	}
-	from, args, err := source(files, opts)
+	from, args, err := r.source(ctx, files, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -273,7 +484,7 @@ func (r *TelemetryReader) GetWorkerBreakdown(ctx context.Context, filePattern st
 	if len(files) == 0 {
 		return out, nil
 	}
-	from, args, err := source(files, opts)
+	from, args, err := r.source(ctx, files, opts)
 	if err != nil {
 		return nil, err
 	}
