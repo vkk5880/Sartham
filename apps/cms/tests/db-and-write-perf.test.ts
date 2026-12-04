@@ -580,3 +580,62 @@ describe('site visibility memo', () => {
     expect(lookups).toHaveLength(1);
   });
 });
+
+describe('runAfterTransactionCommit', () => {
+  const makeReq = (id: string, overrides: Record<string, unknown> = {}) => {
+    const db: Record<string, unknown> = {
+      commitTransaction: vi.fn(async () => 'committed'),
+      rollbackTransaction: vi.fn(async () => 'rolled-back'),
+      ...overrides,
+    };
+    return { db, req: { transactionID: id, payload: { db } } };
+  };
+
+  it('runs after the commit succeeds, not before', async () => {
+    const { runAfterTransactionCommit } = await import('@/lib/cache/purge');
+    const { db, req } = makeReq('pc-1');
+    const cb = vi.fn();
+    runAfterTransactionCommit(req, cb);
+    await Promise.resolve();
+    expect(cb).not.toHaveBeenCalled();
+    await expect((db.commitTransaction as (id: string) => Promise<string>)('pc-1')).resolves.toBe('committed');
+    expect(cb).toHaveBeenCalledTimes(1);
+    await (db.commitTransaction as (id: string) => Promise<string>)('pc-1');
+    expect(cb).toHaveBeenCalledTimes(1);
+  });
+
+  it('discards the callback on rollback', async () => {
+    const { runAfterTransactionCommit } = await import('@/lib/cache/purge');
+    const { db, req } = makeReq('pc-2');
+    const cb = vi.fn();
+    runAfterTransactionCommit(req, cb);
+    await (db.rollbackTransaction as (id: string) => Promise<string>)('pc-2');
+    await (db.commitTransaction as (id: string) => Promise<string>)('pc-2');
+    expect(cb).not.toHaveBeenCalled();
+  });
+
+  it('runs on a microtask without a transaction', async () => {
+    const { runAfterTransactionCommit } = await import('@/lib/cache/purge');
+    const cb = vi.fn();
+    runAfterTransactionCommit({ payload: { db: {} } }, cb);
+    expect(cb).not.toHaveBeenCalled();
+    await Promise.resolve();
+    expect(cb).toHaveBeenCalledTimes(1);
+  });
+
+  it('swallows callback errors and does not block or fail the commit', async () => {
+    const { runAfterTransactionCommit } = await import('@/lib/cache/purge');
+    const { db, req } = makeReq('pc-3');
+    const second = vi.fn();
+    runAfterTransactionCommit(req, () => {
+      throw new Error('boom');
+    });
+    runAfterTransactionCommit(req, second);
+    await expect((db.commitTransaction as (id: string) => Promise<string>)('pc-3')).resolves.toBe('committed');
+    expect(second).toHaveBeenCalledTimes(1);
+    runAfterTransactionCommit({ payload: { db: {} } }, () => {
+      throw new Error('boom');
+    });
+    await Promise.resolve();
+  });
+});

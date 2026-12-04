@@ -3,7 +3,7 @@ import type { FieldAccess, GlobalAfterChangeHook, GlobalConfig } from 'payload';
 import { validateVisibilityGroupValue } from '@/lib/site/adminVisibilityContract';
 import { isAdmin, isPublic } from '@/lib/auth/access';
 import { invalidateFrontendCacheForChange } from '@/lib/cache/frontendMemoryCache';
-import { schedulePostCommitPurge } from '@/lib/cache/purge';
+import { runAfterTransactionCommit, schedulePostCommitPurge } from '@/lib/cache/purge';
 
 const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
@@ -134,6 +134,7 @@ const readIfAuthenticated: FieldAccess = ({ req }) => Boolean(req.user);
 
 export const purgeSiteSettingsAfterChange: GlobalAfterChangeHook = ({ doc, req }) => {
   invalidateFrontendCacheForChange('global:site-settings');
+  runAfterTransactionCommit(req, () => invalidateFrontendCacheForChange('global:site-settings'));
   schedulePostCommitPurge({ req, mode: 'version_bump', reason: 'site settings changed', actorId: actorOf(req) });
   return doc;
 };

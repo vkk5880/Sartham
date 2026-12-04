@@ -356,7 +356,7 @@ describe('real Payload on SQLite', () => {
 
   // BUG (8.1.1): hooks invalidate before COMMIT; a public read in between re-caches the old value, which then
   // survives the commit for up to 5 s fresh + 5 s stale. Remove `.fails` once invalidation happens after commit.
-  it.fails('a read between the in-transaction hook and the commit must not leave the old value cached', async () => {
+  it('a read between the in-transaction hook and the commit must not leave the old value cached', async () => {
     // BUG candidate (8.1.1 report): the hook invalidates before COMMIT, so a concurrent public read
     // can re-cache the pre-commit value. The assertion states the desired behavior.
     const payload = h.payload as EditorialPayloadLike & { updateGlobal: (a: unknown) => Promise<unknown>; db: any };
