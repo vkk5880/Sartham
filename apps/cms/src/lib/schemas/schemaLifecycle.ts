@@ -4,6 +4,8 @@ import path from 'node:path';
 import type { Payload, PayloadRequest } from 'payload';
 import {
   CustomSchemaDefinitionSchema,
+  LocaleCodeSchema,
+  SupportedLocalesSchema,
   type CustomSchemaDefinition,
 } from '@sartham/sdk/schemas/customEntryContracts';
 import { CUSTOM_SCHEMAS_SLUG, assertPluginBoundary } from '@/collections/CustomSchemas';
@@ -144,7 +146,11 @@ async function withSqliteLockFile<T>(slug: string, fn: () => Promise<T>): Promis
 // ---------------------------------------------------------------------------
 
 function toStored(doc: Record<string, unknown>): StoredCustomSchema {
+  const defaultLocale = LocaleCodeSchema.safeParse(doc.defaultLocale);
+  const supportedLocales = SupportedLocalesSchema.safeParse(doc.supportedLocales);
   return {
+    ...(defaultLocale.success ? { defaultLocale: defaultLocale.data } : {}),
+    ...(supportedLocales.success ? { supportedLocales: supportedLocales.data } : {}),
     id: doc.id as string | number,
     slug: String(doc.slug),
     label: doc.label as string | undefined,
@@ -199,6 +205,8 @@ function definitionData(def: CustomSchemaDefinition): Record<string, unknown> {
     puckTemplateSlug: def.puckTemplateSlug,
     liveSlotTemplate: def.liveSlotTemplate,
     status: def.status,
+    ...(def.defaultLocale !== undefined ? { defaultLocale: def.defaultLocale } : {}),
+    ...(def.supportedLocales !== undefined ? { supportedLocales: def.supportedLocales } : {}),
   };
 }
 
@@ -214,7 +222,10 @@ function sameDefinition(existing: StoredCustomSchema, def: CustomSchemaDefinitio
     (existing.label ?? '') === (def.label ?? '') &&
     (existing.singularLabel ?? '') === (def.singularLabel ?? '') &&
     (existing.puckTemplateSlug ?? null) === (def.puckTemplateSlug ?? null) &&
-    (existing.liveSlotTemplate ?? null) === (def.liveSlotTemplate ?? null)
+    (existing.liveSlotTemplate ?? null) === (def.liveSlotTemplate ?? null) &&
+    // A definition without locale keys leaves the stored ones untouched, so only compare what it carries.
+    (def.defaultLocale === undefined || existing.defaultLocale === def.defaultLocale) &&
+    (def.supportedLocales === undefined || canonical(existing.supportedLocales) === canonical(def.supportedLocales))
   );
 }
 
