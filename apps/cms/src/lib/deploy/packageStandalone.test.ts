@@ -173,20 +173,22 @@ describe('packageStandaloneRelease', () => {
     mkdirSync(dest)
     await extract({ file: result.tarballPath, cwd: dest })
     expect(readFileSync(join(dest, 'apps/cms/server.js'), 'utf8')).toBe('console.log(1)')
-    expect(lstatSync(join(dest, 'apps/cms/bin/run.sh')).mode & 0o777).toBe(0o755)
-    expect(lstatSync(join(dest, 'apps/cms/server.js')).mode & 0o777).toBe(0o644)
+    // Extracted modes go through the host umask, so the normalized modes are asserted on the archive headers below.
+    expect(lstatSync(join(dest, 'apps/cms/bin/run.sh')).mode & 0o100).toBe(0o100)
     expect(existsSync(join(dest, 'apps/cms/.env'))).toBe(false)
 
-    const entries: { path: string; uid?: number; gid?: number; mtime?: Date }[] = []
+    const entries: { path: string; uid?: number; gid?: number; mtime?: Date; mode?: number }[] = []
     await list({
       file: result.tarballPath,
-      onReadEntry: (e) => void entries.push({ path: e.path, uid: e.uid, gid: e.gid, mtime: e.mtime }),
+      onReadEntry: (e) => void entries.push({ path: e.path, uid: e.uid, gid: e.gid, mtime: e.mtime, mode: e.mode }),
     })
     for (const e of entries) {
       expect(e.uid).toBe(0)
       expect(e.gid).toBe(0)
       expect(e.mtime?.toISOString()).toBe(NOW.toISOString())
     }
+    expect(entries.find((e) => e.path === 'apps/cms/bin/run.sh')?.mode).toBe(0o755)
+    expect(entries.find((e) => e.path === 'apps/cms/server.js')?.mode).toBe(0o644)
 
     const systemList = execFileSync('tar', ['-tzf', result.tarballPath], { encoding: 'utf8' }).split('\n').filter(Boolean)
     expect(systemList).toEqual(await names(result.tarballPath))
