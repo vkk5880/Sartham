@@ -6,7 +6,7 @@ import type {
   CollectionConfig,
   PayloadRequest,
 } from 'payload';
-import { CustomEntryStatusSchema, CustomSchemaSlugSchema } from '@sartham/sdk/schemas/customEntryContracts';
+import { CustomEntryStatusSchema, CustomSchemaSlugSchema, EntryTranslationsSchema } from '@sartham/sdk/schemas/customEntryContracts';
 import { schedulePostCommitPurge } from '@/lib/cache/purge';
 
 export const CUSTOM_ENTRIES_SLUG = 'custom_entries';
@@ -51,6 +51,17 @@ export const validateCustomEntryEnvelopeHook: CollectionBeforeValidateHook = ({ 
   if (operation === 'create' || next.data !== undefined) {
     if (!isPlainObject(next.data)) throw new APIError('Entry data must be a plain object.', 400, undefined, true);
     assertSafeJsonEnvelope(next.data, 'Entry data');
+  }
+  if (next.translations !== undefined && next.translations !== null) {
+    if (!isPlainObject(next.translations)) throw new APIError('Entry translations must be a plain object.', 400, undefined, true);
+    assertSafeJsonEnvelope(next.translations, 'Entry translations');
+    const parsed = EntryTranslationsSchema.safeParse(next.translations);
+    if (!parsed.success) {
+      const detail = parsed.error.issues.map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`).join('; ');
+      throw new APIError(`Invalid entry translations: ${detail}`, 400, undefined, true);
+    }
+    // Locale keys are validated codes, so copying into a plain object cannot introduce a prototype key.
+    next.translations = { ...parsed.data };
   }
   if (next.schemaSlug !== undefined && !CustomSchemaSlugSchema.safeParse(next.schemaSlug).success) {
     throw new APIError('Invalid schemaSlug.', 400, undefined, true);
@@ -101,6 +112,7 @@ export const CustomEntries: CollectionConfig = {
     { name: 'slug', type: 'text', required: true },
     { name: 'status', type: 'select', required: true, defaultValue: 'draft', options: ['draft', 'published', 'archived'] },
     { name: 'data', type: 'json', required: true },
+    { name: 'translations', type: 'json' },
     { name: 'aiBatchId', type: 'text', index: true },
   ],
 };
