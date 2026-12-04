@@ -217,6 +217,7 @@ func (h *EdgeHydrator) HydrateHTMLResult(ctx context.Context, r *http.Request, b
 	}
 	res.Body = h.assemble(body, sc, payload)
 	res.Hydrated = true
+	CaptureFrom(ctx).record(len(values), sc.keys)
 	if h.cfg.Observe != nil {
 		h.cfg.Observe("html", time.Since(start))
 	}
