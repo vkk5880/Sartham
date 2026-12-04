@@ -1,10 +1,20 @@
 import type { Payload, PayloadRequest } from 'payload';
 import {
+  LocaleCodeSchema,
   STORAGE_ENGINE_ID_REGEX,
+  resolveSchemaLocaleConfig,
   type CustomFieldDefinition,
+  type ResolvedSchemaLocaleConfig,
 } from '@sartham/sdk/schemas/customEntryContracts';
 import { formatCustomEntryUniqueKey } from '@/collections/CustomEntryUniqueKeys';
-import { getDynamicTableName, mapFieldToSqlType, qualifyTableName, quoteSqlIdentifier } from '@/lib/schemas/ddl';
+import {
+  LOCALE_TRANSLATIONS_COLUMN,
+  getDynamicTableName,
+  mapFieldToSqlType,
+  qualifyTableName,
+  quoteSqlIdentifier,
+  schemaHasLocalizedFields,
+} from '@/lib/schemas/ddl';
 import {
   archiveSchemaTableStorage,
   executeRawSql,
@@ -55,6 +65,15 @@ export interface StoredCustomSchema {
   puckTemplateSlug?: string | null;
   liveSlotTemplate?: string | null;
   updatedAt?: string;
+  defaultLocale?: string | null;
+  supportedLocales?: string[] | null;
+}
+
+/** `{ [locale]: { [localizedField]: value } }`. Only non-default locales are stored (design S6). */
+export type EntryTranslations = Record<string, Record<string, unknown>>;
+
+export function resolveStoredSchemaLocales(schema: Pick<StoredCustomSchema, 'defaultLocale' | 'supportedLocales'>): ResolvedSchemaLocaleConfig {
+  return resolveSchemaLocaleConfig({ defaultLocale: schema.defaultLocale ?? undefined, supportedLocales: schema.supportedLocales ?? undefined });
 }
 
 export interface StorageContext {
@@ -78,6 +97,8 @@ export interface EntryListQuery {
   sort: EntrySort[];
   limit: number;
   page: number;
+  /** Predicates and sorts on localized fields evaluate the effective value of this locale. */
+  locale?: { code: string; fallback: boolean };
 }
 export interface CustomEntry {
   id: string | number;
@@ -85,6 +106,8 @@ export interface CustomEntry {
   slug: string;
   status: string;
   data: Record<string, unknown>;
+  /** Non-default locale values of localized fields. Absent when there are none. */
+  translations?: EntryTranslations;
   createdAt: string;
   updatedAt: string;
 }
@@ -99,6 +122,8 @@ export interface EntryWrite {
   slug: string;
   status: string;
   data: Record<string, unknown>;
+  /** Full replacement of the stored translations. `undefined` keeps them, `null` clears them. */
+  translations?: EntryTranslations | null;
 }
 
 export interface StorageEngineDriver {
@@ -171,6 +196,47 @@ function parseJson(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
 }
 
+/** Keeps only plain per-locale maps. An empty result is `undefined` so V1 entries carry no `translations`. */
+function readTranslations(value: unknown): EntryTranslations | undefined {
+  const parsed = parseJson(value);
+  const out: EntryTranslations = {};
+  for (const [locale, values] of Object.entries(parsed)) {
+    if (values && typeof values === 'object' && !Array.isArray(values) && Object.keys(values).length > 0) out[locale] = values as Record<string, unknown>;
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+const serializeTranslations = (translations: EntryTranslations | null | undefined): string | null =>
+  translations && Object.keys(translations).length > 0 ? JSON.stringify(translations) : null;
+
+type FieldExpr = (field: CustomFieldDefinition | undefined, name: string) => { expr: string; params: unknown[] };
+
+/**
+ * Effective-value wrapper for a localized field of a non-default locale. `translated` reads the per-locale value, `base`
+ * reads the default-locale value. Locale and field name travel as one bound path parameter, never as SQL text.
+ */
+function withLocale(schema: StoredCustomSchema, locale: EntryListQuery['locale'], base: FieldExpr, translated: (dialect: 'sqlite' | 'postgres', field: CustomFieldDefinition, path: string) => { expr: string; params: unknown[] }, dialect: 'sqlite' | 'postgres'): FieldExpr {
+  const parsed = locale ? LocaleCodeSchema.safeParse(locale.code) : null;
+  if (!locale || !parsed?.success || parsed.data === resolveStoredSchemaLocales(schema).defaultLocale) return base;
+  return (field, name) => {
+    const plain = base(field, name);
+    if (!field || field.localized !== true || SYSTEM_COLUMNS[name] || !fieldOf(schema, name)) return plain;
+    const path = dialect === 'sqlite' ? `$."${parsed.data}"."${name}"` : `{"${parsed.data}","${name}"}`;
+    const tr = translated(dialect, field, path);
+    if (!locale.fallback) return tr;
+    return { expr: `COALESCE(${tr.expr}, ${plain.expr})`, params: [...tr.params, ...plain.params] };
+  };
+}
+
+/** `column #>> ?::text[]` as text, optionally cast. The path is a bound parameter. */
+const pgText = (column: string, cast: string) => (cast ? `((${column} #>> ?::text[])${cast})` : `(${column} #>> ?::text[])`);
+
+function pgCast(field: CustomFieldDefinition, numeric: string): string {
+  if (field.type === 'number') return `::${numeric}`;
+  if (field.type === 'boolean') return '::boolean';
+  return '';
+}
+
 function jsonbRow(row: Record<string, unknown>): CustomEntry {
   return {
     id: row.id as number,
@@ -178,10 +244,16 @@ function jsonbRow(row: Record<string, unknown>): CustomEntry {
     slug: String(row.slug),
     status: String(row.status),
     data: parseJson(row.data),
+    ...translationsOf(row.translations),
     createdAt: asIso(row.created_at ?? row.createdAt),
     updatedAt: asIso(row.updated_at ?? row.updatedAt),
   };
 }
+
+const translationsOf = (value: unknown): { translations?: EntryTranslations } => {
+  const translations = readTranslations(value);
+  return translations ? { translations } : {};
+};
 
 function jsonbFieldExpr(dialect: 'sqlite' | 'postgres', field: CustomFieldDefinition | undefined, name: string): { expr: string; params: unknown[] } {
   if (SYSTEM_COLUMNS[name]) return { expr: `"${SYSTEM_COLUMNS[name]}"`, params: [] };
@@ -251,7 +323,7 @@ function compileOrder(schema: StoredCustomSchema, sort: readonly EntrySort[], ex
   return { clause: parts.join(', '), params };
 }
 
-const ENTRY_COLUMNS = '"id", "schema_slug", "slug", "status", "data", "created_at", "updated_at"';
+const ENTRY_COLUMNS = '"id", "schema_slug", "slug", "status", "data", "translations", "created_at", "updated_at"';
 
 async function inTransaction<T>(ctx: StorageContext, fn: (req: PayloadRequest) => Promise<T>): Promise<T> {
   const existing = ctx.req?.transactionID;
@@ -271,7 +343,41 @@ async function inTransaction<T>(ctx: StorageContext, fn: (req: PayloadRequest) =
 
 const executorContext = (req: PayloadRequest) => ({ ...(req.context ?? {}), viaExtExecutor: true, skipPurge: true });
 
-async function writeUniqueKeys(payload: Payload, req: PayloadRequest, schema: StoredCustomSchema, entryId: string | number, data: Record<string, unknown>): Promise<void> {
+interface UniqueKeyInput {
+  fieldName: string;
+  value: unknown;
+  locale?: string;
+}
+
+/**
+ * Ledger rows of one entry. Non-localized unique fields use the shared `*` marker. A localized unique field gets one row per
+ * locale that has a value: the default locale from `data`, every other locale from `translations`.
+ * `scope: 'localized'` is for the table engine, whose database index already covers non-localized unique fields.
+ */
+function uniqueKeyInputs(schema: StoredCustomSchema, data: Record<string, unknown>, translations: EntryTranslations | undefined, scope: 'all' | 'localized'): UniqueKeyInput[] {
+  const out: UniqueKeyInput[] = [];
+  const { defaultLocale } = resolveStoredSchemaLocales(schema);
+  for (const field of schema.fields) {
+    if (!field.validation?.unique) continue;
+    if (field.localized === true) {
+      out.push({ fieldName: field.name, value: data[field.name], locale: defaultLocale });
+      for (const [locale, values] of Object.entries(translations ?? {})) out.push({ fieldName: field.name, value: values[field.name], locale });
+    } else if (scope === 'all') {
+      out.push({ fieldName: field.name, value: data[field.name] });
+    }
+  }
+  return out.filter((k) => k.value !== undefined && k.value !== null && k.value !== '');
+}
+
+async function writeUniqueKeys(
+  payload: Payload,
+  req: PayloadRequest,
+  schema: StoredCustomSchema,
+  entryId: string | number,
+  data: Record<string, unknown>,
+  translations?: EntryTranslations,
+  scope: 'all' | 'localized' = 'all',
+): Promise<void> {
   await payload.delete({
     collection: 'custom_entry_unique_keys' as never,
     where: { and: [{ schemaSlug: { equals: schema.slug } }, { entryId: { equals: String(entryId) } }] },
@@ -279,20 +385,17 @@ async function writeUniqueKeys(payload: Payload, req: PayloadRequest, schema: St
     req,
     context: executorContext(req),
   });
-  for (const field of schema.fields) {
-    if (!field.validation?.unique) continue;
-    const value = data[field.name];
-    if (value === undefined || value === null || value === '') continue;
+  for (const key of uniqueKeyInputs(schema, data, translations, scope)) {
     try {
       await payload.create({
         collection: 'custom_entry_unique_keys' as never,
-        data: { ...formatCustomEntryUniqueKey({ schemaSlug: schema.slug, fieldName: field.name, value }), entryId: String(entryId) } as never,
+        data: { ...formatCustomEntryUniqueKey({ schemaSlug: schema.slug, fieldName: key.fieldName, value: key.value, locale: key.locale }), entryId: String(entryId) } as never,
         overrideAccess: true,
         req,
         context: executorContext(req),
       });
     } catch (error) {
-      if (isUniqueConstraintError(error)) throw new StorageConflictError(`Another entry already uses this ${field.name}.`, field.name);
+      if (isUniqueConstraintError(error)) throw new StorageConflictError(`Another entry already uses this ${key.fieldName}.`, key.fieldName);
       throw error;
     }
   }
@@ -316,7 +419,16 @@ export const jsonbStorageEngineDriver: StorageEngineDriver = {
 
   async listEntries(ctx, schema, query) {
     const dialect = getActiveSqlDialect(ctx.payload);
-    const expr = (f: CustomFieldDefinition | undefined, n: string) => jsonbFieldExpr(dialect, f, n);
+    const expr = withLocale(
+      schema,
+      query.locale,
+      (f, n) => jsonbFieldExpr(dialect, f, n),
+      (d, f, path) =>
+        d === 'sqlite'
+          ? { expr: `json_extract("translations", ?)`, params: [path] }
+          : { expr: pgText('"translations"', pgCast(f, 'numeric')), params: [path] },
+      dialect,
+    );
     const where = compileWhere(dialect, schema, query.where, expr);
     const order = compileOrder(schema, query.sort, expr);
     const base = `FROM "custom_entries" WHERE "schema_slug" = ? AND ${where.clause}`;
@@ -347,14 +459,14 @@ export const jsonbStorageEngineDriver: StorageEngineDriver = {
       const doc = await payloadWrite(() =>
         ctx.payload.create({
           collection: 'custom_entries' as never,
-          data: { schemaSlug: schema.slug, slug: input.slug, status: input.status, data: input.data } as never,
+          data: { schemaSlug: schema.slug, slug: input.slug, status: input.status, data: input.data, ...(input.translations ? { translations: input.translations } : {}) } as never,
           overrideAccess: true,
           req,
           context: executorContext(req),
         }),
       );
       const entry = doc as unknown as Record<string, unknown>;
-      await writeUniqueKeys(ctx.payload, req, schema, entry.id as number, input.data);
+      await writeUniqueKeys(ctx.payload, req, schema, entry.id as number, input.data, input.translations ?? undefined);
       return jsonbRow(entry);
     });
   },
@@ -365,14 +477,15 @@ export const jsonbStorageEngineDriver: StorageEngineDriver = {
         ctx.payload.update({
           collection: 'custom_entries' as never,
           id,
-          data: { slug: input.slug, status: input.status, data: input.data } as never,
+          data: { slug: input.slug, status: input.status, data: input.data, ...(input.translations !== undefined ? { translations: input.translations } : {}) } as never,
           overrideAccess: true,
           req,
           context: executorContext(req),
         }),
       );
-      await writeUniqueKeys(ctx.payload, req, schema, id, input.data);
-      return jsonbRow(doc as unknown as Record<string, unknown>);
+      const saved = jsonbRow(doc as unknown as Record<string, unknown>);
+      await writeUniqueKeys(ctx.payload, req, schema, id, input.data, saved.translations);
+      return saved;
     });
   },
 
@@ -432,9 +545,22 @@ function tableRow(dialect: 'sqlite' | 'postgres', schema: StoredCustomSchema, ro
     slug: String(row.slug),
     status: String(row.status),
     data,
+    ...translationsOf(row[LOCALE_TRANSLATIONS_COLUMN]),
     createdAt: asIso(row.created_at),
     updatedAt: asIso(row.updated_at),
   };
+}
+
+const hasLocalizedUnique = (schema: StoredCustomSchema) => schema.fields.some((f) => f.localized === true && f.validation?.unique);
+
+async function deleteLedgerRows(ctx: StorageContext, req: PayloadRequest, schema: StoredCustomSchema, id: string | number): Promise<void> {
+  await ctx.payload.delete({
+    collection: 'custom_entry_unique_keys' as never,
+    where: { and: [{ schemaSlug: { equals: schema.slug } }, { entryId: { equals: String(id) } }] },
+    overrideAccess: true,
+    req,
+    context: executorContext(req),
+  });
 }
 
 function tableName(ctx: StorageContext, slug: string): string {
@@ -478,7 +604,18 @@ export const tableStorageEngineDriver: StorageEngineDriver = {
 
   async listEntries(ctx, schema, query) {
     const dialect = getActiveSqlDialect(ctx.payload);
-    const expr = (_f: CustomFieldDefinition | undefined, name: string) => ({ expr: quoteSqlIdentifier(SYSTEM_COLUMNS[name] ?? name), params: [] });
+    const expr = withLocale(
+      schema,
+      query.locale,
+      (_f, name) => ({ expr: quoteSqlIdentifier(SYSTEM_COLUMNS[name] ?? name), params: [] }),
+      (d, f, path) => {
+        const column = `"${LOCALE_TRANSLATIONS_COLUMN}"`;
+        if (d === 'sqlite') return { expr: `json_extract(${column}, ?)`, params: [path] };
+        if (mapFieldToSqlType(f, d) === 'JSONB') return { expr: `(${column} #> ?::text[])`, params: [path] };
+        return { expr: pgText(column, f.type === 'date' ? '::timestamptz' : pgCast(f, 'double precision')), params: [path] };
+      },
+      dialect,
+    );
     const where = compileWhere(dialect, schema, query.where, expr);
     const order = compileOrder(schema, query.sort, expr);
     const table = tableName(ctx, schema.slug);
@@ -507,50 +644,85 @@ export const tableStorageEngineDriver: StorageEngineDriver = {
   },
 
   async createEntry(ctx, schema, input) {
-    const dialect = getActiveSqlDialect(ctx.payload);
-    const now = nowIso();
-    const columns = ['slug', 'status', 'created_at', 'updated_at'];
-    const values: unknown[] = [input.slug, input.status, now, now];
-    for (const field of schema.fields) {
-      if (!(field.name in input.data)) continue;
-      columns.push(field.name);
-      values.push(encodeColumn(dialect, field, input.data[field.name]));
-    }
-    const res = await tableWrite(() =>
-      executeRawSql(
-        ctx.payload,
-        `INSERT INTO ${tableName(ctx, schema.slug)} (${columns.map(quoteSqlIdentifier).join(', ')}) VALUES (${columns.map(() => '?').join(', ')}) RETURNING *`,
-        values,
-        sqlOptions(ctx),
-      ),
-    );
-    return tableRow(dialect, schema, res.rows[0] as Record<string, unknown>);
+    if (!hasLocalizedUnique(schema)) return tableCreate(ctx, schema, input);
+    return inTransaction(ctx, async (req) => {
+      const entry = await tableCreate({ ...ctx, req }, schema, input);
+      await writeUniqueKeys(ctx.payload, req, schema, entry.id, entry.data, entry.translations, 'localized');
+      return entry;
+    });
   },
 
   async updateEntry(ctx, schema, id, input) {
-    const dialect = getActiveSqlDialect(ctx.payload);
-    const numeric = numericId(String(id));
-    if (numeric === null) throw new StorageConflictError('Entry not found.');
-    const sets = ['"slug" = ?', '"status" = ?', '"updated_at" = ?'];
-    const values: unknown[] = [input.slug, input.status, nowIso()];
-    for (const field of schema.fields) {
-      sets.push(`${quoteSqlIdentifier(field.name)} = ?`);
-      values.push(encodeColumn(dialect, field, input.data[field.name]));
-    }
-    const res = await tableWrite(() =>
-      executeRawSql(ctx.payload, `UPDATE ${tableName(ctx, schema.slug)} SET ${sets.join(', ')} WHERE "id" = ? RETURNING *`, [...values, numeric], sqlOptions(ctx)),
-    );
-    if (!res.rows[0]) throw new StorageConflictError('Entry not found.');
-    return tableRow(dialect, schema, res.rows[0]);
+    if (!hasLocalizedUnique(schema)) return tableUpdate(ctx, schema, id, input);
+    return inTransaction(ctx, async (req) => {
+      const entry = await tableUpdate({ ...ctx, req }, schema, id, input);
+      await writeUniqueKeys(ctx.payload, req, schema, entry.id, entry.data, entry.translations, 'localized');
+      return entry;
+    });
   },
 
   async deleteEntry(ctx, schema, id) {
-    const numeric = numericId(String(id));
-    if (numeric === null) return null;
-    const res = await executeRawSql(ctx.payload, `DELETE FROM ${tableName(ctx, schema.slug)} WHERE "id" = ? RETURNING *`, [numeric], sqlOptions(ctx));
-    return res.rows[0] ? tableRow(getActiveSqlDialect(ctx.payload), schema, res.rows[0]) : null;
+    if (!hasLocalizedUnique(schema)) return tableDelete(ctx, schema, id);
+    return inTransaction(ctx, async (req) => {
+      const removed = await tableDelete({ ...ctx, req }, schema, id);
+      if (removed) await deleteLedgerRows(ctx, req, schema, id);
+      return removed;
+    });
   },
 };
+
+async function tableCreate(ctx: StorageContext, schema: StoredCustomSchema, input: EntryWrite): Promise<CustomEntry> {
+  const dialect = getActiveSqlDialect(ctx.payload);
+  const now = nowIso();
+  const columns = ['slug', 'status', 'created_at', 'updated_at'];
+  const values: unknown[] = [input.slug, input.status, now, now];
+  for (const field of schema.fields) {
+    if (!(field.name in input.data)) continue;
+    columns.push(field.name);
+    values.push(encodeColumn(dialect, field, input.data[field.name]));
+  }
+  if (input.translations && schemaHasLocalizedFields(schema.fields)) {
+    columns.push(LOCALE_TRANSLATIONS_COLUMN);
+    values.push(serializeTranslations(input.translations));
+  }
+  const res = await tableWrite(() =>
+    executeRawSql(
+      ctx.payload,
+      `INSERT INTO ${tableName(ctx, schema.slug)} (${columns.map((c) => (c === LOCALE_TRANSLATIONS_COLUMN ? `"${c}"` : quoteSqlIdentifier(c))).join(', ')}) VALUES (${columns.map(() => '?').join(', ')}) RETURNING *`,
+      values,
+      sqlOptions(ctx),
+    ),
+  );
+  return tableRow(dialect, schema, res.rows[0] as Record<string, unknown>);
+}
+
+async function tableUpdate(ctx: StorageContext, schema: StoredCustomSchema, id: string | number, input: EntryWrite): Promise<CustomEntry> {
+  const dialect = getActiveSqlDialect(ctx.payload);
+  const numeric = numericId(String(id));
+  if (numeric === null) throw new StorageConflictError('Entry not found.');
+  const sets = ['"slug" = ?', '"status" = ?', '"updated_at" = ?'];
+  const values: unknown[] = [input.slug, input.status, nowIso()];
+  for (const field of schema.fields) {
+    sets.push(`${quoteSqlIdentifier(field.name)} = ?`);
+    values.push(encodeColumn(dialect, field, input.data[field.name]));
+  }
+  if (input.translations !== undefined && schemaHasLocalizedFields(schema.fields)) {
+    sets.push(`"${LOCALE_TRANSLATIONS_COLUMN}" = ?`);
+    values.push(serializeTranslations(input.translations));
+  }
+  const res = await tableWrite(() =>
+    executeRawSql(ctx.payload, `UPDATE ${tableName(ctx, schema.slug)} SET ${sets.join(', ')} WHERE "id" = ? RETURNING *`, [...values, numeric], sqlOptions(ctx)),
+  );
+  if (!res.rows[0]) throw new StorageConflictError('Entry not found.');
+  return tableRow(dialect, schema, res.rows[0]);
+}
+
+async function tableDelete(ctx: StorageContext, schema: StoredCustomSchema, id: string | number): Promise<CustomEntry | null> {
+  const numeric = numericId(String(id));
+  if (numeric === null) return null;
+  const res = await executeRawSql(ctx.payload, `DELETE FROM ${tableName(ctx, schema.slug)} WHERE "id" = ? RETURNING *`, [numeric], sqlOptions(ctx));
+  return res.rows[0] ? tableRow(getActiveSqlDialect(ctx.payload), schema, res.rows[0]) : null;
+}
 
 // ---------------------------------------------------------------------------
 // Registry

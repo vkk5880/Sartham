@@ -3,11 +3,15 @@ import type { Payload, PayloadRequest } from 'payload';
 import { redactPostgresError } from '@/db/migrations';
 import {
   DEFAULT_POSTGRES_SCHEMA,
+  generateAddTranslationsColumnSQL,
   generateAlterAddColumnSQL,
   generateArchiveTableSQL,
   generateCreateIndexSQL,
   generateCreateTableSQL,
+  generateDropObsoleteLocalizedUniqueIndexSQL,
   getDynamicTableName,
+  LOCALE_TRANSLATIONS_COLUMN,
+  schemaHasLocalizedFields,
   type DdlSchemaInput,
   type SqlDialect,
 } from '@/lib/schemas/ddl';
@@ -132,7 +136,10 @@ export interface StorageStatementsResult {
   statements: string[];
 }
 
-/** Creates `ext_<slug>` idempotently, or adds only the columns that are missing. */
+/**
+ * Creates `ext_<slug>` idempotently, or adds only the columns that are missing. A schema with a `localized` field also
+ * gets the nullable `_translations` column, and loses the stale global unique index of a localized unique field.
+ */
 export async function provisionSchemaStorage(
   payload: Pick<Payload, 'db'>,
   schema: DdlSchemaInput,
@@ -148,6 +155,14 @@ export async function provisionSchemaStorage(
     const existing = new Set(await introspectTableColumns(payload, table, options));
     for (const field of schema.fields) {
       if (!existing.has(field.name)) statements.push(generateAlterAddColumnSQL(schema.slug, field, dialect, { pgSchema }));
+    }
+    if (schemaHasLocalizedFields(schema.fields) && !existing.has(LOCALE_TRANSLATIONS_COLUMN)) {
+      statements.push(generateAddTranslationsColumnSQL(schema.slug, dialect, { pgSchema }));
+    }
+    for (const field of schema.fields) {
+      if (field.localized === true && field.validation?.unique) {
+        statements.push(generateDropObsoleteLocalizedUniqueIndexSQL(schema.slug, field.name, dialect, { pgSchema }));
+      }
     }
   }
   statements.push(...generateCreateIndexSQL(schema, dialect, { pgSchema }));
