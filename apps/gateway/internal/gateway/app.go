@@ -435,7 +435,8 @@ func (a *App) buildSupervisor() error {
 	})
 	runner := a.opts.runner
 	if runner == nil {
-		runner = supervisor.ExecRunner{Cmd: cfg.WorkerCmd, Dir: filepath.Dir(cfg.DataDir), Stderr: os.Stderr}
+		// Worker stdout carries operator output such as the one-time first-boot setup token.
+		runner = supervisor.ExecRunner{Cmd: cfg.WorkerCmd, Dir: filepath.Dir(cfg.DataDir), Stdout: os.Stdout, Stderr: os.Stderr}
 	}
 	env := []string{"CMS_DATA_DIR=" + cfg.DataDir, "DB_DRIVER=" + cfg.DBDriver, "CMS_MODE=" + cfg.CMSMode}
 	for k, v := range map[string]string{"DATABASE_URL": cfg.DatabaseURL, "PAYLOAD_SECRET": cfg.PayloadSecret, "INTERNAL_HMAC_SECRET": cfg.InternalHMACSecret,

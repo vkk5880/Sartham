@@ -120,6 +120,27 @@ describe('/api/setup before install', () => {
     }
   });
 
+  it('trusts the public origin from NEXT_PUBLIC_SERVER_URL and RENDER_EXTERNAL_URL', async () => {
+    const saved = { next: process.env.NEXT_PUBLIC_SERVER_URL, render: process.env.RENDER_EXTERNAL_URL };
+    try {
+      for (const [key, url] of [['NEXT_PUBLIC_SERVER_URL', 'https://cms.example.org'], ['RENDER_EXTERNAL_URL', 'https://sartham.onrender.com']] as const) {
+        delete process.env.NEXT_PUBLIC_SERVER_URL;
+        delete process.env.RENDER_EXTERNAL_URL;
+        process.env[key] = url;
+        // 415 proves the origin check passed: it runs before the content-type check.
+        const ok = await call(() => route.POST(post(validBody(), { origin: url, 'content-type': 'text/plain' })));
+        expect(ok.res.status, key).toBe(415);
+        const bad = await call(() => route.POST(post(validBody(), { origin: 'https://evil.test', 'content-type': 'text/plain' })));
+        expect(bad.res.status, key).toBe(403);
+      }
+    } finally {
+      if (saved.next === undefined) delete process.env.NEXT_PUBLIC_SERVER_URL;
+      else process.env.NEXT_PUBLIC_SERVER_URL = saved.next;
+      if (saved.render === undefined) delete process.env.RENDER_EXTERNAL_URL;
+      else process.env.RENDER_EXTERNAL_URL = saved.render;
+    }
+  });
+
   it('requires application/json with 415', async () => {
     for (const type of ['text/plain', 'multipart/form-data; boundary=x']) {
       const { res } = await call(() => route.POST(post(validBody(), { 'content-type': type })));
