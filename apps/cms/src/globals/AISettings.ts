@@ -124,7 +124,7 @@ export const AISettings: GlobalConfig = {
       name: 'defaultModel',
       type: 'text',
       defaultValue: DEFAULT_AI_MODEL,
-      admin: { components: { Field: '@/components/ai/DynamicModelDropdown#DynamicModelDropdownField' } },
+      admin: { components: { Field: '@/components/ai/DynamicModelDropdownField#DynamicModelDropdownField' } },
     },
     { name: 'ollamaBaseUrl', type: 'text' },
     {

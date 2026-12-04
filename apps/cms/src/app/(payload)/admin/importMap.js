@@ -30,11 +30,11 @@ import { DashboardView as DashboardView_0e411a5b9b7b7a82421ba77b74e179a4 } from 
 import { PuckEditorView as PuckEditorView_3b27b37268b8e78cccc06ea6de889aa6 } from '@delmaredigital/payload-puck/rsc'
 import { VisualEditorView as VisualEditorView_0dcc31907b7bffb0624a38194b3c7196 } from 'payload-inline-visual-editor/rsc'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
-import { DynamicModelDropdownField as DynamicModelDropdownField_1159390365f314a4bd006c27c7793567 } from '@/components/ai/DynamicModelDropdown'
+import { DynamicModelDropdownField as DynamicModelDropdownField_5f92ee6409b29437cc6b51d07d46eecb } from '@/components/ai/DynamicModelDropdownField'
 
 /** @type import('payload').ImportMap */
 export const importMap = {
-  "@/components/ai/DynamicModelDropdown#DynamicModelDropdownField": DynamicModelDropdownField_1159390365f314a4bd006c27c7793567,
+  "@/components/ai/DynamicModelDropdownField#DynamicModelDropdownField": DynamicModelDropdownField_5f92ee6409b29437cc6b51d07d46eecb,
   "@/components/admin-shell/RowQuickActions#RowQuickActions": RowQuickActions_acf546e75df10492a946ff7070ae1a2a,
   "@payloadcms/plugin-seo/client#OverviewComponent": OverviewComponent_a8a977ebc872c5d5ea7ee689724c0860,
   "@payloadcms/plugin-seo/client#MetaTitleComponent": MetaTitleComponent_a8a977ebc872c5d5ea7ee689724c0860,
