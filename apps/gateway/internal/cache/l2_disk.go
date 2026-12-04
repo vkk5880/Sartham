@@ -141,6 +141,10 @@ func (s *DiskL2Store) Get(_ context.Context, key string) (*CachedResponse, bool,
 	if s.closed {
 		return nil, false, nil
 	}
+	if _, indexed := s.index[h]; !indexed {
+		// The RAM index covers every file (startup scan and writes): skip the disk read.
+		return nil, false, nil
+	}
 	data, err := os.ReadFile(s.path(h))
 	if err != nil {
 		if _, ok := s.index[h]; ok {

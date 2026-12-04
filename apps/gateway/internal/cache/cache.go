@@ -1,6 +1,7 @@
 package cache
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -25,7 +26,23 @@ const (
 	pathIndexTTL            = 24 * time.Hour
 	revocationRetention     = 24 * time.Hour
 	maxRevocations          = 4096
+	// StaleGraceWindow is how long past its TTL an entry is still served (stale)
+	// while one background refresh runs.
+	StaleGraceWindow = 30 * time.Second
+	liveSlotMarker   = "data-live-slot-token"
 )
+
+// publicAPIPaths are the anonymous public read endpoints cached at the edge.
+// Any url purge also invalidates every cached variant of these paths.
+var publicAPIPaths = []string{"/api/posts", "/api/search"}
+
+// CacheLookupMeta describes a GetReadOnly hit.
+type CacheLookupMeta struct {
+	Hit   bool
+	Stale bool
+	// Tier is "l1" or "l2" on a hit.
+	Tier string
+}
 
 // ErrCacheClosed is returned after Close.
 var ErrCacheClosed = errors.New("cache: closed")
@@ -47,6 +64,8 @@ type TwoTierConfig struct {
 	MaxInFlightBytes      int64
 	MaxRefreshConcurrency int
 	RefreshTimeout        time.Duration
+	// Now reads the time for TTL and stale-grace checks. Nil uses time.Now.
+	Now func() time.Time
 }
 
 // CacheLookupResult is the outcome of a Lookup.
@@ -109,6 +128,9 @@ type TwoTierCache struct {
 	inflight                                 atomic.Int64
 	hits, misses, evictions, swrHits, l2Hits atomic.Uint64
 
+	// clock reads the time for TTL and grace checks (replaced in tests).
+	clock func() time.Time
+
 	stop   chan struct{}
 	closed atomic.Bool
 	once   sync.Once
@@ -134,6 +156,10 @@ func NewTwoTierCache(cfg TwoTierConfig) (*TwoTierCache, error) {
 	c := &TwoTierCache{
 		cfg: cfg, l2: cfg.L2, pathRev: map[string]int64{}, pathKeys: map[string]map[string]struct{}{},
 		refreshing: map[string]struct{}{}, refSem: make(chan struct{}, cfg.MaxRefreshConcurrency), stop: make(chan struct{}),
+		clock: time.Now,
+	}
+	if cfg.Now != nil {
+		c.clock = cfg.Now
 	}
 	l1, err := otter.New(&otter.Options[string, *CachedResponse]{
 		MaximumWeight: uint64(cfg.CacheMaxMB) << 20,
@@ -166,7 +192,7 @@ func remaining(r *CachedResponse) time.Duration {
 	if r.ExpiresAtUnixNano == 0 {
 		return time.Hour
 	}
-	d := time.Duration(r.ExpiresAtUnixNano - time.Now().UnixNano())
+	d := time.Duration(r.ExpiresAtUnixNano-time.Now().UnixNano()) + StaleGraceWindow
 	if d < time.Millisecond {
 		return time.Millisecond
 	}
@@ -244,38 +270,50 @@ func (c *TwoTierCache) revokedAfter(path string, stamp int64) bool {
 	return false
 }
 
-func (c *TwoTierCache) usable(r *CachedResponse, now int64) bool {
-	if r.ExpiresAtUnixNano != 0 && now >= r.ExpiresAtUnixNano {
-		return false
+// usable reports whether r may be served. expired is true inside the grace
+// window after the TTL: the entry is served stale and refreshed once.
+func (c *TwoTierCache) usable(r *CachedResponse, now int64) (ok, expired bool) {
+	if r.ExpiresAtUnixNano != 0 {
+		if now >= r.ExpiresAtUnixNano+int64(StaleGraceWindow) {
+			return false, false
+		}
+		expired = now >= r.ExpiresAtUnixNano
 	}
-	return !c.revokedAfter(r.Path, r.StoredAtUnixNano)
+	return !c.revokedAfter(r.Path, r.StoredAtUnixNano), expired
 }
 
-func cloneForRead(r *CachedResponse) *CachedResponse {
+// readOnlyView returns a shallow view of a stored entry. The body is
+// capacity-clamped and the header map is shared: callers must treat both as
+// read-only and copy before changing anything.
+func readOnlyView(r *CachedResponse) *CachedResponse {
 	out := *r
-	out.Header = r.Header.Clone()
+	out.Body = r.Body[:len(r.Body):len(r.Body)]
 	return &out
 }
 
 // Lookup serves L1, then L2 (promoting into L1). A hit older than the global
 // version is returned with Stale set and refreshed once in the background.
+//
+// The returned response is a zero-copy, read-only view (shared header map,
+// capacity-clamped body). Copy before mutating.
 func (c *TwoTierCache) Lookup(ctx context.Context, key string, refresh RefreshFunc) CacheLookupResult {
 	if c.closed.Load() {
 		return CacheLookupResult{}
 	}
-	now := time.Now().UnixNano()
+	now := c.clock().UnixNano()
 	if r, ok := c.l1.GetIfPresent(key); ok {
-		if c.usable(r, now) {
-			return c.hit(key, r, "l1", refresh)
+		if ok2, expired := c.usable(r, now); ok2 {
+			return c.hit(key, r, "l1", expired, refresh)
 		}
 		c.l1.Invalidate(key)
 	}
 	if c.l2 != nil {
 		if r, ok, err := c.l2.Get(ctx, key); err == nil && ok {
-			if c.usable(r, now) {
+			if ok2, expired := c.usable(r, now); ok2 {
 				c.l2Hits.Add(1)
+				r.HasLiveSlots = bytes.Contains(r.Body, []byte(liveSlotMarker))
 				c.putL1(key, r)
-				return c.hit(key, r, "l2", refresh)
+				return c.hit(key, r, "l2", expired, refresh)
 			}
 			_ = c.l2.Delete(ctx, key)
 		}
@@ -284,14 +322,24 @@ func (c *TwoTierCache) Lookup(ctx context.Context, key string, refresh RefreshFu
 	return CacheLookupResult{}
 }
 
-func (c *TwoTierCache) hit(key string, r *CachedResponse, tier string, refresh RefreshFunc) CacheLookupResult {
+// GetReadOnly is Lookup without a refresh function: the same zero-copy hit
+// path, grace window and revocation checks, and no background refresh.
+func (c *TwoTierCache) GetReadOnly(ctx context.Context, key string) (*CachedResponse, CacheLookupMeta) {
+	res := c.Lookup(ctx, key, nil)
+	if !res.Hit {
+		return nil, CacheLookupMeta{}
+	}
+	return res.Resp, CacheLookupMeta{Hit: true, Stale: res.Stale, Tier: res.Tier}
+}
+
+func (c *TwoTierCache) hit(key string, r *CachedResponse, tier string, expired bool, refresh RefreshFunc) CacheLookupResult {
 	c.hits.Add(1)
-	stale := r.Version < c.version.Load()
+	stale := expired || r.Version < c.version.Load()
 	if stale {
 		c.swrHits.Add(1)
 		c.startRefresh(key, r.Path, refresh)
 	}
-	return CacheLookupResult{Resp: cloneForRead(r), Hit: true, Stale: stale, Tier: tier}
+	return CacheLookupResult{Resp: readOnlyView(r), Hit: true, Stale: stale, Tier: tier}
 }
 
 func (c *TwoTierCache) putL1(key string, r *CachedResponse) {
@@ -371,11 +419,13 @@ func (c *TwoTierCache) Store(ctx context.Context, tok LoadToken, key, path strin
 		return false, nil
 	}
 	e := resp.Clone()
+	e.Body = e.Body[:len(e.Body):len(e.Body)]
+	e.HasLiveSlots = bytes.Contains(e.Body, []byte(liveSlotMarker))
 	e.SchemaVersion = CachedResponseSchemaVersion
 	e.Version = tok.Version
 	e.Path = path
 	e.StoredAtUnixNano = c.nextStamp()
-	e.ExpiresAtUnixNano = time.Now().Add(ttl).UnixNano()
+	e.ExpiresAtUnixNano = c.clock().Add(ttl).UnixNano()
 	c.putL1(key, e)
 	if c.revokedAfter(path, tok.Stamp) || tok.Version != c.version.Load() {
 		c.l1.Invalidate(key)
@@ -482,6 +532,9 @@ func (c *TwoTierCache) pollVersion() {
 // a key. An L2 failure is returned. Query strings in paths are ignored.
 func (c *TwoTierCache) InvalidateURLs(ctx context.Context, paths []string) error {
 	var errs []error
+	if len(paths) > 0 {
+		paths = append(append(make([]string, 0, len(paths)+len(publicAPIPaths)), paths...), publicAPIPaths...)
+	}
 	for _, p := range paths {
 		if i := strings.IndexAny(p, "?#"); i >= 0 {
 			p = p[:i]

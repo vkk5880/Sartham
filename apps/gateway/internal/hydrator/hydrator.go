@@ -63,6 +63,20 @@ type EdgeHydrator struct {
 
 	mu    sync.Mutex
 	calls map[string]*batchCall
+	// recent is the short micro-cache of public (anonymous) batch results.
+	// Auth batches never enter it.
+	recent map[string]recentBatch
+}
+
+// publicBatchMicroTTL bounds how long a public batch result is reused.
+const (
+	publicBatchMicroTTL = 250 * time.Millisecond
+	maxRecentBatches    = 256
+)
+
+type recentBatch struct {
+	values  map[string]any
+	expires time.Time
 }
 
 // NewEdgeHydrator builds a hydrator.
@@ -70,7 +84,7 @@ func NewEdgeHydrator(cfg HydratorConfig) *EdgeHydrator {
 	if cfg.Now == nil {
 		cfg.Now = time.Now
 	}
-	return &EdgeHydrator{cfg: cfg, calls: map[string]*batchCall{}, bufs: sync.Pool{New: func() any { return new(bytes.Buffer) }}}
+	return &EdgeHydrator{cfg: cfg, calls: map[string]*batchCall{}, recent: map[string]recentBatch{}, bufs: sync.Pool{New: func() any { return new(bytes.Buffer) }}}
 }
 
 type scanResult struct {
@@ -252,6 +266,13 @@ func (h *EdgeHydrator) resolvePublic(ctx context.Context, keys []LiveSlotKey) ma
 	sort.Strings(raws)
 	id := strings.Join(raws, ",")
 	h.mu.Lock()
+	if r, ok := h.recent[id]; ok {
+		if h.cfg.Now().Before(r.expires) {
+			h.mu.Unlock()
+			return r.values
+		}
+		delete(h.recent, id)
+	}
 	if c, ok := h.calls[id]; ok {
 		h.mu.Unlock()
 		select {
@@ -270,6 +291,19 @@ func (h *EdgeHydrator) resolvePublic(ctx context.Context, keys []LiveSlotKey) ma
 	cancel()
 	h.mu.Lock()
 	delete(h.calls, id)
+	if len(c.values) > 0 {
+		now := h.cfg.Now()
+		if len(h.recent) >= maxRecentBatches {
+			for k, r := range h.recent {
+				if !now.Before(r.expires) {
+					delete(h.recent, k)
+				}
+			}
+		}
+		if len(h.recent) < maxRecentBatches {
+			h.recent[id] = recentBatch{values: c.values, expires: now.Add(publicBatchMicroTTL)}
+		}
+	}
 	h.mu.Unlock()
 	close(c.done)
 	return c.values

@@ -60,11 +60,13 @@ func TestTwoTierCacheHitMissAndImmutability(t *testing.T) {
 	if !r.Hit || r.Stale || r.Tier != "l1" || string(r.Resp.Body) != "hello" {
 		t.Fatalf("hit: %+v", r)
 	}
-	r.Resp.Header.Set("Content-Type", "evil")
-	r.Resp.Header.Add("X-New", "1")
+	// Hits are zero-copy read-only views (V2-M8): writers copy before mutating.
+	cp := r.Resp.Clone()
+	cp.Header.Set("Content-Type", "evil")
+	cp.Header.Add("X-New", "1")
 	r2 := c.Lookup(context.Background(), "k", nil)
 	if r2.Resp.Header.Get("Content-Type") != "text/html" || r2.Resp.Header.Get("X-New") != "" {
-		t.Fatal("served headers must be clones")
+		t.Fatal("a copy-then-mutate must leave the stored entry unchanged")
 	}
 	st := c.Stats()
 	if st.Hits != 2 || st.Misses != 1 {
@@ -80,10 +82,12 @@ func TestTwoTierCacheEntriesExpire(t *testing.T) {
 	if ok, _ := c.Store(context.Background(), c.Begin(), "k", "/p", page("x"), 30*time.Millisecond); !ok {
 		t.Fatal("store failed")
 	}
-	time.Sleep(60 * time.Millisecond)
+	// Past the TTL plus the V2-M8 stale grace window the entry is a miss.
+	c.clock = func() time.Time { return time.Now().Add(StaleGraceWindow + time.Second) }
 	if c.Lookup(context.Background(), "k", nil).Hit {
 		t.Fatal("expired entry must miss")
 	}
+	c.clock = time.Now
 	if ok, _ := c.Store(context.Background(), c.Begin(), "z", "/p", page("x"), 0); ok {
 		t.Fatal("ttl 0 must not store")
 	}
