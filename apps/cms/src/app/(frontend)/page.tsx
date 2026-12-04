@@ -68,9 +68,11 @@ function parseOrigin(raw: unknown): string | null {
 }
 
 /** `SiteSettings.siteUrl`, then `NEXT_PUBLIC_SERVER_URL`. The localhost fallback is allowed only outside production runtime. */
-function resolveOrigin(settingsUrl: unknown): string {
+function resolveOrigin(settingsUrl: unknown, installed = true): string | null {
   const origin = parseOrigin(settingsUrl) ?? parseOrigin(process.env.NEXT_PUBLIC_SERVER_URL)
   if (origin) return origin
+  // Before first-boot setup there is no site URL yet; callers emit safe metadata without an origin.
+  if (!installed) return null
   const isBuildPhase = process.env.NEXT_PHASE === 'phase-production-build'
   const isProductionRuntime = process.env.NODE_ENV === 'production' && !isBuildPhase
   if (isProductionRuntime) {
@@ -112,9 +114,11 @@ export async function generateMetadata(): Promise<Metadata> {
   }
 
   const settings = payload ? await readSiteSettings(payload) : {}
-  const siteUrl = resolveOrigin(settings.siteUrl)
+  const installed = await isSystemInstalled().catch(() => false)
+  const siteUrl = resolveOrigin(settings.siteUrl, installed)
   const siteName =
     typeof settings.siteName === 'string' && settings.siteName.trim() !== '' ? settings.siteName.trim() : FALLBACK_SITE_TITLE
+  if (siteUrl === null) return { title: siteName, robots: { index: false, follow: false } }
 
   let doc: Rec | undefined
   if (payload) {
