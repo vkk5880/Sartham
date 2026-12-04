@@ -90,7 +90,7 @@ Rules for this spec: self-test only the test files a task created, only if under
 
 ## Deferred
 
-- Benchmark cases, manual GitHub Actions run only (`.kiro/steering/benchmarks.md`): permission cache under 100 ns (`RUN_BENCHMARKS=1`), pool p95 under 3 ms over 50 calls, dry-run diff under 10 ms, isolate hook p95 under 3 ms, zero-build install under 1 s. These are not yet in `.github/workflows/benchmarks.yml`; add them on a CI branch through a pull request.
-- `migrate-server`, `sshSync` and `migrationOrchestrator` exports of `@sartham/cli` belong to V2-M4. `mycms migrate-server` exits 2 with a "not available" message until then.
+- Benchmark cases, manual GitHub Actions run only (`.kiro/steering/benchmarks.md`): permission cache under 100 ns (`RUN_BENCHMARKS=1`), pool p95 under 3 ms over 50 calls, dry-run diff under 10 ms, isolate hook p95 under 3 ms, zero-build install under 1 s. These are not yet in `/.github/workflows/benchmarks.yml` (it exists as a manual `workflow_dispatch` workflow and runs only the Go purge and singleflight benchmarks and the V1-M4 cases); add them on a CI branch through a pull request.
+- `migrate-server`, `sshSync` and `migrationOrchestrator` exports of `@sartham/cli` belong to V2-M4. V2-M4 has landed: `/packages/cli/src/commands/migrate-server.ts` exists and `/packages/cli/src/index.ts` registers it, so the earlier "exits 2 / not available" behavior is superseded (see `/.kiro/specs/v2-m4-live-restore-dual-pool/`).
 - `wasm` plugins get outbound `fetch` only for granted `network:<domain>` scopes, through a one-off runtime. The shared pool has no per-call allowlist yet.
 - `scheduleJob` passes the plugin's job `type` straight to the `jobs` collection, whose `type` select only accepts V1 job types. Plugin job types need a `jobs` schema change in a later milestone.

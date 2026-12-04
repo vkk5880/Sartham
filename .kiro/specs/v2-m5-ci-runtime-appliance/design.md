@@ -269,7 +269,7 @@ Common: images `${CMS_IMAGE:-sartham/cms-runtime:local}`; required secrets use `
 - Tar-Slip: entry names are normalized by one function; symlinks and entries are checked before writing; system `tar` extraction in tests proves containment.
 - The runtime image runs as UID 10001 with no build tools. `.env*` can only reach the image through the tarball, which the packager strips.
 - Shell scripts: `#!/usr/bin/env bash`, `set -euo pipefail`, quoted expansions, no `eval`, no `curl | sh`. Dockerfile: exact tags, `COPY --chown`, no remote `ADD`, `HEALTHCHECK`, non-root numeric `USER`.
-- `.github/workflows/` is never created. Templates stay in `deploy/github-workflows/`.
+- This spec creates nothing under `.github/workflows/`; templates are authored in `/deploy/github-workflows/`. Superseded later: `/.github/workflows/` now holds manual-only (`workflow_dispatch`) copies of `ci.yml` and `build-release.yml` plus `benchmarks.yml`.
 - `apps/cms` rules: no `export *` in admin code, no non-literal dynamic `import()`, no variable named `module`, no local `require` helper, `/* turbopackIgnore: true */` on runtime-data path joins. No mocks or fixtures in production code.
 
 ## Error handling

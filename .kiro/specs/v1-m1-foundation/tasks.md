@@ -481,7 +481,7 @@ The plan files under `/docs/plans/milestone-v1-m1/` stay authoritative for step-
     - _Requirements: 37.1-37.15_
     - _Plan: /docs/plans/milestone-v1-m1/task-1.8-gate-verification/task-1.8.1-milestone-verification-runner.md_
 
-- [x] 2. Checkpoint 1 - Milestone V1-M1 sign-off
+- [ ] 2. Checkpoint 1 - Milestone V1-M1 sign-off
   - **Depends on:** every sub-task above merged into `main`. Run on `main` in the primary working tree (Gate 9 reads the git-ignored `/docs/`).
   - **Prepare the environment:** set the required integration variables in the same PowerShell session, for example `$env:TEST_POSTGRES_URI = '<isolated test database URI, different from DATABASE_URI and DATABASE_URL>'` and `$env:INTERNAL_HMAC_SECRET = '<32+ character test secret>'`. No skip flag exists.
   - **Run the gate:** `pnpm tsx scripts/verify-milestone-v1.ts`. It must exit `0` and print `✔ CHECKPOINT 1 FULLY VALIDATED: All Milestone V1-M1 criteria met.` Keep the terminal output as proof. This run covers the post-CMS `scripts/test-workspace.ts` rerun (Requirement 4.10).
@@ -490,11 +490,13 @@ The plan files under `/docs/plans/milestone-v1-m1/` stay authoritative for step-
   - **Tag (after the user confirms sign-off):** `git tag v1.0.0-m1-passed` on the merged `main` commit. Do not push unless an `origin` remote exists.
   - **`/legacy-reference/TODO.md`:** the checkpoint document asks to mark Phase 1 items complete in this file. It does not exist in this repository, so do not create it. It is recorded as Conflict C6.
   - Check this task only after the runner output passes, the conflicts have been raised and the tag step is done.
+  - **Status:** unchecked. Tag `v1.0.0-m1-passed` does not exist (`git tag` lists only `v1.0.0-m2a-passed`). Pending user sign-off and a GitHub Actions gate run.
   - _Requirements: 37.1-37.15, 38.10, 38.13, 38.14_
   - _Plan: /docs/plans/milestone-v1-m1/CHECKPOINT-1-VERIFICATION.md_
 
 ## Deferred
 
+- **2 / Checkpoint 1 (pending):** tag `v1.0.0-m1-passed` is not created and the user has not signed off the Conflicts and Deferred lists. The task stays unchecked until the user confirms sign-off and the batch gate has been run on GitHub Actions (`/.github/workflows/ci.yml`). The user creates the tag.
 Items found during implementation that belong to a later task or milestone go here, one bullet each: the task ID that found it, the target milestone or spec, and one sentence on what is deferred. Findings that target a spec that does not exist yet are recorded here too. Revisit the list at the checkpoint.
 
 - **1.1.1 / pnpm 12 builds (resolved):** added an additive `allowBuilds` block (`esbuild`, `@parcel/watcher`) to the locked `/pnpm-workspace.yaml` with the user's permission. Plain `pnpm install --frozen-lockfile` now passes. Packages added later that need build scripts must be listed there.

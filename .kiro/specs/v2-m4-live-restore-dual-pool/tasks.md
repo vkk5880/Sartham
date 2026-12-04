@@ -139,7 +139,7 @@ Bugs found and fixed:
 
 ## Deferred
 
-- Benchmark and timing cases, manual GitHub Actions run only (`.kiro/steering/benchmarks.md`), written as skipped tests: `atomic.Pointer` swap and rollback under 1.0 ms (5.5.3, 5.5.4, 5.6.2), full cutover under 20 ms (5.5.3), otter version bump `O(1)` and under 0.1 ms (5.5.3), worker crash restart under 500 ms (5.5.3), barrier park of 100 and 500 writes timing (5.6.1), write pause under 5 s and Pass 2 under 1 s on real latency (4.5.4, 4.5.3), 0 RAM buffered at scale (5.6.1). No `.github/workflows/` exists yet, so `benchmarks.yml` (manual `workflow_dispatch`) must be created on a CI branch through a pull request, never pushed to `main`.
+- Benchmark and timing cases, manual GitHub Actions run only (`.kiro/steering/benchmarks.md`), written as skipped tests: `atomic.Pointer` swap and rollback under 1.0 ms (5.5.3, 5.5.4, 5.6.2), full cutover under 20 ms (5.5.3), otter version bump `O(1)` and under 0.1 ms (5.5.3), worker crash restart under 500 ms (5.5.3), barrier park of 100 and 500 writes timing (5.6.1), write pause under 5 s and Pass 2 under 1 s on real latency (4.5.4, 4.5.3), 0 RAM buffered at scale (5.6.1). `/.github/workflows/` now exists (`benchmarks.yml`, `build-release.yml`, `ci.yml`), but `benchmarks.yml` (manual `workflow_dispatch`) does not yet include these cases; add them on a CI branch through a pull request.
 - Live Litestream replication and `litestream restore` with a real bucket; the V2-M5 entrypoint that runs `litestream restore -if-replica-exists`.
 - Live `ssh` and `rsync` against a real host.
 - Postgres live restore (`pg_dump`, `pg_restore`) when `TEST_POSTGRES_URI` is unset.

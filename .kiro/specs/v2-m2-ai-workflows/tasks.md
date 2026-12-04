@@ -123,12 +123,12 @@ Run on `main` with Node 24.22.1. Logs in `.agents/tasks/task-v2-m2/logs/` (local
 
 ## Deferred
 
-- Benchmark cases, manual GitHub Actions run only (`.kiro/steering/benchmarks.md`): provider model discovery under 500 ms (6.5.1, 6.5.2), 25-document `aiBatchId` rollback under 5.0 s with 0 `SQLITE_BUSY` (6.8.2). They are skipped tests gated on `RUN_BENCHMARKS` and are not yet in `.github/workflows/benchmarks.yml`. Add them on a CI branch through a pull request.
+- Benchmark cases, manual GitHub Actions run only (`.kiro/steering/benchmarks.md`): provider model discovery under 500 ms (6.5.1, 6.5.2), 25-document `aiBatchId` rollback under 5.0 s with 0 `SQLITE_BUSY` (6.8.2). They are skipped tests gated on `RUN_BENCHMARKS`. They are not yet in `/.github/workflows/benchmarks.yml` (it exists as a manual `workflow_dispatch` workflow and runs only the Go purge and singleflight benchmarks and the V1-M4 cases). Add them on a CI branch through a pull request.
 - `redirects` plugin registration, `resolveRedirect.ts` and the redirects tables listed in the 6.5.2 OUTPUTS entry. No task file asks for them.
 - `mcpPlugin` registration in `payload.config.ts` plus a `payload-mcp-api-keys` migration, needed only to issue MCP API keys from the admin. Until then `/api/mcp` accepts Payload JWT Bearer tokens.
 - The WordPress migrator (plan task 6.4) belongs to V2-M3.
 - `quiesce.ts` (V1-M1): a Local API `payload.update` on `posts` leaves `getActiveWritersCount()` at 1 afterwards (reproduced on `main`; `create` does not). A drain can then wait for its full timeout. Needs a fix in the owning V1 spec.
-- No `.github/workflows/` exists yet, so the benchmark workflow (`benchmarks.yml`, manual `workflow_dispatch`) still has to be created on a CI branch through a pull request.
+- `/.github/workflows/` now exists with `benchmarks.yml` (manual `workflow_dispatch`), `build-release.yml` and `ci.yml`. The V2-M2 benchmark cases still have to be added to `benchmarks.yml` on a CI branch through a pull request.
 - Stage 6 of the rule gate and the content workflows write up to 5 documents without one DB transaction; a failure mid-batch leaves the earlier documents written (each is audited and can be rolled back).
 - Rollback restores pages and posts from the audit `before` snapshot, not from `_pages_v` / `_posts_v`; versions are only used to detect later edits.
 - `wpLexicalCleaner` turns `<img>` into a link or alt text and drops `[gallery]` (Media mapping needs media ids, V2-M3 migrator).

@@ -89,7 +89,7 @@ Baseline (main 27bab81): see `.agents/tasks/task-v2-m8/logs/baseline-*.log`.
 - Not inspected: the build warning count inside the build-based tests (they pass). Benchmarks stay with the manual `benchmarks` workflow.
 - Fixes found by the CI runs before sign-off: Payload telemetry off, sandbox CPU-time watchdog, linear Postgres URI redaction, restore-verify baseline, CI Go setup, stale deploy compose and systemd tests.
 
-Status: tasks 1 to 4 and integration 6.1 to 6.4 are merged. The local gate ran on `main` `a6b6c34`, but checkpoint 7 is **not signed off**: per the user (handoff), the full cms suite and the build-based gates (`next build`, `tests/cms_mode.test.ts`, `tests/auth-integration.test.ts`) move to GitHub Actions. Logs are in `.agents/tasks/task-v2-m8/logs/` (local only).
+Status: tasks 1 to 4 and integration 6.1 to 6.4 are merged. The local gate ran on `main` `a6b6c34` (logs in `.agents/tasks/task-v2-m8/logs/`, local only). The full cms suite and the build-based gates (`next build`, `tests/cms_mode.test.ts`, `tests/auth-integration.test.ts`) ran on GitHub Actions, and checkpoint 7 is signed off by that run (see above).
 
 Host: codespace VM (paths mapped per `/.kiro/steering/paths.md`). Node v26.14.0, Go 1.27.4 (tools dir, `GOROOT` set), PostgreSQL 17.12 (tools dir), libSQL 0.14.0 with SQLite 3.45.1 (FTS5 ok). Python was not used.
 

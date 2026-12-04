@@ -528,7 +528,7 @@ Integration findings (restore): the live libsql connection went stale after a re
 
 ## Deferred
 
-- Benchmark and timing cases, manual GitHub Actions only (`.kiro/steering/benchmarks.md`), written as skipped tests: swap and rollback under 1.0 ms, full cutover under 20 ms, otter version bump `O(1)` and under 0.1 ms, crash restart under 500 ms, write pause under 5 s for 1,000 rows, Zone 3 Pass 2 under 1 s, 100 and 500 parked writes. No `.github/workflows/` exists yet, so `benchmarks.yml` (manual `workflow_dispatch`) must be created on a CI branch through a pull request.
+- Benchmark and timing cases, manual GitHub Actions only (`.kiro/steering/benchmarks.md`), written as skipped tests: swap and rollback under 1.0 ms, full cutover under 20 ms, otter version bump `O(1)` and under 0.1 ms, crash restart under 500 ms, write pause under 5 s for 1,000 rows, Zone 3 Pass 2 under 1 s, 100 and 500 parked writes. `/.github/workflows/` now exists (`benchmarks.yml`, `build-release.yml`, `ci.yml`), but `benchmarks.yml` (manual `workflow_dispatch`) does not yet include these cases; add them on a CI branch through a pull request.
 - Live Litestream replication and `litestream restore` against a real S3 or R2 bucket, and the V2-M5 entrypoint that runs the boot restore.
 - Live `ssh` and `rsync` runs against a real host.
 - Live Postgres restore (`pg_dump`, `pg_restore`) when `TEST_POSTGRES_URI` is unset.

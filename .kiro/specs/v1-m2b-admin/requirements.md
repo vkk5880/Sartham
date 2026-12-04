@@ -21,7 +21,7 @@ Reconciliations with workspace rules and user decisions (these override the plan
 - Files and folders follow `/directory-blueprint.md`. A Task that needs a path outside the blueprint stops and asks the user.
 - A conflict between the plan and the workspace rules, the locked files or the real repository state is never resolved silently. The implementer stops and asks, or records the item under `## Open Questions for the User`.
 
-Prerequisites: the V1-M1 batch gate and the V1-M2A batch gate pass on `main` before this milestone is signed off. At the time of writing, V1-M2A has no code on `main` (no `/apps/cms/src/components/ui/`, no `/apps/cms/eslint.config.mjs`). Tasks may still be written in parallel against the M2A contracts in `/docs/plans/milestone-v1-m2a-base/OUTPUTS.md`.
+Prerequisites: the V1-M1 batch gate and the V1-M2A batch gate pass on `main` before this milestone is signed off. V1-M2A is now merged on `main` and tagged `v1.0.0-m2a-passed`. The spec was originally written in parallel against the M2A contracts in `/docs/plans/milestone-v1-m2a-base/OUTPUTS.md`.
 
 ## Glossary
 

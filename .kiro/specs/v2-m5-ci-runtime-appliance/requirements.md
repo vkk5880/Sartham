@@ -16,7 +16,7 @@ Out of scope (anti-scope):
 - V2-M4: the Go supervisor, `POST /internal/deploy` route, dual-pool swapper, `WriteHoldBarrier`, rollback watchdog and the `litestream.yml` design. V2-M5 only consumes them. One exception: `deploy/litestream.yml` carries a wrong database path (`${CMS_DATA_DIR}/data/cms.db`, the app uses `${CMS_DATA_DIR}/cms.db`). A single-line fix task (`wt/fix-litestream-db-path`) corrects it and nothing else in V2-M4 changes.
 - V2-M6: `apps/analytics` internals (DuckDB reader/writer/server, `parquet_sink.go`). V2-M5 only builds the binary (optional target) and mounts the telemetry directory read-only.
 - V2-M1: the QuickJS sandbox, `mycms build` and the `packages/cli` scaffold. `./cms` is not `mycms`.
-- Creating, editing or pushing anything under `.github/workflows/`. CI templates live only in `/deploy/github-workflows/`.
+- Creating, editing or pushing anything under `.github/workflows/` as part of this milestone. CI templates were authored in `/deploy/github-workflows/`. (Later work added manual-only live copies under `/.github/workflows/`.)
 - Any benchmark run. Image size, cold boot, cutover timing and L1 latency claims are skipped cases (see tasks.md "Deferred").
 - Editing `/docs`, the root `/OUTPUTS.md`, any locked file (`package.json`, lockfiles, `tsconfig*`, vitest configs, `go.mod`, `go.sum`), or installing any dependency.
 - Running a real container (`docker run`), a real GitHub Actions run, a real S3/R2 bucket or a real host. Only `docker build` is allowed, and only at the gate.
@@ -77,7 +77,7 @@ Out of scope (anti-scope):
 3. THE `build-release.yml` template SHALL run on `push` to `main` with `paths-ignore` for docs, on `workflow_dispatch` with a `migrationMode` choice input (`none`, `expand_safe`, `exclusive_lock`) and an optional `revision` input, run the license and pin checks, build the CMS, run `scripts/package-standalone.ts`, upload `rev_{N}.tar.gz`, and call `POST <GATEWAY_DEPLOY_URL>/internal/deploy` with the unchanged `release.json` bytes (`--data-binary`) and `X-Gateway-HMAC`.
 4. THE templates SHALL use `concurrency` with `cancel-in-progress: false` for the release job, pin every action to an exact version tag, set least-privilege `permissions`, and contain no plaintext secret and no secret on a command line.
 5. THE file `deploy/README.md` SHALL explain how to copy the templates into `.github/workflows/`, list the secrets and variables, and state that `/internal/deploy` listens on the gateway loopback address so `GATEWAY_DEPLOY_URL` must reach it through a private route.
-6. THE task SHALL create no file under `.github/workflows/`, and `deploy/tests/workflows.test.ts` SHALL assert that the directory does not exist.
+6. THE task SHALL create no file under `.github/workflows/`. (Superseded after this spec: `/.github/workflows/` now exists with manual-only copies, and `deploy/tests/workflows.test.ts` asserts those copies equal the templates apart from the removed automatic triggers.)
 
 ### Requirement 5: Zero-build runtime image and entrypoint (6.11.1)
 

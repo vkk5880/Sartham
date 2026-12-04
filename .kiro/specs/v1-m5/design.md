@@ -544,7 +544,7 @@ For any generated URL, `NewSafeHTTPClient`'s transport refuses it if it contains
 | Item | Plan text | Used here |
 | --- | --- | --- |
 | `go` (toolchain and `go.mod` directive) | `1.24.2` (README: `1.24+`) | `1.27.4` |
-| `github.com/go-chi/chi/v5` | `v5.2.1` | *(not present in `go.mod`; see note below)* |
+| `github.com/go-chi/chi/v5` | `v5.2.1` | `v5.5.0` (present in `/apps/gateway/go.mod`; see note below) |
 | `github.com/maypok86/otter/v2` | `v2.4.0` | `v2.4.0` (unchanged) |
 | `github.com/caddyserver/certmagic` | unpinned in plan text | `v0.25.6` |
 | `github.com/golang-jwt/jwt/v5` | unpinned in plan text | `v5.3.1` |
@@ -557,10 +557,10 @@ For any generated URL, `NewSafeHTTPClient`'s transport refuses it if it contains
 | `github.com/prometheus/client_golang` | unpinned in plan text | `v1.25.0` |
 | `payload`/`@payloadcms/*` (JWT key derivation parity target in 5.3.2) | `3.94.0` | `3.94.2` |
 
-**Note on `chi/v5`.** The plan's `README.md` and `OUTPUTS.md` headers name `github.com/go-chi/chi/v5` `v5.2.1` as the router, but the locked `/apps/gateway/go.mod` (already in the repo at the target versions per D6) does not list `chi` as a dependency at all. This is a contract difference between the plan text and the locked manifest, not a version the main session may silently resolve by editing `go.mod` (locked file, `locked-files.md`). It is recorded here per Requirement 2.10 and must be confirmed with the user before task 5.1.4 (which creates the router in `main.go`) starts: either `go.mod` needs `chi/v5` added by the master agent under `version-overrides.md`'s permission, or `5.1.4` routes with the standard-library `net/http` `ServeMux` instead of `chi`. This is folded into the Open Questions below as a new item.
+**Note on `chi/v5`.** The plan's `README.md` and `OUTPUTS.md` headers name `github.com/go-chi/chi/v5` `v5.2.1` as the router. `/apps/gateway/go.mod` lists `github.com/go-chi/chi/v5 v5.5.0` (the `version-overrides.md` target) and `go.sum` holds its hashes, so the router in `main.go` and `internal/gateway` uses `chi`. The earlier statement that `go.mod` had no `chi` entry is superseded. Open Question 6 is resolved.
 
 All other version substitutions above follow `version-overrides.md` directly; `go.mod`/`go.sum` already pin them and are check-only for every task in this spec (D6).
 
 ## Additional Open Question
 
-6. **Missing `chi/v5` dependency.** The plan's architecture standard and task 5.1.4 call for `github.com/go-chi/chi/v5`, but the locked `/apps/gateway/go.mod` has no `chi` entry. Should the master agent add `chi/v5` `v5.5.0` to the locked `go.mod`/`go.sum` (permitted under `version-overrides.md` for version-driven changes), or should task 5.1.4 build the router on the standard library `net/http.ServeMux` instead, with this design's Contracts section treating that as the resolved routing mechanism? This spec proceeds on the assumption that the master agent will add `chi/v5` when task 5.1.4 is scheduled, since every other plan reference assumes a chi-style router; implementers should stop and confirm before writing route-registration code if the dependency is still absent.
+6. **`chi/v5` dependency (resolved).** `/apps/gateway/go.mod` holds `github.com/go-chi/chi/v5 v5.5.0` and the router uses `chi`. No `net/http.ServeMux` fallback is needed.

@@ -93,7 +93,7 @@ Run on `main` with Node 24.22.1 (`npm_config_verify_deps_before_run=false`, dire
 
 ## Deferred
 
-- Benchmark cases, manual GitHub Actions run only (`.kiro/steering/benchmarks.md`): peak RSS under 250 MB across 5,000 and 50,000 posts (6.4.2, 6.4.4). They are skipped tests gated on `RUN_BENCHMARKS`. No `.github/workflows/` exists yet, so `benchmarks.yml` (manual `workflow_dispatch`) must be created on a CI branch through a pull request.
+- Benchmark cases, manual GitHub Actions run only (`.kiro/steering/benchmarks.md`): peak RSS under 250 MB across 5,000 and 50,000 posts (6.4.2, 6.4.4). They are skipped tests gated on `RUN_BENCHMARKS`. `/.github/workflows/` now exists (`benchmarks.yml`, `build-release.yml`, `ci.yml`), but `benchmarks.yml` does not yet include these cases; add them on a CI branch through a pull request.
 - Rich media nodes in imported Lexical (uploaded images inside the body). V2-M3 links media and sets `featuredImage`. Inline `upload` nodes need the Lexical upload feature configuration.
 - WordPress users, comments, menus and widgets are not imported.
 - `quiesce.ts` (V1-M1): after a Local API `payload.update` the active-writer count can stay at 1. Tests do not assert 0 afterwards.
