@@ -53,7 +53,7 @@ test('ci.yml content', () => {
 
 test('ci.yml structure', { skip: yqSkip }, () => {
   const wf = parse(ciPath);
-  assert.deepEqual(Object.keys(wf.jobs).sort(), ['go-tests', 'verify']);
+  assert.deepEqual(Object.keys(wf.jobs).sort(), ['e2e', 'go-tests', 'verify']);
   assert.ok('push' in wf.on && 'pull_request' in wf.on);
   assert.equal(wf.permissions?.contents, 'read');
 });

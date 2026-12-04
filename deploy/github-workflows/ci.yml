@@ -48,3 +48,47 @@ jobs:
       - name: Analytics tests
         working-directory: apps/analytics
         run: go test -race -count=1 ./...
+
+  e2e:
+    # Playwright specs for the V1 Checkpoint 2C and 2D gates. Each spec starts its own standalone server.
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: pnpm/action-setup@v6.1.1
+        with:
+          version: 12.25.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24.22.1
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Install Chromium
+        run: pnpm --filter cms exec playwright install --with-deps chromium
+      - name: Build CMS
+        env:
+          PAYLOAD_SECRET: build-only-secret-0123456789abcdef
+          DB_DRIVER: sqlite
+        run: |
+          CMS_DATA_DIR="$(mktemp -d)"
+          export CMS_DATA_DIR
+          pnpm --filter cms build
+      - name: Checkpoint 2C specs
+        env:
+          PLAYWRIGHT_SKIP_WEBSERVER: '1'
+        run: pnpm --filter cms exec playwright test tests/theme_customizer.spec.ts tests/islands_and_liveslots.spec.ts tests/puck_builder.spec.ts tests/frontend_admin_dock.spec.ts tests/runtime_csp_headers.spec.ts tests/runtime_import_map.spec.ts
+      - name: Checkpoint 2D specs
+        if: ${{ !cancelled() }}
+        env:
+          PLAYWRIGHT_SKIP_WEBSERVER: '1'
+        run: pnpm --filter cms exec playwright test tests/theme_chrome.spec.ts tests/theme_editorial_templates.spec.ts tests/inline_visual_editor.spec.ts tests/cache_pure_ssr_matrix.spec.ts
+      - name: Upload Playwright report
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: playwright-report
+          path: |
+            apps/cms/playwright-report/
+            apps/cms/test-results/
+          retention-days: 7
