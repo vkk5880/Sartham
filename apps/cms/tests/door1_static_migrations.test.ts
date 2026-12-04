@@ -152,7 +152,7 @@ describe.skipIf(!hasTestPostgres)('Door 1 migrations on PostgreSQL (TEST_POSTGRE
   it('creates the composite unique indexes and enforces them with SQLSTATE 23505', async () => {
     await runMigrations({ driver: 'postgres', schema: pg.schema });
     expect(await listPostgresUniqueIndexColumns(pg.admin, pg.schema, 'custom_entries')).toContain('schema_slug,slug');
-    expect(await listPostgresUniqueIndexColumns(pg.admin, pg.schema, 'custom_entry_unique_keys')).toContain('schema_slug,field_name,value_hash');
+    expect(await listPostgresUniqueIndexColumns(pg.admin, pg.schema, 'custom_entry_unique_keys')).toContain('schema_slug,locale,field_name,value_hash');
     expect(await listPostgresUniqueIndexColumns(pg.admin, pg.schema, 'plugin_records')).toContain('plugin_id,namespace,record_key');
     expect(await listPostgresUniqueIndexColumns(pg.admin, pg.schema, 'custom_schemas')).toContain('slug');
 

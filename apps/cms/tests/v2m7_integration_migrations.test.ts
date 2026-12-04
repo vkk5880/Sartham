@@ -214,7 +214,7 @@ describe('V2-M7 migrations on SQLite (real database)', () => {
     expect(byName.visibility_hidden_nav_groups).toMatchObject({ type: 'text', notnull: 0 });
     expect(byName.visibility_discourage_search_engines).toMatchObject({ type: 'integer' });
     expect(String(byName.visibility_discourage_search_engines!.dflt).toLowerCase()).toMatch(/false|0/);
-    expect((await exec('SELECT visibility_hidden_nav_groups AS g, site_name AS n FROM site_settings'))[0]).toMatchObject({ g: null, n: 'keep me' });
+    expect((await exec('SELECT visibility_hidden_nav_groups AS g, site_name AS n FROM site_settings'))[0]).toMatchObject({ g: '[]', n: 'keep me' });
 
     expect((await rollbackLastMigration({ migrations: upTo })).rolledBack).toEqual([sqliteNames[visibilitySqliteIdx]]);
     expect(await cols('site_settings')).toEqual(before);
@@ -335,10 +335,7 @@ describe('V2-M7 migrated schema matches the schema Payload derives from the conf
   const defaultOf = (rows: Array<{ name: string; dflt: string | null }>, column: string) => rows.find((c) => c.name === column)?.dflt ?? null;
   const normalizeDefault = (v: string | null) => (v === null ? null : v.replace(/['"]/g, '').toLowerCase());
 
-  // MISMATCH (reported): the config declares `defaultValue: []` for the three hidden* json lists and the
-  // pushed schema carries DEFAULT '[]', but migration 20261204_100000/100001 adds the columns with no default.
-  // Existing rows read NULL (the normalizer maps that to []), so behavior is the same; the SQL differs.
-  it.fails('gives the three hidden* list columns the same default as the config-derived schema', async () => {
+  it('gives the three hidden* list columns the same default as the config-derived schema', async () => {
     await runMigrations();
     const client = createClient({ url: `file:${path.join(dir, 'cms.db')}` });
     try {

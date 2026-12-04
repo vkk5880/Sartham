@@ -5,9 +5,9 @@ import { MigrateUpArgs, MigrateDownArgs, sql } from '@payloadcms/db-sqlite'
  * Hand-written: no .json snapshot. Each ADD COLUMN is guarded so a database that already has the column is left alone.
  */
 const COLUMNS = [
-  ['visibility_hidden_nav_groups', 'text'],
-  ['visibility_hidden_nav_items', 'text'],
-  ['visibility_hidden_dashboard_cards', 'text'],
+  ['visibility_hidden_nav_groups', "text DEFAULT '[]'"],
+  ['visibility_hidden_nav_items', "text DEFAULT '[]'"],
+  ['visibility_hidden_dashboard_cards', "text DEFAULT '[]'"],
   ['visibility_discourage_search_engines', 'integer DEFAULT false'],
 ] as const
 
