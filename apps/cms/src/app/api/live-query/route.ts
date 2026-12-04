@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { getPayload } from 'payload';
 import config from '@/payload.config';
+import { qualifyTableName } from '@/lib/schemas/ddl';
+import { executeRawSql, getActivePostgresSchema, getActiveSqlDialect } from '@/lib/schemas/migrationRunner';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,6 +22,27 @@ const FORBIDDEN_ARG_ESCAPES_RE = /%(?:2E|2F|5C)/;
 const AUTH_ALLOWLIST: Readonly<Record<string, readonly string[]>> = {
   users: ['name', 'roles', 'adminSkin'],
 };
+
+const CART_BADGE_KEYS: ReadonlySet<string> = new Set(['cart:badge:auth', 'custom:cart_badge']);
+/** Door 1 table engine form first, then the legacy table the Go built-in reads. */
+const CART_TABLES = ['ext_cart_items', 'cart_items'] as const;
+
+/** Sum of the caller's own cart quantities. Read-only, bound user id, `0` on any miss or error. */
+async function readCartBadge(payload: Awaited<ReturnType<typeof getPayload>>, userId: number | string): Promise<number> {
+  const dialect = getActiveSqlDialect(payload);
+  const schemaName = dialect === 'postgres' ? getActivePostgresSchema(payload) : undefined;
+  for (const name of CART_TABLES) {
+    try {
+      const table = qualifyTableName(name, dialect, schemaName);
+      const res = await executeRawSql(payload, `SELECT COALESCE(SUM("quantity"), 0) AS "total" FROM ${table} WHERE "user_id" = ?`, [userId]);
+      const total = Number(res.rows[0]?.total ?? 0);
+      return Number.isFinite(total) && total > 0 ? Math.trunc(total) : 0;
+    } catch {
+      // Missing table or column: try the next source.
+    }
+  }
+  return 0;
+}
 
 type Parsed = { kind: 'standard'; key: string; collection: string; field: string; id: string } | { kind: 'custom'; key: string };
 
@@ -62,11 +85,16 @@ export async function GET(request: Request): Promise<NextResponse> {
   if (rawKeys.length < 1 || rawKeys.length > MAX_KEYS) return json(400, { error: 'Invalid keys.' });
 
   const fields = new Set<string>();
+  const cartKeys: string[] = [];
   const wanted: Array<{ key: string; field: string }> = [];
   for (const rawKey of rawKeys) {
     const p = parseKey(rawKey);
     if (!p) return json(400, { error: 'Invalid keys.' });
-    if (p.kind === 'custom') continue; // No registered authenticated custom slots yet: omitted.
+    if (CART_BADGE_KEYS.has(p.key)) {
+      cartKeys.push(p.key);
+      continue;
+    }
+    if (p.kind === 'custom') continue; // Other custom slots are not served here: omitted.
     if (p.id !== 'auth' || !AUTH_ALLOWLIST[p.collection]?.includes(p.field)) {
       return json(403, { error: 'Forbidden key.' });
     }
@@ -75,6 +103,10 @@ export async function GET(request: Request): Promise<NextResponse> {
   }
 
   const values: Record<string, unknown> = {};
+  if (cartKeys.length > 0) {
+    const badge = await readCartBadge(payload, user.id);
+    for (const key of cartKeys) values[key] = badge;
+  }
   if (wanted.length === 0 || user.collection !== 'users') return json(200, { values });
 
   try {

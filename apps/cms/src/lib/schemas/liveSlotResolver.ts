@@ -17,6 +17,29 @@ export const MAX_LIVE_SLOT_KEY_LENGTH = 256;
 const NUMERIC_ID = /^[1-9]\d{0,14}$/;
 const JSON_TYPES = new Set(['richText', 'checkboxGroup', 'tags', 'array', 'json']);
 
+const COMMERCE_SCHEMA_SLUG = 'products';
+const COMMERCE_ARGS_RE = /^(?:[A-Za-z0-9._~-]|%[0-9A-F]{2}){1,128}$/;
+const COMMERCE_FORBIDDEN_ESCAPES_RE = /%(?:2E|2F|5C)/;
+const COMMERCE_FIELDS: Readonly<Record<string, string>> = { commerce_price: 'price', commerce_stock: 'stock' };
+
+export interface ParsedCommerceLiveSlotKey {
+  key: string;
+  field: 'price' | 'stock';
+  arg: string;
+}
+
+/** `custom:commerce_price:<arg>` and `custom:commerce_stock:<arg>` (S3). Anything else is null. */
+export function parseCommerceLiveSlotKey(key: unknown): ParsedCommerceLiveSlotKey | null {
+  if (typeof key !== 'string' || key.length === 0 || key.length > MAX_LIVE_SLOT_KEY_LENGTH) return null;
+  const parts = key.split(':');
+  if (parts.length !== 3 || parts[0] !== 'custom') return null;
+  const field = COMMERCE_FIELDS[parts[1] ?? ''];
+  const arg = parts[2] ?? '';
+  if (!field || !Object.prototype.hasOwnProperty.call(COMMERCE_FIELDS, parts[1] ?? '')) return null;
+  if (!COMMERCE_ARGS_RE.test(arg) || arg.includes('..') || COMMERCE_FORBIDDEN_ESCAPES_RE.test(arg)) return null;
+  return { key, field: field as 'price' | 'stock', arg };
+}
+
 export interface ParsedCustomEntryLiveSlotKey {
   key: string;
   table: string;
@@ -76,9 +99,10 @@ function placeholders(n: number): string {
 /** Batch resolution. Unknown, private or unpublished keys are simply absent from the result. */
 export async function resolveCustomEntryLiveSlots(payload: Payload, keys: readonly string[]): Promise<Record<string, unknown>> {
   const parsed = keys.map(parseCustomEntryLiveSlotKey).filter((k): k is ParsedCustomEntryLiveSlotKey => k !== null);
+  const commerce = keys.map(parseCommerceLiveSlotKey).filter((k): k is ParsedCommerceLiveSlotKey => k !== null);
   const values: Record<string, unknown> = {};
-  if (parsed.length === 0) return values;
-  const slugs = [...new Set(parsed.map((p) => p.schemaSlug))];
+  if (parsed.length === 0 && commerce.length === 0) return values;
+  const slugs = [...new Set([...parsed.map((p) => p.schemaSlug), ...(commerce.length > 0 ? [COMMERCE_SCHEMA_SLUG] : [])])];
   const found = await payload.find({
     collection: CUSTOM_SCHEMAS_SLUG as never,
     where: { and: [{ slug: { in: slugs } }, { status: { equals: 'published' } }] },
@@ -145,5 +169,62 @@ export async function resolveCustomEntryLiveSlots(payload: Payload, keys: readon
       // A failing read leaks nothing; the slots stay empty.
     }
   }
+  if (commerce.length > 0) await resolveCommerceKeys(payload, dialect, schemas.get(COMMERCE_SCHEMA_SLUG), commerce, values);
   return values;
+}
+
+/**
+ * Built-in `custom:commerce_*` resolver over the `products` schema. Same gates as the generic path
+ * (published, public read, `liveSlotPublic` field, published entry) plus `catalog_status = 'active'`
+ * when the schema has that field. The lookup matches `sku`, id or slug; `sku` is never returned.
+ */
+async function resolveCommerceKeys(
+  payload: Payload,
+  dialect: 'sqlite' | 'postgres',
+  schema: SchemaRow | undefined,
+  keys: readonly ParsedCommerceLiveSlotKey[],
+  values: Record<string, unknown>,
+): Promise<void> {
+  if (!schema) return;
+  const hasSku = schema.fields.some((f) => f.name === 'sku');
+  const hasStatus = schema.fields.some((f) => f.name === 'catalog_status');
+  for (const k of keys) {
+    const field = schema.fields.find((f) => f.name === k.field);
+    if (!field || field.liveSlotPublic !== true) continue;
+    try {
+      const numeric = NUMERIC_ID.test(k.arg);
+      const idClause = numeric ? '"id" = ? OR ' : '';
+      const idParams = numeric ? [Number(k.arg)] : [];
+      let rows: Array<Record<string, unknown>>;
+      if (schema.storageEngine === 'table') {
+        const table = qualifyTableName(getDynamicTableName(schema.slug), dialect, getActivePostgresSchema(payload));
+        const skuClause = hasSku ? '"sku" = ? OR ' : '';
+        const res = await executeRawSql(
+          payload,
+          `SELECT "id", "slug", ${hasSku ? '"sku", ' : ''}${quoteSqlIdentifier(k.field)} FROM ${table} WHERE "status" = 'published'${hasStatus ? ' AND "catalog_status" = \'active\'' : ''} AND (${skuClause}${idClause}"slug" = ?) LIMIT 20`,
+          [...(hasSku ? [k.arg] : []), ...idParams, k.arg],
+        );
+        rows = res.rows;
+      } else {
+        const skuClause = hasSku ? (dialect === 'postgres' ? '"data"->>\'sku\' = ? OR ' : "json_extract(\"data\", '$.sku') = ? OR ") : '';
+        const res = await executeRawSql(
+          payload,
+          `SELECT "id", "slug", "data" FROM "custom_entries" WHERE "schema_slug" = ? AND "status" = 'published' AND (${skuClause}${idClause}"slug" = ?) LIMIT 20`,
+          [schema.slug, ...(hasSku ? [k.arg] : []), ...idParams, k.arg],
+        );
+        rows = res.rows
+          .map((r): Record<string, unknown> => {
+            const data = typeof r.data === 'string' ? (JSON.parse(r.data) as Record<string, unknown>) : ((r.data ?? {}) as Record<string, unknown>);
+            return { ...data, id: r.id, slug: r.slug };
+          })
+          .filter((r) => !hasStatus || r.catalog_status === 'active');
+      }
+      const row = (hasSku ? rows.find((r) => r.sku === k.arg) : undefined) ?? rows.find((r) => String(r.id) === k.arg) ?? rows.find((r) => r.slug === k.arg);
+      if (!row) continue;
+      const value = schema.storageEngine === 'table' ? decode(dialect, field.type, row[k.field], field.hasMany) : row[k.field];
+      if (value !== undefined && value !== null) values[k.key] = value;
+    } catch {
+      // A failing read leaks nothing; the slot stays empty.
+    }
+  }
 }
