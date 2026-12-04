@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // Defaults and bounds.
@@ -68,6 +69,12 @@ type GatewayConfig struct {
 
 	ValkeyURL   string
 	R2PublicURL string
+
+	// PublicServerURL is forwarded to workers as NEXT_PUBLIC_SERVER_URL.
+	PublicServerURL string
+
+	// WorkerReadyTimeout overrides the worker health gate timeout (CMS_WORKER_READY_TIMEOUT, e.g. "90s"). 0 keeps the default.
+	WorkerReadyTimeout time.Duration
 
 	// Workers is 0 for "auto" (WorkersAuto) or an explicit count >= 1.
 	Workers      int
@@ -160,6 +167,14 @@ func LoadConfig(get Getenv) (GatewayConfig, error) {
 
 	c.ValkeyURL = strings.TrimSpace(get("VALKEY_URL"))
 	c.R2PublicURL = strings.TrimSpace(get("R2_PUBLIC_URL"))
+	c.PublicServerURL = strings.TrimSpace(get("NEXT_PUBLIC_SERVER_URL"))
+	if raw := strings.TrimSpace(get("CMS_WORKER_READY_TIMEOUT")); raw != "" {
+		d, derr := time.ParseDuration(raw)
+		if derr != nil || d <= 0 {
+			return c, errors.New("config: CMS_WORKER_READY_TIMEOUT must be a positive duration such as 90s")
+		}
+		c.WorkerReadyTimeout = d
+	}
 
 	if raw := strings.TrimSpace(get("CMS_WORKERS")); raw != "" && !strings.EqualFold(raw, "auto") {
 		n, perr := strconv.Atoi(raw)

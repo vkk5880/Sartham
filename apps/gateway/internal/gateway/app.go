@@ -435,13 +435,14 @@ func (a *App) buildSupervisor() error {
 	}
 	env := []string{"CMS_DATA_DIR=" + cfg.DataDir, "DB_DRIVER=" + cfg.DBDriver, "CMS_MODE=" + cfg.CMSMode}
 	for k, v := range map[string]string{"DATABASE_URL": cfg.DatabaseURL, "PAYLOAD_SECRET": cfg.PayloadSecret, "INTERNAL_HMAC_SECRET": cfg.InternalHMACSecret,
-		"GATEWAY_HMAC_SECRET": cfg.GatewayHMACSecret, "VALKEY_URL": cfg.ValkeyURL, "R2_PUBLIC_URL": cfg.R2PublicURL} {
+		"GATEWAY_HMAC_SECRET": cfg.GatewayHMACSecret, "VALKEY_URL": cfg.ValkeyURL, "R2_PUBLIC_URL": cfg.R2PublicURL,
+		"NEXT_PUBLIC_SERVER_URL": cfg.PublicServerURL} {
 		if v != "" {
 			env = append(env, k+"="+v)
 		}
 	}
 	a.pm = supervisor.NewPoolManager(supervisor.PoolManagerConfig{
-		Budget: budget, DiskDirs: []string{cfg.DataDir}, WorkerEnv: env, HeapLimitMb: settings.WorkerMemoryLimitMb,
+		Budget: budget, DiskDirs: []string{cfg.DataDir}, WorkerEnv: env, ReadyTimeout: cfg.WorkerReadyTimeout, HeapLimitMb: settings.WorkerMemoryLimitMb,
 		InternalHMACSecret: cfg.InternalHMACSecret, Runner: runner, GatewayInternalURL: "http://" + cfg.InternalAddr,
 		OnWorkerCrash: func(int, error) {
 			if a.sup != nil {

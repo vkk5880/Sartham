@@ -33,7 +33,7 @@ var (
 // Pool timing defaults.
 const (
 	DefaultBasePort       = 3010
-	DefaultReadyTimeout   = 30 * time.Second
+	DefaultReadyTimeout   = 90 * time.Second
 	DefaultBackoffInitial = 100 * time.Millisecond
 	DefaultBackoffMax     = 5 * time.Second
 	DefaultHealthyReset   = 10 * time.Second
