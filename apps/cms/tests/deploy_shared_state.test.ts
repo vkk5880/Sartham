@@ -94,7 +94,7 @@ describe('SharedRevisionQueue', () => {
     expect(q1.getSnapshot()).toMatchObject({ pendingRevision: 3, coalescedCount: 1 });
     releases[0]();
     await vi.waitFor(() => expect(runBuild).toHaveBeenCalledTimes(2));
-    expect(runBuild.mock.calls[1][0]).toMatchObject({ revision: 3 });
+    expect((runBuild.mock.calls[1] as unknown[] | undefined)?.[0]).toMatchObject({ revision: 3 });
     releases[1]();
     await q1.waitForIdle();
   });

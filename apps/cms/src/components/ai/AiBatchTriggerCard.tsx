@@ -24,20 +24,25 @@ export function AiBatchTriggerCard({ endpoint = AI_BATCH_ENDPOINT }: { endpoint?
   const [busy, setBusy] = React.useState(false);
   const [message, setMessage] = React.useState<string | null>(null);
 
-  const refresh = React.useCallback(async () => {
-    try {
-      const res = await fetch(endpoint, { credentials: 'same-origin', cache: 'no-store' });
-      if (!res.ok) return;
-      const data = (await res.json()) as { jobs?: AiBatchJobRow[] };
-      setJobs(Array.isArray(data.jobs) ? data.jobs : []);
-    } catch {
-      /* list is best effort */
-    }
-  }, [endpoint]);
+  const [reloadKey, setReloadKey] = React.useState(0);
+  const refresh = React.useCallback(() => setReloadKey((k) => k + 1), []);
 
   React.useEffect(() => {
-    void refresh();
-  }, [refresh]);
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await fetch(endpoint, { credentials: 'same-origin', cache: 'no-store' });
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as { jobs?: AiBatchJobRow[] };
+        if (!cancelled) setJobs(Array.isArray(data.jobs) ? data.jobs : []);
+      } catch {
+        /* list is best effort */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [endpoint, reloadKey]);
 
   const run = async () => {
     setMessage(null);

@@ -30,6 +30,7 @@ import { getDatabaseAdapter, runDatabasePreflight } from '@/db';
 import { createMcpPlugin } from '@/lib/ai/mcpPlugin';
 import { bootTrustedPlugins } from '@/lib/plugins/bootPlugins';
 import { registerAiBatchJobHandler } from '@/mastra/aiBatchJob';
+import { startAiBatchWorker } from '@/mastra/aiBatchWorker';
 import { wireBackupScheduleOnInit } from '@/lib/backups/scheduleStore';
 import { AISettings } from '@/globals/AISettings';
 import { SiteSettings } from '@/globals/SiteSettings';
@@ -108,6 +109,8 @@ export function getBasePayloadConfig(): Pick<Config, 'db' | 'defaultDepth' | 'ed
         await wireBackupScheduleOnInit(payload);
         // V2-M1: load enabled trusted plugins. Never throws.
         await bootTrustedPlugins(payload);
+        // V2-M2: claim and run queued 'ai_batch' jobs (single unref'd timer per process).
+        startAiBatchWorker(payload);
       }
     },
     secret: resolvePayloadSecret(),

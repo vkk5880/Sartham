@@ -188,7 +188,7 @@
 │   │   │   │   ├── cache/                   # purge.ts (signed v1 HMAC gateway purge client) & frontendMemoryCache.ts (worker SWR global/menu cache)
 │   │   │   │   ├── jobs/{runner,lease}.ts   # Fenced job runner & SQLite/Postgres lease fencing
 │   │   │   │   ├── admin/                   # requireAdminRole, renderAdminCustomView, guardCustomAdminView, capabilities, navConfig, editorLinks, duplicateSlugHook, telemetryClient, pluginRpcBridge, pluginSandboxDoc
-│   │   │   │   ├── deploy/                  # coalescingQueue.ts (Scenario 7 single-active-build revision queue) & revisionQueue.ts (process-wide queue + webhook build adapter)
+│   │   │   │   ├── deploy/                  # coalescingQueue.ts (Scenario 7 single-active-build revision queue) , revisionQueue.ts (shared-state queue + webhook build adapter) & sharedState.ts (file-backed nonce store + cross-worker build lease)
 │   │   │   │   ├── plugins/                 # consentGate.ts, trustedLoader.ts, dryRun.ts, paths.ts (2-runtime dispatcher & dry-run isolate) & bootPlugins.ts (boot-time trusted plugin loader)
 │   │   │   │   ├── redirects/
 │   │   │   │   │   ├── normalizePath.ts     # Dependency-free redirect `from` path normalizer
@@ -230,6 +230,7 @@
 │   │   │   │   ├── index.ts                 # SSRF-guarded fetch, Mastra runtime factory & Jobs lease runner
 │   │   │   │   ├── llmClient.ts             # Real BYOK LLM invocation client with deterministic offline fallback
 │   │   │   │   ├── aiBatchJob.ts            # 'ai_batch' Jobs handler running the Mastra workflows
+│   │   │   │   ├── aiBatchWorker.ts         # Single-timer claimer that runs queued 'ai_batch' jobs through the leased runner
 │   │   │   │   ├── mastra.test.ts           # Autonomous DAG, quiesce checkpoint & approval staging unit suite
 │   │   │   │   └── workflows/               # wpLexicalCleaner.ts, seoNewsroom.ts, aiLiveDesigner.ts
 │   │   │   ├── hooks/                       # purgeGateway.ts (HMAC O(1) version bump), duplicateSlug.ts & pluginDispatch.ts (plugin afterChange/afterDelete dispatch)
