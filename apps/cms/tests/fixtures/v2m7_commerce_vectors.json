@@ -1,0 +1,320 @@
+{
+  "_comment": "Shared V2-M7 commerce parity vectors, read by apps/cms/tests/v2m7_integration_commerce.test.ts (real Payload harness on a temp SQLite DB) and apps/gateway/internal/hydrator/v2m7_parity_test.go (temp SQLite DB). Keys: schemas[] = Door 1 schema definitions (slug, storageEngine \"table\"|\"jsonb\"|\"both\" where \"both\" means the products schema is seeded once per engine under test, rbacRules, fields) with entries[] {id, slug, status, data}; entries ids are forced to the given numeric id in both runtimes. users[] {id, name, email}. cart.cart_items[] and cart.ext_cart_items[] {user_id, quantity}. cases[] = {key, caller: \"anonymous\"|\"<userId>\", engine: \"table\"|\"jsonb\"|\"any\", expected: <JSON number> | \"absent\"}; engine says which storage engine of the products schema is active when the key is resolved (\"any\" for schemas not dependent on it). \"absent\" means the key is not in the result at all (not null, not 0). cartCases[] = {key, caller, tables: \"cart_items\"|\"both\" (which cart tables exist), expected: <integer> | \"absent\"}; Node answers cart keys via /api/live-query (401 for anonymous, which counts as absent) and Go via the cart_badge resolver. wrapperKeys[] = {component, props, key}: the canonical slot key each real wrapper component must mount; each key must be served by a case or cartCase. unavailableWrappers[] = {component, props} render data-unavailable.",
+  "schemas": [
+    {
+      "slug": "products",
+      "label": "Products",
+      "storageEngine": "both",
+      "rbacRules": {
+        "read": "public",
+        "create": "editor",
+        "update": "editor",
+        "delete": "editor"
+      },
+      "fields": [
+        {
+          "name": "sku",
+          "type": "text",
+          "liveSlotPublic": false
+        },
+        {
+          "name": "price",
+          "type": "number",
+          "liveSlotPublic": true
+        },
+        {
+          "name": "stock",
+          "type": "number",
+          "liveSlotPublic": true
+        },
+        {
+          "name": "cost",
+          "type": "number",
+          "liveSlotPublic": false
+        },
+        {
+          "name": "catalog_status",
+          "type": "text",
+          "liveSlotPublic": false
+        }
+      ],
+      "entries": [
+        {
+          "id": 5,
+          "slug": "mug",
+          "status": "published",
+          "data": {
+            "sku": "MUG-1",
+            "price": 29.99,
+            "stock": 7,
+            "cost": 4,
+            "catalog_status": "active"
+          }
+        },
+        {
+          "id": 6,
+          "slug": "old-mug",
+          "status": "published",
+          "data": {
+            "sku": "MUG-OLD",
+            "price": 5,
+            "stock": 1,
+            "cost": 1,
+            "catalog_status": "archived"
+          }
+        },
+        {
+          "id": 7,
+          "slug": "draft-mug",
+          "status": "draft",
+          "data": {
+            "sku": "MUG-D",
+            "price": 9,
+            "stock": 2,
+            "cost": 1,
+            "catalog_status": "active"
+          }
+        }
+      ]
+    },
+    {
+      "slug": "inventory",
+      "label": "Inventory",
+      "storageEngine": "jsonb",
+      "rbacRules": {
+        "read": "public",
+        "create": "editor",
+        "update": "editor",
+        "delete": "editor"
+      },
+      "fields": [
+        {
+          "name": "stock",
+          "type": "number",
+          "liveSlotPublic": true
+        },
+        {
+          "name": "cost",
+          "type": "number",
+          "liveSlotPublic": false
+        }
+      ],
+      "entries": [
+        {
+          "id": 13,
+          "slug": "mug",
+          "status": "published",
+          "data": {
+            "stock": 12,
+            "cost": 3
+          }
+        },
+        {
+          "id": 14,
+          "slug": "draft-mug",
+          "status": "draft",
+          "data": {
+            "stock": 1,
+            "cost": 1
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "id": 1,
+      "name": "Alice",
+      "email": "alice@example.test"
+    },
+    {
+      "id": 2,
+      "name": "Bob",
+      "email": "bob@example.test"
+    },
+    {
+      "id": 3,
+      "name": "Carol",
+      "email": "carol@example.test"
+    }
+  ],
+  "cart": {
+    "cart_items": [
+      {
+        "user_id": 1,
+        "quantity": 2
+      },
+      {
+        "user_id": 1,
+        "quantity": 3
+      },
+      {
+        "user_id": 2,
+        "quantity": 40
+      }
+    ],
+    "ext_cart_items": [
+      {
+        "user_id": 1,
+        "quantity": 11
+      }
+    ]
+  },
+  "cases": [
+    {"key":"custom:commerce_price:MUG-1","caller":"anonymous","engine":"table","expected":29.99},
+    {"key":"custom:commerce_price:5","caller":"anonymous","engine":"table","expected":29.99},
+    {"key":"custom:commerce_price:mug","caller":"anonymous","engine":"table","expected":29.99},
+    {"key":"custom:commerce_stock:MUG-1","caller":"anonymous","engine":"table","expected":7},
+    {"key":"custom:commerce_stock:5","caller":"anonymous","engine":"table","expected":7},
+    {"key":"custom:commerce_stock:mug","caller":"anonymous","engine":"table","expected":7},
+    {"key":"custom:commerce_price:MUG-1","caller":"1","engine":"table","expected":29.99},
+    {"key":"custom:commerce_price:5","caller":"1","engine":"table","expected":29.99},
+    {"key":"custom:commerce_price:mug","caller":"1","engine":"table","expected":29.99},
+    {"key":"custom:commerce_stock:MUG-1","caller":"1","engine":"table","expected":7},
+    {"key":"custom:commerce_stock:5","caller":"1","engine":"table","expected":7},
+    {"key":"custom:commerce_stock:mug","caller":"1","engine":"table","expected":7},
+    {"key":"custom:commerce_price:MUG-OLD","caller":"anonymous","engine":"table","expected":"absent"},
+    {"key":"custom:commerce_price:old-mug","caller":"anonymous","engine":"table","expected":"absent"},
+    {"key":"custom:commerce_price:6","caller":"anonymous","engine":"table","expected":"absent"},
+    {"key":"custom:commerce_stock:MUG-D","caller":"anonymous","engine":"table","expected":"absent"},
+    {"key":"custom:commerce_stock:draft-mug","caller":"anonymous","engine":"table","expected":"absent"},
+    {"key":"custom:commerce_stock:7","caller":"anonymous","engine":"table","expected":"absent"},
+    {"key":"custom:commerce_price:missing","caller":"anonymous","engine":"table","expected":"absent"},
+    {"key":"custom:commerce_cost:MUG-1","caller":"anonymous","engine":"table","expected":"absent"},
+    {"key":"custom:commerce_sku:MUG-1","caller":"anonymous","engine":"table","expected":"absent"},
+    {"key":"custom:commerce_price:a..b","caller":"anonymous","engine":"table","expected":"absent"},
+    {"key":"custom:commerce_price:%2Fx","caller":"anonymous","engine":"table","expected":"absent"},
+    {"key":"custom:commerce_price","caller":"anonymous","engine":"table","expected":"absent"},
+    {"key":"custom:commerce_price:MUG-1","caller":"anonymous","engine":"jsonb","expected":29.99},
+    {"key":"custom:commerce_price:5","caller":"anonymous","engine":"jsonb","expected":29.99},
+    {"key":"custom:commerce_price:mug","caller":"anonymous","engine":"jsonb","expected":29.99},
+    {"key":"custom:commerce_stock:MUG-1","caller":"anonymous","engine":"jsonb","expected":7},
+    {"key":"custom:commerce_stock:5","caller":"anonymous","engine":"jsonb","expected":7},
+    {"key":"custom:commerce_stock:mug","caller":"anonymous","engine":"jsonb","expected":7},
+    {"key":"custom:commerce_price:MUG-1","caller":"1","engine":"jsonb","expected":29.99},
+    {"key":"custom:commerce_price:5","caller":"1","engine":"jsonb","expected":29.99},
+    {"key":"custom:commerce_price:mug","caller":"1","engine":"jsonb","expected":29.99},
+    {"key":"custom:commerce_stock:MUG-1","caller":"1","engine":"jsonb","expected":7},
+    {"key":"custom:commerce_stock:5","caller":"1","engine":"jsonb","expected":7},
+    {"key":"custom:commerce_stock:mug","caller":"1","engine":"jsonb","expected":7},
+    {"key":"custom:commerce_price:MUG-OLD","caller":"anonymous","engine":"jsonb","expected":"absent"},
+    {"key":"custom:commerce_price:old-mug","caller":"anonymous","engine":"jsonb","expected":"absent"},
+    {"key":"custom:commerce_price:6","caller":"anonymous","engine":"jsonb","expected":"absent"},
+    {"key":"custom:commerce_stock:MUG-D","caller":"anonymous","engine":"jsonb","expected":"absent"},
+    {"key":"custom:commerce_stock:draft-mug","caller":"anonymous","engine":"jsonb","expected":"absent"},
+    {"key":"custom:commerce_stock:7","caller":"anonymous","engine":"jsonb","expected":"absent"},
+    {"key":"custom:commerce_price:missing","caller":"anonymous","engine":"jsonb","expected":"absent"},
+    {"key":"custom:commerce_cost:MUG-1","caller":"anonymous","engine":"jsonb","expected":"absent"},
+    {"key":"custom:commerce_sku:MUG-1","caller":"anonymous","engine":"jsonb","expected":"absent"},
+    {"key":"custom:commerce_price:a..b","caller":"anonymous","engine":"jsonb","expected":"absent"},
+    {"key":"custom:commerce_price:%2Fx","caller":"anonymous","engine":"jsonb","expected":"absent"},
+    {"key":"custom:commerce_price","caller":"anonymous","engine":"jsonb","expected":"absent"},
+    {"key":"ext_products:price:mug","caller":"anonymous","engine":"table","expected":29.99},
+    {"key":"ext_products:stock:5","caller":"anonymous","engine":"table","expected":7},
+    {"key":"ext_products:cost:mug","caller":"anonymous","engine":"table","expected":"absent"},
+    {"key":"ext_products:sku:mug","caller":"anonymous","engine":"table","expected":"absent"},
+    {"key":"ext_products:price:draft-mug","caller":"anonymous","engine":"table","expected":"absent"},
+    {"key":"ext_products:price:7","caller":"anonymous","engine":"table","expected":"absent"},
+    {"key":"products:price:mug","caller":"anonymous","engine":"jsonb","expected":29.99},
+    {"key":"products:stock:5","caller":"anonymous","engine":"jsonb","expected":7},
+    {"key":"products:cost:mug","caller":"anonymous","engine":"jsonb","expected":"absent"},
+    {"key":"products:sku:mug","caller":"anonymous","engine":"jsonb","expected":"absent"},
+    {"key":"products:price:draft-mug","caller":"anonymous","engine":"jsonb","expected":"absent"},
+    {"key":"products:price:7","caller":"anonymous","engine":"jsonb","expected":"absent"},
+    {"key":"ext_products:price:mug","caller":"anonymous","engine":"jsonb","expected":"absent"},
+    {"key":"inventory:stock:mug","caller":"anonymous","engine":"any","expected":12},
+    {"key":"inventory:stock:13","caller":"anonymous","engine":"any","expected":12},
+    {"key":"inventory:cost:mug","caller":"anonymous","engine":"any","expected":"absent"},
+    {"key":"inventory:stock:draft-mug","caller":"anonymous","engine":"any","expected":"absent"}
+  ],
+  "cartCases": [
+    {"key":"custom:cart_badge","caller":"1","tables":"cart_items","expected":5},
+    {"key":"custom:cart_badge","caller":"2","tables":"cart_items","expected":40},
+    {"key":"custom:cart_badge","caller":"3","tables":"cart_items","expected":0},
+    {"key":"custom:cart_badge","caller":"anonymous","tables":"cart_items","expected":"absent"},
+    {"key":"custom:cart_badge","caller":"1","tables":"both","expected":11},
+    {"key":"custom:cart_badge","caller":"2","tables":"both","expected":0},
+    {"key":"custom:cart_badge","caller":"anonymous","tables":"both","expected":"absent"},
+    {"key":"cart:badge:auth","caller":"1","tables":"cart_items","expected":5},
+    {"key":"cart:badge:auth","caller":"2","tables":"cart_items","expected":40},
+    {"key":"cart:badge:auth","caller":"3","tables":"cart_items","expected":0},
+    {"key":"cart:badge:auth","caller":"anonymous","tables":"cart_items","expected":"absent"},
+    {"key":"cart:badge:auth","caller":"1","tables":"both","expected":11},
+    {"key":"cart:badge:auth","caller":"2","tables":"both","expected":0},
+    {"key":"cart:badge:auth","caller":"anonymous","tables":"both","expected":"absent"}
+  ],
+  "wrapperKeys": [
+    {
+      "component": "PriceField",
+      "props": {
+        "sku": "MUG-1",
+        "mode": "client"
+      },
+      "key": "custom:commerce_price:MUG-1"
+    },
+    {
+      "component": "PriceField",
+      "props": {
+        "rowId": "mug",
+        "mode": "client"
+      },
+      "key": "products:price:mug"
+    },
+    {
+      "component": "StockBadge",
+      "props": {
+        "sku": "MUG-1",
+        "mode": "client"
+      },
+      "key": "custom:commerce_stock:MUG-1"
+    },
+    {
+      "component": "StockBadge",
+      "props": {
+        "rowId": "mug",
+        "mode": "client"
+      },
+      "key": "inventory:stock:mug"
+    },
+    {
+      "component": "CartCountBadge",
+      "props": {
+        "live": true
+      },
+      "key": "cart:badge:auth"
+    }
+  ],
+  "unavailableWrappers": [
+    {
+      "component": "PriceField",
+      "props": {}
+    },
+    {
+      "component": "PriceField",
+      "props": {
+        "rowId": "a b"
+      }
+    },
+    {
+      "component": "StockBadge",
+      "props": {}
+    },
+    {
+      "component": "StockBadge",
+      "props": {
+        "sku": ""
+      }
+    },
+    {
+      "component": "CartCountBadge",
+      "props": {}
+    },
+    {
+      "component": "CartCountBadge",
+      "props": {
+        "live": false,
+        "mode": "client"
+      }
+    }
+  ]
+}
