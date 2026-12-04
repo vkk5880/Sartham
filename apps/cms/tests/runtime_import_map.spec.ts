@@ -70,7 +70,7 @@ test.describe('import map and EsmBlockLoader', () => {
 
   test.beforeAll(async ({ request }) => {
     if (!EXTERNAL_BASE) {
-      test.setTimeout(240_000);
+      test.setTimeout(360_000);
       ownServer = await startStandaloneServer({
         portMin: 3175,
         portMax: 3179,

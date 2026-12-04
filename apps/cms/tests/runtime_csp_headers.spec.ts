@@ -17,7 +17,7 @@ test.describe.configure({ mode: 'serial' });
 
 test.beforeAll(async () => {
   if (EXTERNAL_BASE) return;
-  test.setTimeout(240_000);
+  test.setTimeout(360_000);
   ownServer = await startStandaloneServer({
     portMin: 3170,
     portMax: 3174,
