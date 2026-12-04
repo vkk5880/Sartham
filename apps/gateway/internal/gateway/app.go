@@ -222,7 +222,8 @@ func NewApp(cfg config.GatewayConfig, options ...AppOption) (*App, error) {
 	}
 	stg := strings.TrimSpace(o.getenv("ACME_STAGING"))
 	a.tls = tlsSettings{mode: resolved, email: strings.TrimSpace(o.getenv("ACME_EMAIL")), staging: strings.EqualFold(stg, "true") || stg == "1", hosts: o.getenv("GATEWAY_ALLOWED_HOSTS")}
-	if err := proxy.ValidateTLSOptions(proxy.TLSOptions{Mode: resolved, IsProduction: cfg.IsProduction, Domain: cfg.TLSDomain}); err != nil {
+	if err := proxy.ValidateTLSOptions(proxy.TLSOptions{Mode: resolved, IsProduction: cfg.IsProduction, Domain: cfg.TLSDomain,
+		Storage: cfg.CertmagicStorage, ValkeyURL: cfg.ValkeyURL, ValkeyKeyPrefix: cfg.CertmagicKeyPrefix}); err != nil {
 		return nil, err
 	}
 
@@ -919,7 +920,8 @@ func (a *App) Start(ctx context.Context) error {
 	switch a.tls.mode {
 	case proxy.TLSModeDirect:
 		bundle, err := proxy.BuildCertmagicConfig(proxy.TLSOptions{Mode: a.tls.mode, IsProduction: a.cfg.IsProduction, Domain: a.cfg.TLSDomain,
-			DataDir: a.cfg.DataDir, Email: a.tls.email, Staging: a.tls.staging, HTTPSPort: a.cfg.HTTPSPort})
+			DataDir: a.cfg.DataDir, Email: a.tls.email, Staging: a.tls.staging, HTTPSPort: a.cfg.HTTPSPort,
+			Storage: a.cfg.CertmagicStorage, ValkeyURL: a.cfg.ValkeyURL, ValkeyKeyPrefix: a.cfg.CertmagicKeyPrefix})
 		if err != nil {
 			return err
 		}
