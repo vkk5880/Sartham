@@ -299,7 +299,10 @@ Known before implementation (the plan said X, the code or the lock says Y):
 - **`--healthcheck`.** Not in the plan. Added to 1.7.7 because the `analytics-runtime` image (bookworm-slim) has no `wget` and V2-M5 left the service without a health check.
 - **telemetryClient field names (expected, verified by integration).** `normalizeLayers`/`normalizeRoutes` read `requests|count|hits`, but the wire uses `request_count`. Until a fix lands the Site Health card would show 0 requests per layer and route. The summary reads `total_requests` and `p95_ttfb_ms`, which match.
 
-Recorded during implementation: (filled in as tasks merge)
+Recorded during implementation:
+
+- **1.7.4 (merged `db80833`).** `TelemetryTransportContext` is `{ endpointUrl?, hmacSecret?, fetchFn? }`. A failed flush (transport throw, non-2xx, or no endpoint and no transport) adds the whole batch to `dropped`. Without `hmacSecret` the default transport sends no `X-Gateway-HMAC`. `enqueue` never triggers a flush (only the timer, `flush()` and `drain()` do); the timer starts on first enqueue, stops on an empty tick and in `drain()`. `drain(timeoutMs)` defaults to 2000 ms and never rejects. Default transport has a 10 s abort timeout. Analytics schemas default `p50_ttfb_ms` and `p99_ttfb_ms` to 0, `worker_id` to `""` and `collections` to `[]`. The V1 test file is `packages/sdk/tests/telemetry.test.ts` (`src/telemetry.test.ts` never existed).
+- **1.7.5 (merged `5a038ae`).** Go `ScrubTelemetryRoute` does not apply Unicode NFC (needs `golang.org/x/text`, not in the locked `go.mod`); it rejects invalid UTF-8. Parity vectors must use NFC input. Percent-encoded keys are compared after `url.PathUnescape` (`+` is not a space, like `decodeURIComponent`); a key with a malformed `%` is kept raw and not redacted. `SanitizeTelemetryEvent` ignores `now`. Go `TelemetryEvent.Timestamp` is `time.Time` (RFC 3339 only; epoch numbers are SDK-only). `WriterConfig`: `MaxDiskMB int64`, `RetentionDays int`, zero means default, negative is an error. Extra exported methods: `ExportErrors()`, `FlushErrors()`, `TelemetryRoot()`.
 
 ## Step 0 tool inventory
 

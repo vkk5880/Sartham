@@ -10,18 +10,18 @@ Dependency graph (contract dependencies only): 1.7.4 and 1.7.5 are independent. 
 
 The main session checks a task off after its branch is merged and its self-test passed.
 
-- [ ] 1. SDK V2 contracts (1.7.4)
-  - [ ] 1.1 1.7.4 SDK V2 3-layer telemetry contracts and TelemetryBuffer
+- [x] 1. SDK V2 contracts (1.7.4)
+  - [x] 1.1 1.7.4 SDK V2 3-layer telemetry contracts and TelemetryBuffer
     - Files: `packages/sdk/src/telemetry.ts`, `packages/sdk/src/index.ts` (telemetry export block only), `packages/sdk/src/telemetry_v2.test.ts`
-    - Owner notes: S1 to S3 and S7 in design.md. All V1 exports survive and `src/telemetry.test.ts` and `tests/telemetry.test.ts` stay unedited and green. WebCrypto for the HMAC (no Node import, no `@types/node`). Build fixtures through the schema. Add `inferTelemetryLayer`. Explicit named exports in `index.ts` (match the existing style). `unref()` the flush timer when present. Zero new dependencies (`zod` 4.6.7).
+    - Owner notes: S1 to S3 and S7 in design.md. All V1 exports survive and `tests/telemetry.test.ts` (the V1 test; `src/telemetry.test.ts` does not exist) stays unedited and green. WebCrypto for the HMAC (no Node import, no `@types/node`). Build fixtures through the schema. Add `inferTelemetryLayer`. Explicit named exports in `index.ts` (match the existing style). `unref()` the flush timer when present. Zero new dependencies (`zod` 4.6.7).
     - Test: V1 event valid through V2 schema (layer inferred); V2 with all fields; every invalid case of S1; layer inference table (all rows plus unknown); `scrubTelemetryRoute` cases of S2 incl. 11 keys in mixed case, percent-encoded key, repeated key, `?token` with no value, fragment, traversal, control char, `//`, backslash, malformed `%`; analytics response schemas with wire bodies from S4/S5 (and aliases); `TelemetryBuffer`: 50,000 enqueues against a never-resolving transport give `queued <= 4096`, `dropped` equals the overflow, no throw (assert counts only, no timing); batch size 250; interval flush with fake timers; transport throw and reject do not escape; `drain(timeoutMs)` with a hanging transport resolves at the timeout (fake timers); signed request headers match a fixed known hex vector; invalid event returns `false`.
-    - Verify: `cd packages/sdk && node_modules/.bin/vitest run src/telemetry_v2.test.ts && node_modules/.bin/vitest run src/telemetry.test.ts tests/telemetry.test.ts && node_modules/.bin/tsc --noEmit`
+    - Verify: `cd packages/sdk && node_modules/.bin/vitest run src/telemetry_v2.test.ts && node_modules/.bin/vitest run tests/telemetry.test.ts && node_modules/.bin/tsc --noEmit`
     - Commit: `feat(sdk): add V2 3-layer telemetry schemas, PII scrubbing, and bounded TelemetryBuffer`
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9_
     - _Plan: /docs/plans/milestone-v2-m6/task-1.7-duckdb-telemetry-pipeline/task-1.7.4-sdk-v2-telemetry-contracts-and-buffer.md_
 
 - [ ] 2. Analytics storage (1.7.5, 1.7.6)
-  - [ ] 2.1 1.7.5 DuckDB canonical 3-layer schema and atomic Parquet writer
+  - [x] 2.1 1.7.5 DuckDB canonical 3-layer schema and atomic Parquet writer
     - Files: `apps/analytics/internal/duckdb/schema.go`, `apps/analytics/internal/duckdb/writer.go`, `apps/analytics/internal/duckdb/writer_test.go`
     - Owner notes: S1, S2, S5, S7 in design.md. Keep the V1 types and JSON in `schema.go` unchanged. Writer uses an in-memory DuckDB (hardened like the reader) with parameterized inserts or an Appender into a temp table, then `COPY ... TO '<tmp>' (FORMAT PARQUET, COMPRESSION ZSTD)`; the path in `COPY` is validated against the canonical root (no quote injection). Unique sequence per `(hour, nodeId)`, startup cleanup of `.tmp` older than 1 hour, no `cms.db` or Postgres import. `Close` flushes then stops the goroutine (no leak under `-race`). `R2Exporter` is called after a successful rename and its errors are counted, never fatal.
     - Test: `TestWriter*`: L1, L2 (`collection_slug: "jobs"`) and L3 (`worker_port` 3010..3013) events flush to a valid shard with the right name regex, ZSTD codec (read `parquet_metadata`), correct columns and counts, zero `.tmp`; PII scrubbed; invalid event dropped; `Enqueue` on a full queue returns `false` at once (select with deadline, no threshold) and counts; sequence continues after a restart in the same hour; empty flush writes nothing; `Prune` by age and by quota keeps `.tmp` and the newest shard, ignores foreign files; bad `NodeID` and root rejected; env loaders (defaults, invalid values); exporter called once per shard; `Close` is idempotent. Burst, `10k` and latency claims are not tested.
