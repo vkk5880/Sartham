@@ -1,0 +1,89 @@
+# Manual-only runtime image build. Pushes ghcr.io/<owner>/<repo> without artifact hosting or a live gateway.
+name: Build Image
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Image tag to push (default latest)
+        type: string
+        default: latest
+      revision:
+        description: Revision number (defaults to the run number)
+        type: string
+        required: false
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: build-image
+  cancel-in-progress: false
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    env:
+      REVISION: ${{ inputs.revision || github.run_number }}
+      IMAGE_TAG: ${{ inputs.tag || 'latest' }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: pnpm/action-setup@v6.1.1
+        with:
+          version: 12.25.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24.22.1
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Validate inputs
+        run: |
+          case "$REVISION" in
+            '' | 0* | *[!0-9]*) echo "revision must be a positive integer without leading zeros" >&2; exit 1 ;;
+          esac
+          case "$IMAGE_TAG" in
+            '' | [.-]* | *[!A-Za-z0-9_.-]*) echo "tag must match [A-Za-z0-9_][A-Za-z0-9_.-]*" >&2; exit 1 ;;
+          esac
+          if [ "${#IMAGE_TAG}" -gt 128 ]; then echo "tag is longer than 128 characters" >&2; exit 1; fi
+          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+      - name: Build CMS, package and build the runtime image
+        env:
+          PAYLOAD_SECRET: build-only-secret-0123456789abcdef
+          DB_DRIVER: sqlite
+        run: |
+          CMS_DATA_DIR="$(mktemp -d)"
+          export CMS_DATA_DIR
+          bash deploy/build-standalone.sh \
+            --revision "$REVISION" \
+            --build-image \
+            --image "${IMAGE}:${IMAGE_TAG}"
+      - name: Tag image
+        run: |
+          docker tag "${IMAGE}:${IMAGE_TAG}" "${IMAGE}:rev-${REVISION}"
+          docker tag "${IMAGE}:${IMAGE_TAG}" "${IMAGE}:sha-${GITHUB_SHA::7}"
+      - name: Push to ghcr.io
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          for t in "$IMAGE_TAG" "rev-${REVISION}" "sha-${GITHUB_SHA::7}"; do
+            docker push "${IMAGE}:${t}"
+          done
+          docker logout ghcr.io
+      - name: Summary
+        run: |
+          {
+            echo "## Runtime image pushed"
+            echo
+            echo "- \`${IMAGE}:${IMAGE_TAG}\`"
+            echo "- \`${IMAGE}:rev-${REVISION}\`"
+            echo "- \`${IMAGE}:sha-${GITHUB_SHA::7}\`"
+            echo
+            echo "Run it with the Mode B VPS stack:"
+            echo
+            echo '```bash'
+            echo "docker pull ${IMAGE}:rev-${REVISION}"
+            echo "CMS_IMAGE=${IMAGE}:rev-${REVISION} docker compose -f deploy/docker-compose.vps.yml up -d"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
