@@ -13,6 +13,8 @@ export default defineConfig({
   use: {
     baseURL,
     trace: 'on-first-retry',
+    // CI sets PLAYWRIGHT_VIDEO=on to record every spec; the recordings are published to GitHub Pages and a release.
+    video: process.env.PLAYWRIGHT_VIDEO === 'on' ? { mode: 'on', size: { width: 1280, height: 720 } } : 'off',
   },
   projects: [
     {

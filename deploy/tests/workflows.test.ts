@@ -19,6 +19,8 @@ const PINNED = new Set([
   'actions/setup-go@v7.1.0',
   'actions/upload-artifact@v7.0.2',
   'actions/download-artifact@v8.0.2',
+  'actions/upload-pages-artifact@v5.0.0',
+  'actions/deploy-pages@v5.0.1',
 ]);
 
 type Step = { uses?: string; run?: string; env?: Record<string, string>; with?: Record<string, unknown> };
@@ -53,7 +55,7 @@ test('ci.yml content', () => {
 
 test('ci.yml structure', { skip: yqSkip }, () => {
   const wf = parse(ciPath);
-  assert.deepEqual(Object.keys(wf.jobs).sort(), ['e2e', 'go-tests', 'verify']);
+  assert.deepEqual(Object.keys(wf.jobs).sort(), ['e2e', 'go-tests', 'publish-videos', 'verify']);
   assert.ok('push' in wf.on && 'pull_request' in wf.on);
   assert.equal(wf.permissions?.contents, 'read');
 });

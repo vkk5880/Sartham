@@ -57,6 +57,10 @@ cd apps/gateway && go test -race ./...
 
 The full test suites, `next build` and the release build run on GitHub Actions. Both workflows (`CI` and `Build Release`) are manual only: start them from the Actions tab.
 
+## End-to-end recordings
+
+Every `CI` run records the Playwright end-to-end specs on video. The recordings play automatically at <https://vkk5880.github.io/Sartham/>, and the same files are attached to the [`e2e-videos` release](https://github.com/vkk5880/Sartham/releases/tag/e2e-videos), which is replaced on each run.
+
 ## Deployment
 
 See `/deploy/README.md` for the runtime image, the single-server stack (SQLite and Litestream), the cloud stack (PostgreSQL, PgBouncer and Valkey), the systemd unit and the `./cms` operator CLI.
