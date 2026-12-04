@@ -411,7 +411,7 @@ describe('SQLite migration', () => {
     await runMigrations({ migrations: all });
     const after = await columns();
     for (const c of COLUMNS) expect(after).toContain(c);
-    expect((await exec('SELECT visibility_hidden_nav_groups AS g FROM site_settings'))[0]!.g).toBeNull();
+    expect((await exec('SELECT visibility_hidden_nav_groups AS g FROM site_settings'))[0]!.g).toBe('[]');
 
     const rolled = await rollbackLastMigration();
     expect(rolled.rolledBack).toContain(SQLITE_NAME);
