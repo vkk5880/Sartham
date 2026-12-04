@@ -6,6 +6,7 @@
 package gateway
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"net"
@@ -54,6 +55,8 @@ type appOptions struct {
 	getenv      config.Getenv
 	runner      supervisor.WorkerRunner
 	coordinator proxy.BuildCoordinator
+	sink        *telemetry.ParquetSink
+	sinkSet     bool
 }
 
 // AppOption customizes NewApp.
@@ -71,6 +74,12 @@ func WithWorkerRunner(r supervisor.WorkerRunner) AppOption {
 // before every invalidation or version bump that carries a buildId or revalidate.
 func WithBuildCoordinator(c proxy.BuildCoordinator) AppOption {
 	return func(o *appOptions) { o.coordinator = c }
+}
+
+// WithParquetSink installs the telemetry sink. A nil sink disables emission and
+// takes precedence over ANALYTICS_INTERNAL_URL.
+func WithParquetSink(s *telemetry.ParquetSink) AppOption {
+	return func(o *appOptions) { o.sink, o.sinkSet = s, true }
 }
 
 type tlsSettings struct {
@@ -105,6 +114,7 @@ type App struct {
 	purge   *proxy.PurgeHandler
 	metrics *telemetry.GatewayMetrics
 	version cache.VersionStore
+	sink    *telemetry.ParquetSink
 
 	mu       sync.Mutex
 	servers  []*http.Server
@@ -191,6 +201,7 @@ func NewApp(cfg config.GatewayConfig, options ...AppOption) (*App, error) {
 		f(&o)
 	}
 	a := &App{cfg: cfg, opts: o}
+	a.sink = resolveParquetSink(cfg, o)
 
 	mode := strings.TrimSpace(o.getenv("GATEWAY_TLS_MODE"))
 	if mode == "" {
@@ -225,6 +236,30 @@ func NewApp(cfg config.GatewayConfig, options ...AppOption) (*App, error) {
 	_ = a.custom.Reload(context.Background())
 	return a, nil
 }
+
+// resolveParquetSink returns the explicit sink, or one built from ANALYTICS_INTERNAL_URL.
+// An unset or invalid URL, or a missing secret, means no sink and no error.
+func resolveParquetSink(cfg config.GatewayConfig, o appOptions) *telemetry.ParquetSink {
+	if o.sinkSet {
+		return o.sink
+	}
+	raw := strings.TrimSpace(o.getenv("ANALYTICS_INTERNAL_URL"))
+	if raw == "" {
+		return nil
+	}
+	secret := cfg.GatewayHMACSecret
+	if secret == "" {
+		secret = cfg.InternalHMACSecret
+	}
+	sink := telemetry.NewParquetSink(telemetry.ParquetSinkConfig{URL: raw, Secret: secret})
+	if !sink.Enabled() {
+		return nil
+	}
+	return sink
+}
+
+// ParquetSink returns the telemetry sink, or nil when telemetry export is off.
+func (a *App) ParquetSink() *telemetry.ParquetSink { return a.sink }
 
 func (a *App) addCloser(f func()) { a.closers = append(a.closers, f) }
 
@@ -516,6 +551,9 @@ func (a *App) BuildPublicHandler() http.Handler {
 // /internal/* routes.
 func (a *App) BuildPublicRouter() http.Handler {
 	r := chi.NewRouter()
+	if a.sink != nil {
+		r.Use(a.telemetryMiddleware)
+	}
 	r.Use(internalGuard)
 	// The barrier sits before the cache and the proxy, so a parked write never reaches them.
 	// It lets GET, HEAD, OPTIONS, /api/health, /api/live-slots, /_themes and /_plugins through.
@@ -829,6 +867,13 @@ func (a *App) Shutdown(ctx context.Context) error {
 				_ = s.Close()
 			}
 		}
+		// Flush buffered telemetry once no request can emit any more. A slow or
+		// down analytics daemon never fails the shutdown.
+		if a.sink != nil {
+			fctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+			_ = a.sink.FlushAndClose(fctx)
+			cancel()
+		}
 		// 2. Stop probes, SWR refreshes, version polling and certificate maintenance.
 		a.phase(PhaseBackgroundLoops)
 		if a.sup != nil {
@@ -863,3 +908,106 @@ var _ proxy.PurgeCache = (*cache.TwoTierCache)(nil)
 
 // Cache exposes the cache for wiring tests.
 func (a *App) Cache() *cache.TwoTierCache { return a.cache }
+
+// --- telemetry sink wiring ------------------------------------------------------
+
+// telemetryWriter records the status and the time to first byte without buffering
+// the body. It keeps http.Flusher and http.Hijacker working through Unwrap-aware
+// helpers (http.NewResponseController) and direct interface checks.
+type telemetryWriter struct {
+	http.ResponseWriter
+	start  time.Time
+	status int
+	ttfb   time.Duration
+	cache  string
+	wrote  bool
+}
+
+func (w *telemetryWriter) markHead(code int) {
+	if w.wrote {
+		return
+	}
+	w.wrote = true
+	w.status = code
+	w.ttfb = time.Since(w.start)
+	w.cache = w.Header().Get("X-Gateway-Cache")
+}
+
+func (w *telemetryWriter) WriteHeader(code int) {
+	if code >= 200 || code == http.StatusSwitchingProtocols {
+		w.markHead(code)
+	}
+	w.ResponseWriter.WriteHeader(code)
+}
+
+func (w *telemetryWriter) Write(b []byte) (int, error) {
+	w.markHead(http.StatusOK)
+	return w.ResponseWriter.Write(b)
+}
+
+func (w *telemetryWriter) Flush() {
+	if f, ok := w.ResponseWriter.(http.Flusher); ok {
+		w.markHead(http.StatusOK)
+		f.Flush()
+	}
+}
+
+func (w *telemetryWriter) Hijack() (net.Conn, *bufio.ReadWriter, error) {
+	h, ok := w.ResponseWriter.(http.Hijacker)
+	if !ok {
+		return nil, nil, http.ErrNotSupported
+	}
+	w.markHead(http.StatusSwitchingProtocols)
+	return h.Hijack()
+}
+
+func (w *telemetryWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+
+// telemetryMiddleware emits one EdgeTelemetryEvent per public cache-pipeline or
+// LiveSlot request. Emit never blocks, so the request path is unaffected when the
+// analytics daemon is slow or down. Cookie, Authorization and the client IP are
+// never read; the sink scrubs secret query values from the route.
+func (a *App) telemetryMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		tw := &telemetryWriter{ResponseWriter: w, start: time.Now(), status: http.StatusOK}
+		next.ServeHTTP(tw, r)
+		if !tw.wrote {
+			tw.markHead(http.StatusOK)
+		}
+		cacheStatus, ok := edgeCacheStatus(r.URL.Path, tw.cache, tw.status)
+		if !ok {
+			return
+		}
+		ev := telemetry.EdgeTelemetryEvent{
+			Timestamp: tw.start, Route: r.URL.RequestURI(), TTFBMs: float64(tw.ttfb) / float64(time.Millisecond), Status: tw.status,
+			CacheStatus: cacheStatus, IsRSC: cache.IsRSCRequest(r), CMSMode: a.cfg.CMSMode,
+		}
+		if ev.Status < 100 || ev.Status > 599 {
+			ev.Status = http.StatusOK
+		}
+		a.sink.Emit(ev)
+	})
+}
+
+// edgeCacheStatus maps the request outcome to a telemetry cache status. Static
+// assets and guarded internal paths are not part of the 3-layer pipeline.
+func edgeCacheStatus(path, label string, status int) (string, bool) {
+	if path == "/api/live-slots" {
+		return telemetry.CacheStatusLiveSlotEdge, true
+	}
+	switch label {
+	case "hit":
+		return telemetry.CacheStatusL1Hit, true
+	case "stale":
+		return telemetry.CacheStatusSWRHit, true
+	case "miss":
+		return telemetry.CacheStatusMiss, true
+	case "bypass":
+		return telemetry.CacheStatusBypass, true
+	}
+	// A pipeline failure (503, 504, 502) carries no cache label: record it as a miss.
+	if status >= 500 && !strings.HasPrefix(path, "/_themes/") && !strings.HasPrefix(path, "/_plugins/") {
+		return telemetry.CacheStatusMiss, true
+	}
+	return "", false
+}
