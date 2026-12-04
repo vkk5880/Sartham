@@ -125,6 +125,9 @@ function allowedOrigins(request: NextRequest): Set<string> {
     const fwdProto = request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim();
     if (fwdHost) add(`${fwdProto || request.nextUrl.protocol.replace(/:$/, '')}://${fwdHost}`);
   }
+  // Operator- and platform-set public URLs. Behind a TLS-terminating PaaS (Render) the worker sees http, the browser https.
+  add(process.env.NEXT_PUBLIC_SERVER_URL);
+  add(process.env.RENDER_EXTERNAL_URL);
   add(process.env.SITE_URL);
   add(process.env.CMS_PUBLIC_URL);
   add(process.env.NEXT_PUBLIC_SITE_URL);
