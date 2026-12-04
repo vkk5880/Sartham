@@ -203,7 +203,7 @@ function normalizeLayers(payload: unknown): AnalyticsLayerMetric[] {
     if (!layer) continue;
     out.push({
       layer,
-      requests: num(item, 'requests', 'count', 'hits') ?? 0,
+      requests: num(item, 'requests', 'count', 'hits', 'request_count') ?? 0,
       p95TtfbMs: num(item, 'p95TtfbMs', 'p95_ttfb_ms', 'p95Ms', 'p95_ms') ?? 0,
     });
   }
@@ -218,7 +218,7 @@ function normalizeRoutes(payload: unknown): AnalyticsRouteMetric[] {
     if (!route) continue;
     out.push({
       route,
-      requests: num(item, 'requests', 'count', 'hits') ?? 0,
+      requests: num(item, 'requests', 'count', 'hits', 'request_count') ?? 0,
       p95TtfbMs: num(item, 'p95TtfbMs', 'p95_ttfb_ms', 'p95Ms', 'p95_ms') ?? 0,
     });
   }

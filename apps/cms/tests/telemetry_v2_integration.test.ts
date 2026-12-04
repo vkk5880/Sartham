@@ -359,7 +359,7 @@ describe('V2-M6 telemetry integration (CMS client and SDK buffer against analyti
   // lines in both functions) never read the wire name `request_count`, so every layer and route shows 0
   // requests on the Site Health card. This asserts the CORRECT behavior and is marked it.fails until the
   // alias lists include 'request_count' (task 7.1, wt/fix-telemetry-client-keys). Remove `.fails` then.
-  it.fails('BUG: Site Health layers and routes carry request_count as requests', async () => {
+  it('Site Health layers and routes carry request_count as requests', async () => {
     await seed();
     for (const p of ['summary', 'layers', 'routes']) await getJson(backend.base, `/internal/analytics/${p}`);
     useBackendEnv();
