@@ -56,6 +56,13 @@ describe('/api/admin/ai/batch', () => {
     expect(h.create).not.toHaveBeenCalled();
   });
 
+  it('requires input.targetPages for aiLiveDesigner', async () => {
+    expect((await POST(post({ workflowId: 'aiLiveDesigner' }))).status).toBe(400)
+    expect((await POST(post({ workflowId: 'aiLiveDesigner', input: { targetPages: 'x' } }))).status).toBe(400)
+    expect(h.create).not.toHaveBeenCalled()
+    expect((await POST(post({ workflowId: 'aiLiveDesigner', input: { targetPages: [] } }))).status).toBe(202)
+  })
+
   it('enqueues an ai_batch job and returns 202', async () => {
     const res = await POST(post({ workflowId: 'wpLexicalCleaner', input: { limit: 5 } }));
     expect(res.status).toBe(202);
