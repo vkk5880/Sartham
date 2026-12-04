@@ -7,7 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
-import { AI_PROVIDERS, type AIProviderId, type DiscoveredAIModel } from '@/lib/ai/providers';
+import type { AIProviderId, DiscoveredAIModel } from '@/lib/ai/providers';
 
 export const DEFAULT_MODELS_ENDPOINT = '/api/admin/ai/models';
 export const MODEL_RELOAD_DEBOUNCE_MS = 400;
@@ -178,6 +178,9 @@ export function DynamicModelDropdown({
   );
 }
 
+// Local copy: importing `AI_PROVIDERS` at runtime would pull server-only `node:dns` into the client bundle.
+const CLIENT_AI_PROVIDERS: readonly AIProviderId[] = ['gemini', 'openai', 'anthropic', 'ollama'];
+
 interface PayloadTextFieldProps {
   path?: string;
   field?: { label?: unknown; admin?: { readOnly?: boolean } };
@@ -190,7 +193,7 @@ export function DynamicModelDropdownField(props: PayloadTextFieldProps) {
   const { value, setValue } = useField<string>({ path });
   const provider = useFormFields(([fields]) => fields.provider?.value) as unknown;
   const ollamaBaseUrl = useFormFields(([fields]) => fields.ollamaBaseUrl?.value) as unknown;
-  const resolved = AI_PROVIDERS.find((p) => p === provider) ?? 'gemini';
+  const resolved = CLIENT_AI_PROVIDERS.find((p) => p === provider) ?? 'gemini';
   return (
     <div className="field-type text">
       <label className="field-label" htmlFor={`field-${path}`}>
