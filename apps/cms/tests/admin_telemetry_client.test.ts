@@ -185,3 +185,51 @@ describe('fetchSiteHealth', () => {
     expect(health).toEqual({ gateway: { status: 'offline' }, analytics: { status: 'offline' } });
   });
 });
+
+describe('fetchSiteHealth request_count wire name', () => {
+  async function healthFor(layers: unknown[], routes: unknown[]) {
+    const gateway = await listen((_req, res) => res.end(PROM));
+    const analytics = await listen((req, res) => {
+      res.setHeader('content-type', 'application/json');
+      if (req.url === '/internal/analytics/layers') res.end(JSON.stringify({ layers }));
+      else if (req.url === '/internal/analytics/routes') res.end(JSON.stringify({ routes }));
+      else res.end(JSON.stringify({ total_requests: 5, p95_ttfb_ms: 3 }));
+    });
+    process.env.GATEWAY_INTERNAL_URL = gateway;
+    process.env.ANALYTICS_INTERNAL_URL = analytics;
+    process.env.GATEWAY_HMAC_SECRET = 'unit-test-secret-unit-test-secret-00';
+    return (await fetchSiteHealth()).analytics;
+  }
+
+  it('maps request_count to requests for layers and routes', async () => {
+    const a = await healthFor(
+      [{ layer: 'L1', request_count: 12, p95_ttfb_ms: 2 }],
+      [{ route: '/a', request_count: 34, p95_ttfb_ms: 4 }],
+    );
+    expect(a.layers).toEqual([{ layer: 'L1', requests: 12, p95TtfbMs: 2 }]);
+    expect(a.topRoutes).toEqual([{ route: '/a', requests: 34, p95TtfbMs: 4 }]);
+  });
+
+  it('keeps older aliases ahead of request_count', async () => {
+    const a = await healthFor(
+      [
+        { layer: 'L1', requests: 1, request_count: 99 },
+        { layer: 'L2', count: 2, request_count: 99 },
+        { layer: 'L3', hits: 3, request_count: 99 },
+      ],
+      [
+        { route: '/a', requests: 1, request_count: 99 },
+        { route: '/b', count: 2, request_count: 99 },
+        { route: '/c', hits: 3, request_count: 99 },
+      ],
+    );
+    expect(a.layers?.map((l) => l.requests)).toEqual([1, 2, 3]);
+    expect(a.topRoutes?.map((r) => r.requests)).toEqual([1, 2, 3]);
+  });
+
+  it('defaults requests to 0 when no count is present', async () => {
+    const a = await healthFor([{ layer: 'L1' }], [{ route: '/a' }]);
+    expect(a.layers).toEqual([{ layer: 'L1', requests: 0, p95TtfbMs: 0 }]);
+    expect(a.topRoutes).toEqual([{ route: '/a', requests: 0, p95TtfbMs: 0 }]);
+  });
+});
