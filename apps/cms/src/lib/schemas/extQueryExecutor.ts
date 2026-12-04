@@ -2,11 +2,9 @@ import type { Payload } from 'payload';
 import {
   CustomSchemaRbacRulesSchema,
   LocaleCodeSchema,
-  SupportedLocalesSchema,
   type CustomFieldDefinition,
 } from '@sartham/sdk/schemas/customEntryContracts';
 import { CUSTOM_ENTRY_SLUG_REGEX } from '@/collections/CustomEntries';
-import { CUSTOM_SCHEMAS_SLUG } from '@/collections/CustomSchemas';
 import { extractUserRoles } from '@/lib/auth/access';
 import { dispatchGatewayPurge } from '@/lib/cache/purge';
 import { trackActiveWriter } from '@/lib/lifecycle/quiesce';
@@ -99,27 +97,7 @@ export async function loadCustomSchemaBySlug(payload: Payload, slug: string): Pr
   if (typeof slug !== 'string' || !/^[a-z][a-z0-9_-]{1,62}$/.test(slug)) throw new ExtQueryError(404, 'Not found.');
   const schema = await findSchemaBySlug(payload, slug);
   if (!schema || schema.status === 'archived') throw new ExtQueryError(404, 'Not found.');
-  return withLocaleConfig(payload, schema);
-}
-
-/** `StoredCustomSchema` rows carry the locale config when the lifecycle loader maps it. Otherwise read the two columns. */
-async function withLocaleConfig(payload: Payload, schema: StoredCustomSchema): Promise<StoredCustomSchema> {
-  if ('defaultLocale' in schema || 'supportedLocales' in schema) return schema;
-  let doc: Record<string, unknown> | null = null;
-  try {
-    doc = (await payload.findByID({
-      collection: CUSTOM_SCHEMAS_SLUG as never,
-      id: schema.id,
-      depth: 0,
-      overrideAccess: true,
-      select: { defaultLocale: true, supportedLocales: true } as never,
-    })) as unknown as Record<string, unknown> | null;
-  } catch {
-    doc = null;
-  }
-  const defaultLocale = LocaleCodeSchema.safeParse(doc?.defaultLocale);
-  const supported = SupportedLocalesSchema.safeParse(doc?.supportedLocales);
-  return { ...schema, defaultLocale: defaultLocale.success ? defaultLocale.data : null, supportedLocales: supported.success ? supported.data : null };
+  return schema;
 }
 
 // ---------------------------------------------------------------------------
