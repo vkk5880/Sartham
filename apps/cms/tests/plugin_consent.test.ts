@@ -21,7 +21,7 @@ import {
   setPluginConsentState,
   syncPluginPermissionCache,
 } from '@/lib/plugins/consentGate';
-import { loadTrustedPlugin, TrustedLoaderError, verifyTrustedBundleSignature } from '@/lib/plugins/trustedLoader';
+import { clearTrustedPluginCache, loadTrustedPlugin, TrustedLoaderError, verifyTrustedBundleSignature } from '@/lib/plugins/trustedLoader';
 import { getRegisteredPaymentDrivers, resetPaymentDrivers } from '@/features/paywalls/paymentRegistry';
 import { PluginPathError, readContainedPluginManifest } from '@/lib/plugins/paths';
 
@@ -345,5 +345,58 @@ describe('plugin path containment', () => {
     symlinkSync(outside, path.join(pluginsDir, 'linked-plugin'));
     expect(() => readContainedPluginManifest('linked-plugin', pluginsDir)).toThrow(PluginPathError);
     expect(() => readContainedPluginManifest('../etc', pluginsDir)).toThrow(PluginPathError);
+  });
+});
+
+describe('trusted plugin per-worker cache', () => {
+  const counter = '__trustedRegisterCount';
+  const COUNTING_SERVER = `export function register() { globalThis.${counter} = (globalThis.${counter} ?? 0) + 1; }
+export const hooks = { afterRead: async (d) => d };`;
+  const count = () => ((globalThis as Record<string, unknown>)[counter] as number | undefined) ?? 0;
+
+  beforeEach(() => {
+    delete (globalThis as Record<string, unknown>)[counter];
+    clearTrustedPluginCache();
+    installPlugin(
+      'counting',
+      { runtime: 'trusted', capabilities: ['records:read'], entrypoints: { server: 'dist/server.mjs' } },
+      { 'dist/server.mjs': COUNTING_SERVER },
+      true,
+    );
+  });
+
+  const dispatch = (payload: ReturnType<typeof fakePayload>, pluginId = 'counting') =>
+    dispatchPluginHook({ payload: payload as never, pluginId, hookName: 'afterRead', capability: 'records:read', data: { id: 1 }, pluginsDir, hmacSecret: HMAC });
+
+  it('runs register() once across repeated dispatches and reloads after invalidation', async () => {
+    const payload = fakePayload();
+    await setPluginConsentState(payload as never, { pluginId: 'counting', enabled: true, pluginsDir });
+    for (let i = 0; i < 5; i++) await dispatch(payload);
+    expect(count()).toBe(1);
+    clearTrustedPluginCache('counting');
+    await dispatch(payload);
+    expect(count()).toBe(2);
+  });
+
+  it('reloads when consent changes', async () => {
+    const payload = fakePayload();
+    await setPluginConsentState(payload as never, { pluginId: 'counting', enabled: true, pluginsDir });
+    await dispatch(payload);
+    await setPluginConsentState(payload as never, { pluginId: 'counting', enabled: true, pluginsDir });
+    await dispatch(payload);
+    expect(count()).toBe(2);
+  });
+
+  it('audits a rejected signature once, then again after invalidation', async () => {
+    const payload = fakePayload();
+    await setPluginConsentState(payload as never, { pluginId: 'unsigned-trusted', enabled: true, pluginsDir });
+    for (let i = 0; i < 4; i++) {
+      const err = await dispatch(payload, 'unsigned-trusted').catch((e: unknown) => e);
+      expect((err as PluginConsentError).status).toBe(403);
+    }
+    expect(auditEvents(payload).filter((e) => e === 'plugin_signature_rejected')).toHaveLength(1);
+    clearTrustedPluginCache('unsigned-trusted');
+    await dispatch(payload, 'unsigned-trusted').catch(() => undefined);
+    expect(auditEvents(payload).filter((e) => e === 'plugin_signature_rejected')).toHaveLength(2);
   });
 });

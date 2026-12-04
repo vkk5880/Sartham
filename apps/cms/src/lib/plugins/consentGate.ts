@@ -16,6 +16,7 @@ import {
   resolveContainedPluginFile,
 } from './paths';
 import {
+  clearTrustedPluginCache,
   loadTrustedPlugin,
   PLUGIN_RECORDS_SLUG,
   recordPluginSecurityEvent,
@@ -256,6 +257,7 @@ export async function setPluginConsentState(payload: Payload, input: SetPluginCo
     return state;
   });
 
+  clearTrustedPluginCache(pluginId);
   getPluginPermissionCache().setPluginPermissions(pluginId, next.consentVersion, effectiveCapabilities(declared, next), next.enabled);
   await purgeGateway({ mode: 'version_bump', reason: 'plugin_consent_changed', actorId: input.actorId });
   return next;
