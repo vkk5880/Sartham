@@ -86,7 +86,7 @@ export async function onInitLifecycle(args?: { payload?: unknown }): Promise<voi
   if (!process.env.VITEST) registerGracefulShutdownHandlers();
 }
 
-export function getBasePayloadConfig(): Pick<Config, 'db' | 'editor' | 'email' | 'onInit' | 'secret' | 'sharp' | 'typescript'> {
+export function getBasePayloadConfig(): Pick<Config, 'db' | 'editor' | 'email' | 'maxDepth' | 'onInit' | 'secret' | 'sharp' | 'typescript'> {
   return {
     db: getDatabaseAdapter(),
     editor: createLexicalEditor(),
@@ -103,6 +103,8 @@ export function getBasePayloadConfig(): Pick<Config, 'db' | 'editor' | 'email' |
     },
     secret: resolvePayloadSecret(),
     sharp,
+    // Bounds client-supplied `depth` on the REST and Local API. `defaultDepth` is left unchanged.
+    maxDepth: 5,
     typescript: { outputFile: path.resolve(dirname, 'payload-types.ts') },
   };
 }

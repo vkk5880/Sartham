@@ -232,7 +232,7 @@ export function Header({
           hideTrigger
           open={searchOpen}
           onOpenChange={setSearchOpen}
-          searchEndpoint="/api/posts"
+          searchEndpoint="/api/search"
           resultBasePath="/blog"
         />
       )}
