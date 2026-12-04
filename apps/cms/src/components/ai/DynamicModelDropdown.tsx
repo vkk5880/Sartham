@@ -1,12 +1,13 @@
 'use client';
 
 import * as React from 'react';
+import { useField, useFormFields } from '@payloadcms/ui';
 import { RefreshCw } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
-import type { AIProviderId, DiscoveredAIModel } from '@/lib/ai/providers';
+import { AI_PROVIDERS, type AIProviderId, type DiscoveredAIModel } from '@/lib/ai/providers';
 
 export const DEFAULT_MODELS_ENDPOINT = '/api/admin/ai/models';
 export const MODEL_RELOAD_DEBOUNCE_MS = 400;
@@ -173,6 +174,35 @@ export function DynamicModelDropdown({
           {error}
         </Badge>
       ) : null}
+    </div>
+  );
+}
+
+interface PayloadTextFieldProps {
+  path?: string;
+  field?: { label?: unknown; admin?: { readOnly?: boolean } };
+  readOnly?: boolean;
+}
+
+/** Payload `admin.components.Field` adapter: binds the dropdown to `defaultModel` and its sibling provider fields. */
+export function DynamicModelDropdownField(props: PayloadTextFieldProps) {
+  const path = props.path ?? 'defaultModel';
+  const { value, setValue } = useField<string>({ path });
+  const provider = useFormFields(([fields]) => fields.provider?.value) as unknown;
+  const ollamaBaseUrl = useFormFields(([fields]) => fields.ollamaBaseUrl?.value) as unknown;
+  const resolved = AI_PROVIDERS.find((p) => p === provider) ?? 'gemini';
+  return (
+    <div className="field-type text">
+      <label className="field-label" htmlFor={`field-${path}`}>
+        Default model
+      </label>
+      <DynamicModelDropdown
+        provider={resolved}
+        value={typeof value === 'string' ? value : ''}
+        onChange={(next) => setValue(next)}
+        ollamaBaseUrl={typeof ollamaBaseUrl === 'string' && ollamaBaseUrl !== '' ? ollamaBaseUrl : undefined}
+        disabled={props.readOnly === true || props.field?.admin?.readOnly === true}
+      />
     </div>
   );
 }

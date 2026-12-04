@@ -19,7 +19,7 @@ const BASE_HEADERS = {
 
 /**
  * Plugin options describing the collection tools this gateway advertises. Delete is disabled everywhere.
- * The plugin itself is not registered in `payload.config.ts`; this object documents and types the surface.
+ * `createMcpPlugin()` in `@/lib/ai/mcpPlugin` registers the same surface, which creates `payload-mcp-api-keys`.
  */
 export const MCP_GATEWAY_PLUGIN_CONFIG = {
   collections: {
@@ -222,7 +222,8 @@ async function authenticate(req: Request, payload: Payload): Promise<AuthResult 
 
   if (hasApiKeyCollection(payload)) {
     try {
-      const secret = (payload as unknown as { secret: string }).secret;
+      const secret = (payload as unknown as { secret?: unknown }).secret;
+      if (typeof secret !== 'string' || secret === '') throw new Error('missing secret');
       const apiKeyIndex = createHmac('sha256', secret).update(token).digest('hex');
       const found = await payload.find({
         collection: MCP_API_KEYS_COLLECTION as never,
@@ -234,6 +235,7 @@ async function authenticate(req: Request, payload: Payload): Promise<AuthResult 
       const doc = found.docs[0] as unknown as JsonObject | undefined;
       const owner = doc?.user;
       if (doc && isObject(owner) && 'id' in owner) {
+        // Constant-time re-check of the stored HMAC index against the presented key's index.
         const expected = Buffer.from(apiKeyIndex);
         const actual = Buffer.from(typeof doc.apiKeyIndex === 'string' ? doc.apiKeyIndex : '');
         if (expected.length === actual.length && timingSafeEqual(expected, actual)) {
