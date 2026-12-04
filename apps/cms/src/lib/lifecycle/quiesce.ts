@@ -282,6 +282,8 @@ async function admit(req?: AnyRequest): Promise<void> {
 }
 
 const MUTATING_OPERATIONS = new Set(['create', 'update', 'delete']);
+/** Payload names the by-id variants `updateByID` and `deleteByID` in `afterOperation` (and `afterError`), but `update` and `delete` in `beforeOperation`. */
+const MUTATING_AFTER_OPERATIONS = new Set(['create', 'update', 'updateByID', 'delete', 'deleteByID']);
 
 type HookArgs = { operation?: string; req?: AnyRequest; data?: unknown; doc?: unknown; result?: unknown } & Record<string, unknown>;
 
@@ -330,7 +332,7 @@ export async function quiesceAfterDeleteHook(args: HookArgs): Promise<unknown> {
 }
 
 export async function quiesceAfterOperationHook(args: HookArgs): Promise<unknown> {
-  if (args.operation && MUTATING_OPERATIONS.has(args.operation)) leaveRequest(args.req);
+  if (args.operation && MUTATING_AFTER_OPERATIONS.has(args.operation)) leaveRequest(args.req);
   return args.result;
 }
 
