@@ -133,6 +133,11 @@ export const AISettings: GlobalConfig = {
       fields: AI_PROVIDERS.map((p) => keyField(p)),
     },
     {
+      name: 'aiBatchTrigger',
+      type: 'ui',
+      admin: { components: { Field: '@/components/ai/AiBatchTriggerCard#AiBatchTriggerCard' } },
+    },
+    {
       name: 'settingsVersion',
       type: 'number',
       defaultValue: 0,
