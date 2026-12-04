@@ -89,10 +89,7 @@ func loadVectors(t *testing.T) vectorFile {
 
 // goRouteDifferences lists vectors where Go intentionally differs from the SDK.
 // Each entry is reported by name in TestParityKnownDifferences.
-var goRouteDifferences = map[string]string{
-	"invalid utf-8 percent escape":  "MISMATCH (reported): Go url.PathUnescape accepts %ff, the SDK decodeURIComponent throws, so the SDK drops the route and Go keeps it. Fix: reject a percent-decoded segment that is not valid UTF-8 in writer.go ScrubTelemetryRoute (and gateway parquet_sink.go ScrubRoute).",
-	"overlong utf-8 percent escape": "MISMATCH (reported): same cause as the %ff vector (%C0%AF decodes to invalid UTF-8).",
-}
+var goRouteDifferences = map[string]string{}
 
 func TestParityScrubTelemetryRoute(t *testing.T) {
 	v := loadVectors(t)
@@ -124,7 +121,6 @@ func TestParityInferLayerFromCacheStatus(t *testing.T) {
 
 // goEventDifferences lists event vectors where Go and the SDK disagree on purpose.
 var goEventDifferences = map[string]string{
-	"unix epoch timestamp":  "MISMATCH (reported, minor): the SDK rejects epoch 0 (ms <= 0), Go only rejects the zero time.Time (year 1). Fix: reject Timestamp.UnixMilli() <= 0 in SanitizeTelemetryEvent.",
 	"empty worker id":       "Go cannot tell an empty optional string from an absent one (omitempty struct), the SDK rejects \"\". Accepted leniency.",
 	"empty collection slug": "Same as empty worker id.",
 	"empty layer":           "Same as empty worker id: Go infers the layer, the SDK rejects \"\".",

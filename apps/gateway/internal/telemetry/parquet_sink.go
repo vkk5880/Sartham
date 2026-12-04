@@ -173,7 +173,7 @@ func ScrubRoute(raw string) string {
 	}
 	for _, seg := range strings.Split(path, "/") {
 		dec, err := url.PathUnescape(seg)
-		if err != nil {
+		if err != nil || !utf8.ValidString(dec) {
 			return ""
 		}
 		if dec == "." || dec == ".." || hasControl(dec) || strings.ContainsAny(dec, "\\/") {
@@ -189,7 +189,7 @@ func ScrubRoute(raw string) string {
 				key = p[:eq]
 			}
 			dec, err := url.PathUnescape(key)
-			if err != nil {
+			if err != nil || !utf8.ValidString(dec) {
 				dec = key
 			}
 			if _, bad := redactedQueryKeys[strings.ToLower(dec)]; bad && key != "" {
@@ -224,7 +224,7 @@ func normalize(e EdgeTelemetryEvent) (EdgeTelemetryEvent, bool) {
 	if e.SchemaVersion != 1 && e.SchemaVersion != 2 {
 		return e, false
 	}
-	if e.Timestamp.IsZero() {
+	if e.Timestamp.IsZero() || e.Timestamp.UnixMilli() <= 0 {
 		return e, false
 	}
 	if e.Route = ScrubRoute(e.Route); e.Route == "" {

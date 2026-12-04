@@ -776,3 +776,29 @@ func TestWriterConcurrentEnqueueAndFlush(t *testing.T) {
 		}
 	}
 }
+
+func TestWriterScrubRouteRejectsInvalidUTF8Escapes(t *testing.T) {
+	for _, in := range []string{"/a%ffb", "/%C0%AF", "/%e2%82"} {
+		if got := ScrubTelemetryRoute(in); got != "" {
+			t.Fatalf("ScrubTelemetryRoute(%q) = %q, want rejection", in, got)
+		}
+	}
+	if got := ScrubTelemetryRoute("/caf%C3%A9"); got != "/caf%C3%A9" {
+		t.Fatalf("valid escape changed: %q", got)
+	}
+	// An undecodable query key is compared raw, like the SDK.
+	if got := ScrubTelemetryRoute("/p?%ff=1"); got != "/p?%ff=1" {
+		t.Fatalf("invalid UTF-8 key must stay untouched, got %q", got)
+	}
+}
+
+func TestWriterSanitizeRejectsEpochZeroTimestamp(t *testing.T) {
+	ev := TelemetryEvent{Timestamp: time.Unix(0, 0).UTC(), Route: "/", Status: 200, CacheStatus: "HIT"}
+	if _, ok := SanitizeTelemetryEvent(ev, time.Now()); ok {
+		t.Fatal("epoch zero timestamp must be rejected")
+	}
+	ev.Timestamp = time.Unix(-5, 0).UTC()
+	if _, ok := SanitizeTelemetryEvent(ev, time.Now()); ok {
+		t.Fatal("negative timestamp must be rejected")
+	}
+}
