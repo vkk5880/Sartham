@@ -6,6 +6,7 @@ import * as migration_20261202_185115_m4_door1_collections from './20261202_1851
 import * as migration_20261203_000002_custom_schemas_singular_label from './20261203_000002_custom_schemas_singular_label';
 import * as migration_20261203_100000_v2_ai_settings from './20261203_100000_v2_ai_settings';
 import * as migration_20261203_200000_v2_redirects from './20261203_200000_v2_redirects';
+import * as migration_20261204_100000_site_settings_admin_visibility from './20261204_100000_site_settings_admin_visibility';
 
 export const migrations = [
   {
@@ -47,5 +48,10 @@ export const migrations = [
     up: migration_20261203_200000_v2_redirects.up,
     down: migration_20261203_200000_v2_redirects.down,
     name: '20261203_200000_v2_redirects',
+  },
+  {
+    up: migration_20261204_100000_site_settings_admin_visibility.up,
+    down: migration_20261204_100000_site_settings_admin_visibility.down,
+    name: '20261204_100000_site_settings_admin_visibility',
   },
 ];
