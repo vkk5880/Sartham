@@ -87,8 +87,8 @@ The main session checks a task off after its branch is merged and its self-test 
     - Change: the Go scrubbers reject a path segment whose percent-decoded form is invalid UTF-8 and reject timestamps with `UnixMilli() <= 0`, like the SDK.
     - Commit: `fix(telemetry): align Go scrubbers with the SDK on invalid UTF-8 escapes and epoch timestamps`
 
-- [ ] 8. Gate and sign-off
-  - [ ] 8.1 Gate on `main`
+- [x] 8. Gate and sign-off
+  - [x] 8.1 Gate on `main`
     - Run on `main` with the Step 0 PATH (Node 24 first), logs under `.agents/tasks/task-v2-m6/logs/`:
       - `tsc --noEmit` in `apps/cms`, `packages/sdk`, `packages/cli`.
       - `cd packages/sdk && node_modules/.bin/vitest run` (V1 telemetry tests unchanged).
@@ -103,6 +103,33 @@ The main session checks a task off after its branch is merged and its self-test 
     - Evidence section is added here when the gate passes. Commit: `chore(specs): check off V2-M6 tasks with checkpoint evidence`.
     - _Requirements: 7.4_
 
+## Checkpoint evidence (main)
+
+Run on `main` (HEAD `92b0747` plus this commit) with Node 24.22.1 first and `npm_config_verify_deps_before_run=false`, direct `node_modules/.bin/*`, no `pnpm`. Logs in `.agents/tasks/task-v2-m6/logs/` (local, not committed): `tools.txt`, `gate-tsc.txt`, `gate-sdk.txt`, `gate-go.txt`, `gate-cms.txt`, `gate-eslint.txt`, `gate-nodetest-full.txt`, `gate-licenses.txt`, `next-build.txt`, `daemon-run.txt`, `packager.txt`, `docker-build-skipped.txt`.
+
+Merges (merge commits on `main`): spec `feb2fea`; wave A 1.7.4 (`db80833`), 1.7.5 (`5a038ae`); wave B 1.7.6 (`8e1126d`), 1.7.8 (`8f0d047`); wave C 1.7.7 (`e880998`); fix-v2m5-analytics-wiring (`5e7d4bd`); fix-integration (`58e427e`); fixes fix-telemetry-client-keys (`48fa5f0`), fix-go-scrub-parity (`c2183c5`).
+
+Tools: Go 1.27.4 (CGO and DuckDB build in 21 s), Node v24.22.1, valkey-server 9.0.6, systemd-analyze 252, podman 5.2.3 (no working `conmon`). NOT available in this sandbox: shellcheck, hadolint, yq, litestream, rsync, pwsh (`/projects/sandbox/.tools` from V2-M5 does not exist). Checks that need them were skipped; Compose YAML was parsed with the `yaml` 2.9.1 package from the pnpm store instead.
+
+- Typecheck: `tsc --noEmit` exit 0 in `apps/cms`, `packages/sdk`, `packages/cli`.
+- SDK Vitest: 13 files, 400 passed (baseline 11 files, 288; V1 `tests/telemetry.test.ts` unchanged and green).
+- Go analytics: `gofmt -l .` empty, `go vet ./...` clean, `go test -race -count=1 ./...`: `cmd/analytics`, `internal/api`, `internal/duckdb` ok.
+- Go gateway: `gofmt -l .` empty, `go vet ./...` clean, `go test -race -count=1 ./...`: all 11 packages ok.
+- cms Vitest targeted (`telemetry_v2_integration`, `quiesce`, `quiesce_drain_hook`, `lifecycle-quiesce`, `lifecycle-quiesce-wiring`, `quiesce-route`, `admin_telemetry_client`, `cms_mode`, `payload.config`, `admin_import_boundaries`): 10 files, 214 passed, 1 todo. `admin_site_health.spec.ts` is a Playwright spec, not collected by Vitest.
+- node:test `deploy/tests/*.test.ts scripts/*.test.ts`: 239 tests, 194 passed, 0 failed, 45 skipped (yq-dependent Compose and workflow cases, RUN_DOCKER_SMOKE, RUN_DOCKER_RUN, RUN_BENCHMARKS, tool-absent cases).
+- ESLint (`--max-warnings 0`) on the 5 changed `apps/cms` TS files: 0 errors, 0 warnings. `check-theme-licenses.ts`: 0 violations. `test-workspace.ts`: all checks passed.
+- `next build` (`PAYLOAD_SECRET=build-only-secret-0123456789abcdef DB_DRIVER=sqlite CMS_DATA_DIR=<tmp> --experimental-next-config-strip-types`): exit 0. The "whole project traced" warnings are the same 5 locations as the V2-M5 baseline (`postgresSnapshot.ts:193:23`, `:268:20`, `sqliteSnapshot.ts:110:10`, `:112:21`, `:164:20`); no new ones. `payload-types.ts` unchanged.
+- Real daemon run (built `apps/analytics/cmd/analytics`, `--serve` on an ephemeral 127.0.0.1 port, temp data dir): 4 signed batches of 250 events (mixed V1 and V2) accepted 1000, dropped 0; summary `total_requests` 1000; routes, workers, layers, errors all 200; `/internal/metrics` shows `analytics_events_written_total 1000`, `analytics_events_dropped_total 0`, `analytics_parquet_shards_total 2`; unsigned request 401; SIGTERM: exit 0, 2 shards, 0 `.tmp`, no leftover process.
+- Integration (merged): real binary round trip, 401 (unsigned, wrong path, deploy-style body-only signature, wrong secret), 413, SIGTERM flush, V1 CLI JSON on the same shards, locked `cms.db` untouched (no open fd); cross-language golden vectors (59 routes, 63 events, 14 HMAC vectors) checked by the SDK, `duckdb`, the analytics server and the gateway sink; real `gateway.App` to a real analytics binary: `L1_CACHE` 2, `NEXT_SSR_POOL` 2, `LIVESLOT_EDGE` 1; `Emit` never blocks when analytics is down; CMS `telemetryClient.ts` against the real daemon; `TelemetryBuffer` flushed by the quiesce drain hook.
+- Container build: NOT run. `docker build` fails here (`could not find a working conmon binary`): the V2-M5 podman and `nsrun` wrapper in `/projects/sandbox/.tools` is absent. The standalone tarball packaged fine (`package-standalone.ts`, 49,465,057 bytes, 6,548 entries, 7 `.wasm`). The `analytics-runtime` image build is deferred.
+- Locked files: 0 changes (`git diff --name-only feb2fea^..HEAD` has no `package.json`, lockfile, workspace file, `tsconfig*`, vitest config, `go.mod` or `go.sum`). Nothing under `.github/` or `docs/`. No Python files added. No git tags. No benchmark run.
+
+Bugs found and fixed:
+1. Integration: `telemetryClient.ts` read `requests|count|hits` and never `request_count`, so the Site Health card showed 0 requests per layer and route. Fixed on `wt/fix-telemetry-client-keys` (`48fa5f0`).
+2. Integration: the Go scrubbers (`writer.go`, `parquet_sink.go`) accepted invalid UTF-8 percent escapes and epoch-0 timestamps that the SDK rejects. Fixed on `wt/fix-go-scrub-parity` (`c2183c5`).
+3. Design: the V2-M5 analytics service had no listener, no health check (bookworm-slim has no `wget`) and a read-only telemetry mount that conflicts with a writing daemon. Fixed on `wt/fix-v2m5-analytics-wiring` (`5e7d4bd`) with `analytics --healthcheck` (added in 1.7.7).
+4. Spec: the plan named `packages/sdk/src/telemetry.test.ts` as the V1 test; the real file is `packages/sdk/tests/telemetry.test.ts`. Spec corrected.
+
 ## Deferred
 
 - Numeric claims, all manual GitHub Actions only (`.kiro/steering/benchmarks.md`): 10k-event queries under 15 ms, 50k-event burst under 10 or 50 ms, `0 ms` hot-path impact, L1 under 1 ms and LiveSlot hydration under 0.5 ms with the sink on. Skipped cases, never run, never gate sign-off.
@@ -114,3 +141,7 @@ The main session checks a task off after its branch is merged and its self-test 
 - Replay protection and the v1 envelope for the analytics API (design.md S3).
 - A real `./cms --analytics` helper that sets `ANALYTICS_INTERNAL_URL` (the Compose default is empty, an operator or `.env` sets it).
 - `chi/v5` for the analytics server (locked `go.mod`; switch only if a `GRANT analytics go.mod` is ever given).
+- `analytics-runtime` container build (`docker build --target analytics-runtime`): not possible in this sandbox (no working `conmon`). Run it where the V2-M5 shim or a real Docker exists.
+- Gateway `worker_port` and `trace_id` population, and a separate `L2_HIT` emission (needs the cache to expose its tier).
+- Go-side NFC normalization of routes (needs `golang.org/x/text`, locked `go.mod`); Go cannot distinguish empty optional strings, JSON null and `schema_version: 0` from absent fields (documented skipped vectors).
+- `shellcheck`, `hadolint`, `yq`, `pwsh` runs (tools absent here).
