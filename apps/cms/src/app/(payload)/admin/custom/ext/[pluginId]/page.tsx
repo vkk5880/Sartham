@@ -193,7 +193,7 @@ export default async function CustomExtAdminPage(props: CustomExtAdminPageProps 
       const initial = await listEntries(payload, schema.slug, new URLSearchParams({ limit: '100', sort: '-updatedAt' }), actor)
       return (
         <DynamicEntryManager
-          schema={{ slug: schema.slug, label: schema.label, storageEngine: schema.storageEngine, fields: schema.fields, puckTemplateSlug: schema.puckTemplateSlug }}
+          schema={{ slug: schema.slug, label: schema.label, storageEngine: schema.storageEngine, fields: schema.fields, puckTemplateSlug: schema.puckTemplateSlug, defaultLocale: schema.defaultLocale ?? undefined, supportedLocales: schema.supportedLocales ?? undefined }}
           initialEntries={initial.docs as DynamicEntry[]}
         />
       )

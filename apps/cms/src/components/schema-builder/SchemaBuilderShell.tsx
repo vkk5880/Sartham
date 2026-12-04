@@ -1,10 +1,11 @@
 'use client'
 
 import * as React from 'react'
-import type { CustomFieldDefinition, CustomSchemaDefinition } from '@sartham/sdk/schemas/customEntryContracts'
+import { LocaleCodeSchema, SupportedLocalesSchema, type CustomFieldDefinition, type CustomSchemaDefinition } from '@sartham/sdk/schemas/customEntryContracts'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { CollectionEditor, createDefaultSchemaDefinition } from '@/components/schema-builder/CollectionEditor'
 import { FieldEditor } from '@/components/schema-builder/FieldEditor'
 import { LiveJsonSchemaPreview } from '@/components/schema-builder/LiveJsonSchemaPreview'
@@ -39,6 +40,31 @@ function toDefinition(s: Partial<SchemaBuilderSchema>): CustomSchemaDefinition {
   return { ...createDefaultSchemaDefinition(), ...out } as CustomSchemaDefinition
 }
 
+type LocaleSettings = { defaultLocale?: string; supportedLocales?: string[]; errors: string[] }
+
+/** Blank inputs mean a V1 single-locale schema: no locale keys. Codes are canonicalized by the SDK schemas. */
+function parseLocaleSettings(defaultText: string, supportedText: string): LocaleSettings {
+  const errors: string[] = []
+  const rawDefault = defaultText.trim()
+  const rawList = supportedText.split(',').map((c) => c.trim()).filter(Boolean)
+  let defaultLocale: string | undefined
+  let supportedLocales: string[] | undefined
+  if (rawDefault) {
+    const parsed = LocaleCodeSchema.safeParse(rawDefault)
+    if (parsed.success) defaultLocale = parsed.data
+    else errors.push(`Default locale: ${parsed.error.issues[0]?.message ?? 'Invalid locale code'}`)
+  }
+  if (rawList.length > 0) {
+    const parsed = SupportedLocalesSchema.safeParse(rawList)
+    if (parsed.success) supportedLocales = parsed.data
+    else errors.push(`Supported locales: ${parsed.error.issues[0]?.message ?? 'Invalid locale list'}`)
+  }
+  if (defaultLocale && supportedLocales && !supportedLocales.includes(defaultLocale)) {
+    errors.push('Default locale must be one of the supported locales.')
+  }
+  return { defaultLocale, supportedLocales, errors }
+}
+
 /** Derives a blank singularLabel from the plural label (trailing "ies" -> "y", then a single trailing "s"). */
 export function deriveSingularLabel(label: string): string {
   const t = label.trim()
@@ -64,6 +90,8 @@ export function SchemaBuilderShell({ schemas: initialSchemas, publishUrl = '/api
   const [errors, setErrors] = React.useState<string[]>([])
   const [announcement, setAnnouncement] = React.useState('')
   const [published, setPublished] = React.useState<Published | null>(null)
+  const [defaultLocaleText, setDefaultLocaleText] = React.useState('')
+  const [supportedLocalesText, setSupportedLocalesText] = React.useState('')
   const [busy, setBusy] = React.useState(false)
   const editing = selectedSlug !== null
 
@@ -71,13 +99,21 @@ export function SchemaBuilderShell({ schemas: initialSchemas, publishUrl = '/api
     setSelectedSlug(schema?.slug ?? null)
     setDraft(schema ? toDefinition(schema) : createDefaultSchemaDefinition())
     setVersion(schema?.schemaVersion)
+    setDefaultLocaleText(schema?.defaultLocale ?? '')
+    setSupportedLocalesText((schema?.supportedLocales ?? []).join(', '))
     setConflict(null)
     setErrors([])
     setPublished(null)
     setEditorKey((k) => k + 1)
   }
 
+  const locales = parseLocaleSettings(defaultLocaleText, supportedLocalesText)
+
   const publish = async () => {
+    if (locales.errors.length > 0) {
+      setAnnouncement('Fix the locale settings before publishing.')
+      return
+    }
     setBusy(true)
     setErrors([])
     try {
@@ -85,7 +121,7 @@ export function SchemaBuilderShell({ schemas: initialSchemas, publishUrl = '/api
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ schema: withSingularLabel(draft), ...(editing && version !== undefined ? { expectedSchemaVersion: version } : {}) }),
+        body: JSON.stringify({ schema: { ...withSingularLabel(draft), ...(locales.defaultLocale ? { defaultLocale: locales.defaultLocale } : {}), ...(locales.supportedLocales ? { supportedLocales: locales.supportedLocales } : {}) }, ...(editing && version !== undefined ? { expectedSchemaVersion: version } : {}) }),
       })
       const body = (await res.json().catch(() => ({}))) as {
         error?: string
@@ -174,10 +210,36 @@ export function SchemaBuilderShell({ schemas: initialSchemas, publishUrl = '/api
           key={`f${editorKey}`}
           fields={draft.fields}
           storageEngine={draft.storageEngine}
+          allowLocalized
           availableSchemaSlugs={publishedSlugs.filter((s) => s !== draft.slug)}
           onChange={(fields) => setDraft((d) => ({ ...d, fields }))}
           renderValidation={(field: CustomFieldDefinition, update) => <ValidationRules key={field.name} field={field} onChange={(validation) => update({ validation })} />}
         />
+        <section aria-label="Locales" className="flex flex-col gap-2" data-testid="locale-settings">
+          <h3 className="text-sm font-medium">Locales</h3>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <div className="flex flex-col gap-1">
+              <label htmlFor="schema-default-locale" className="text-sm">
+                Default locale
+              </label>
+              <Input id="schema-default-locale" value={defaultLocaleText} placeholder="en" aria-invalid={locales.errors.length > 0 || undefined} onChange={(e) => setDefaultLocaleText(e.target.value)} />
+            </div>
+            <div className="flex flex-col gap-1">
+              <label htmlFor="schema-supported-locales" className="text-sm">
+                Supported locales
+              </label>
+              <Input id="schema-supported-locales" value={supportedLocalesText} placeholder="en, fr, de" aria-invalid={locales.errors.length > 0 || undefined} onChange={(e) => setSupportedLocalesText(e.target.value)} />
+            </div>
+          </div>
+          <p className="text-xs text-muted-foreground">Comma-separated codes. Leave both blank for a single-locale schema.</p>
+          {locales.errors.length > 0 ? (
+            <ul role="alert" data-testid="locale-errors" className="text-sm text-destructive">
+              {locales.errors.map((e) => (
+                <li key={e}>{e}</li>
+              ))}
+            </ul>
+          ) : null}
+        </section>
         {errors.length > 0 ? (
           <ul role="alert" className="text-sm text-destructive">
             {errors.map((e) => (
@@ -186,7 +248,7 @@ export function SchemaBuilderShell({ schemas: initialSchemas, publishUrl = '/api
           </ul>
         ) : null}
         <div className="flex items-center gap-2">
-          <Button type="button" onClick={() => void publish()} disabled={busy}>
+          <Button type="button" onClick={() => void publish()} disabled={busy || locales.errors.length > 0}>
             {editing ? 'Publish changes' : 'Publish schema'}
           </Button>
           {published ? (

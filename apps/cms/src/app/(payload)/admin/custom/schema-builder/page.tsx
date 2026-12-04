@@ -14,7 +14,7 @@ export interface SchemaBuilderAdminPageProps {
   searchParams?: Promise<RawRouteParams> | RawRouteParams
 }
 
-const FIELDS = ['id', 'slug', 'label', 'description', 'storageEngine', 'ownerKind', 'ownerId', 'fields', 'rbacRules', 'indexes', 'puckTemplateSlug', 'liveSlotTemplate', 'status', 'schemaVersion'] as const
+const FIELDS = ['id', 'slug', 'label', 'description', 'storageEngine', 'ownerKind', 'ownerId', 'fields', 'rbacRules', 'indexes', 'puckTemplateSlug', 'liveSlotTemplate', 'defaultLocale', 'supportedLocales', 'status', 'schemaVersion'] as const
 
 export default async function SchemaBuilderAdminPage(props: SchemaBuilderAdminPageProps = {}) {
   return renderAdminCustomView({
