@@ -1,9 +1,9 @@
 import { APIError } from 'payload';
-import type { GlobalAfterChangeHook, GlobalConfig } from 'payload';
+import type { FieldAccess, GlobalAfterChangeHook, GlobalConfig } from 'payload';
+import { validateVisibilityGroupValue } from '@/lib/admin/visibility';
 import { isAdmin, isPublic } from '@/lib/auth/access';
 import { schedulePostCommitPurge } from '@/lib/cache/purge';
 
-// eslint-disable-next-line no-control-regex
 const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
 
@@ -45,7 +45,6 @@ const visibilityCache = new WeakMap<object, Promise<SiteVisibilitySettings>>();
 
 /** Reads `site-settings.visibility` once per request object. Fails to the defaults when the global is unreadable. */
 export function resolveSiteVisibilitySettings(req: {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   payload?: { findGlobal: (args: any) => Promise<unknown> };
 }): Promise<SiteVisibilitySettings> {
   const hit = visibilityCache.get(req);
@@ -129,6 +128,9 @@ const actorOf = (req: { user?: unknown } | undefined): string | undefined => {
   return id === undefined || id === null ? undefined : String(id);
 };
 
+/** Field-level read guard: the admin navigation choices are not shown to anonymous readers. */
+const readIfAuthenticated: FieldAccess = ({ req }) => Boolean(req.user);
+
 export const purgeSiteSettingsAfterChange: GlobalAfterChangeHook = ({ doc, req }) => {
   schedulePostCommitPurge({ req, mode: 'version_bump', reason: 'site settings changed', actorId: actorOf(req) });
   return doc;
@@ -139,6 +141,13 @@ export const SiteSettings: GlobalConfig = {
   admin: { group: 'Settings' },
   access: { read: isPublic, update: isAdmin },
   hooks: {
+    beforeValidate: [
+      ({ data }) => {
+        const result = validateVisibilityGroupValue(data?.visibility);
+        if (result !== true) throw new APIError(result, 400, undefined, true);
+        return data;
+      },
+    ],
     beforeChange: [
       ({ data }) => {
         if (data && 'siteUrl' in data) {
@@ -177,6 +186,10 @@ export const SiteSettings: GlobalConfig = {
         { name: 'showAuthorAvatar', type: 'checkbox', defaultValue: true },
         { name: 'showPublishDate', type: 'checkbox', defaultValue: true },
         { name: 'allowPublicPublishedVersions', type: 'checkbox', defaultValue: false },
+        { name: 'hiddenNavGroups', type: 'json', defaultValue: [], access: { read: readIfAuthenticated } },
+        { name: 'hiddenNavItems', type: 'json', defaultValue: [], access: { read: readIfAuthenticated } },
+        { name: 'hiddenDashboardCards', type: 'json', defaultValue: [], access: { read: readIfAuthenticated } },
+        { name: 'discourageSearchEngines', type: 'checkbox', defaultValue: false },
       ],
     },
   ],

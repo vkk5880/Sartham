@@ -73,8 +73,8 @@ describe('redirects migration (SQLite)', () => {
   });
 
   it('is the last registered migration on both dialects, with ordered names', () => {
-    expect(sqliteMigrations.at(-1)?.name).toBe(SQLITE_NAME);
-    expect(postgresMigrations.at(-1)?.name).toBe(POSTGRES_NAME);
+    expect(sqliteMigrations.at(-2)?.name).toBe(SQLITE_NAME);
+    expect(postgresMigrations.at(-2)?.name).toBe(POSTGRES_NAME);
     const sorted = (list: Array<{ name: string }>) => list.map((m) => m.name).every((n, i, all) => i === 0 || all[i - 1]! < n);
     expect(sorted(sqliteMigrations)).toBe(true);
     expect(sorted(postgresMigrations)).toBe(true);
@@ -106,8 +106,8 @@ describe('redirects migration (SQLite)', () => {
   }, 40_000);
 
   it('rolls back to the previous shape and applies again', async () => {
-    // The last batch is rolled back as a unit, so apply this migration in a batch of its own.
-    await runMigrations({ migrations: (sqliteMigrations as unknown as readonly DatabaseMigrationEntry[]).slice(0, -1) });
+    // The last batch is rolled back as a unit, so apply this migration (and the V2-M7 one after it) in a batch of their own.
+    await runMigrations({ migrations: (sqliteMigrations as unknown as readonly DatabaseMigrationEntry[]).slice(0, -2) });
     const baseline = await describeTable(dir, 'payload_locked_documents_rels');
     await runMigrations();
     const before = await describeTable(dir, 'payload_locked_documents_rels');
