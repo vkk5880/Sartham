@@ -1,0 +1,101 @@
+{
+  "description": "V2-M8 public API edge cache cases. The gateway test replays request+upstream through the real App handler and checks the store or bypass decision. The cms test calls the real /api/search route for every case with expect.cms and checks status and Cache-Control. expect.cms.auth names how the cms test turns the placeholder credential into a real token.",
+  "cases": [
+    {
+      "name": "search anonymous 200 public header",
+      "request": { "method": "GET", "path": "/api/search", "query": "q=hello", "headers": {} },
+      "upstream": { "status": 200, "headers": { "Cache-Control": "public, s-maxage=15, stale-while-revalidate=60" } },
+      "expect": { "cms": { "status": 200, "cacheControl": "public, s-maxage=15, stale-while-revalidate=60" }, "gateway": { "cacheable": true, "ttlSeconds": 15 } }
+    },
+    {
+      "name": "search with Authorization header",
+      "request": { "method": "GET", "path": "/api/search", "query": "q=hello", "headers": { "Authorization": "Bearer x" } },
+      "upstream": { "status": 200, "headers": { "Cache-Control": "private, no-store" } },
+      "expect": { "cms": { "status": 200, "cacheControl": "private, no-store", "auth": "authorization" }, "gateway": { "cacheable": false } }
+    },
+    {
+      "name": "search with payload-token cookie",
+      "request": { "method": "GET", "path": "/api/search", "query": "q=hello", "headers": { "Cookie": "payload-token=x" } },
+      "upstream": { "status": 200, "headers": { "Cache-Control": "private, no-store" } },
+      "expect": { "cms": { "status": 200, "cacheControl": "private, no-store", "auth": "cookie" }, "gateway": { "cacheable": false } }
+    },
+    {
+      "name": "search invalid pagination 400",
+      "request": { "method": "GET", "path": "/api/search", "query": "q=hello&limit=0", "headers": {} },
+      "upstream": { "status": 400, "headers": { "Cache-Control": "no-store" } },
+      "expect": { "cms": { "status": 400, "cacheControl": "no-store" }, "gateway": { "cacheable": false } }
+    },
+    {
+      "name": "search empty q 200 no-store",
+      "request": { "method": "GET", "path": "/api/search", "query": "q=", "headers": {} },
+      "upstream": { "status": 200, "headers": { "Cache-Control": "no-store" } },
+      "expect": { "cms": { "status": 200, "cacheControl": "no-store" }, "gateway": { "cacheable": false } }
+    },
+    {
+      "name": "posts anonymous 200 without Cache-Control",
+      "request": { "method": "GET", "path": "/api/posts", "query": "limit=12&page=1", "headers": {} },
+      "upstream": { "status": 200, "headers": {} },
+      "expect": { "gateway": { "cacheable": true, "ttlSeconds": 60 } }
+    },
+    {
+      "name": "posts draft query bypasses",
+      "request": { "method": "GET", "path": "/api/posts", "query": "draft=true", "headers": {} },
+      "upstream": { "status": 200, "headers": {} },
+      "expect": { "gateway": { "cacheable": false } }
+    },
+    {
+      "name": "posts by id is not allowlisted",
+      "request": { "method": "GET", "path": "/api/posts/1", "query": "", "headers": {} },
+      "upstream": { "status": 200, "headers": {} },
+      "expect": { "gateway": { "cacheable": false } }
+    },
+    {
+      "name": "posts upstream Set-Cookie is never stored",
+      "request": { "method": "GET", "path": "/api/posts", "query": "limit=3", "headers": {} },
+      "upstream": { "status": 200, "headers": { "Set-Cookie": "sid=1; Path=/" } },
+      "expect": { "gateway": { "cacheable": false } }
+    },
+    {
+      "name": "posts upstream Vary star is never stored",
+      "request": { "method": "GET", "path": "/api/posts", "query": "limit=4", "headers": {} },
+      "upstream": { "status": 200, "headers": { "Vary": "*" } },
+      "expect": { "gateway": { "cacheable": false } }
+    },
+    {
+      "name": "posts upstream 404 is never stored",
+      "request": { "method": "GET", "path": "/api/posts", "query": "limit=5", "headers": {} },
+      "upstream": { "status": 404, "headers": {} },
+      "expect": { "gateway": { "cacheable": false } }
+    },
+    {
+      "name": "posts upstream 500 is never stored",
+      "request": { "method": "GET", "path": "/api/posts", "query": "limit=6", "headers": {} },
+      "upstream": { "status": 500, "headers": {} },
+      "expect": { "gateway": { "cacheable": false } }
+    },
+    {
+      "name": "posts unknown cookie fails closed",
+      "request": { "method": "GET", "path": "/api/posts", "query": "limit=7", "headers": { "Cookie": "_ga=1" } },
+      "upstream": { "status": 200, "headers": {} },
+      "expect": { "gateway": { "cacheable": false } }
+    },
+    {
+      "name": "posts anonymous allowlisted cookie still cached",
+      "request": { "method": "GET", "path": "/api/posts", "query": "limit=8", "headers": { "Cookie": "cookie_consent=1" } },
+      "upstream": { "status": 200, "headers": {} },
+      "expect": { "gateway": { "cacheable": true, "ttlSeconds": 60 } }
+    },
+    {
+      "name": "next static chunk",
+      "request": { "method": "GET", "path": "/_next/static/chunk.js", "query": "", "headers": {} },
+      "upstream": { "status": 200, "headers": { "Content-Type": "application/javascript" } },
+      "expect": { "gateway": { "cacheable": true, "ttlSeconds": 3600 } }
+    },
+    {
+      "name": "HEAD posts served from the GET entry",
+      "request": { "method": "HEAD", "path": "/api/posts", "query": "limit=9", "headers": {}, "warmupGet": true },
+      "upstream": { "status": 200, "headers": {} },
+      "expect": { "gateway": { "cacheable": true, "ttlSeconds": 60 } }
+    }
+  ]
+}
