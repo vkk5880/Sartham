@@ -1012,6 +1012,16 @@ export interface _CustomSchema {
     | null;
   puckTemplateSlug?: string | null;
   liveSlotTemplate?: string | null;
+  defaultLocale?: string | null;
+  supportedLocales?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   isSystem?: boolean | null;
   schemaVersion?: number | null;
   status: 'draft' | 'published' | 'archived';
@@ -1036,6 +1046,15 @@ export interface CustomEntry {
     | number
     | boolean
     | null;
+  translations?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   aiBatchId?: string | null;
   updatedAt: string;
   createdAt: string;
@@ -1047,6 +1066,7 @@ export interface CustomEntry {
 export interface CustomEntryUniqueKey {
   id: number;
   schemaSlug: string;
+  locale: string;
   fieldName: string;
   valueHash: string;
   entryId: string;
@@ -1831,6 +1851,8 @@ export interface _CustomSchemasSelect<T extends boolean = true> {
   indexes?: T;
   puckTemplateSlug?: T;
   liveSlotTemplate?: T;
+  defaultLocale?: T;
+  supportedLocales?: T;
   isSystem?: T;
   schemaVersion?: T;
   status?: T;
@@ -1846,6 +1868,7 @@ export interface CustomEntriesSelect<T extends boolean = true> {
   slug?: T;
   status?: T;
   data?: T;
+  translations?: T;
   aiBatchId?: T;
   updatedAt?: T;
   createdAt?: T;
@@ -1856,6 +1879,7 @@ export interface CustomEntriesSelect<T extends boolean = true> {
  */
 export interface CustomEntryUniqueKeysSelect<T extends boolean = true> {
   schemaSlug?: T;
+  locale?: T;
   fieldName?: T;
   valueHash?: T;
   entryId?: T;
@@ -2180,6 +2204,34 @@ export interface SiteSetting {
     showAuthorAvatar?: boolean | null;
     showPublishDate?: boolean | null;
     allowPublicPublishedVersions?: boolean | null;
+    hiddenNavGroups?:
+      | {
+          [k: string]: unknown;
+        }
+      | unknown[]
+      | string
+      | number
+      | boolean
+      | null;
+    hiddenNavItems?:
+      | {
+          [k: string]: unknown;
+        }
+      | unknown[]
+      | string
+      | number
+      | boolean
+      | null;
+    hiddenDashboardCards?:
+      | {
+          [k: string]: unknown;
+        }
+      | unknown[]
+      | string
+      | number
+      | boolean
+      | null;
+    discourageSearchEngines?: boolean | null;
   };
   updatedAt?: string | null;
   createdAt?: string | null;
@@ -2403,6 +2455,10 @@ export interface SiteSettingsSelect<T extends boolean = true> {
         showAuthorAvatar?: T;
         showPublishDate?: T;
         allowPublicPublishedVersions?: T;
+        hiddenNavGroups?: T;
+        hiddenNavItems?: T;
+        hiddenDashboardCards?: T;
+        discourageSearchEngines?: T;
       };
   updatedAt?: T;
   createdAt?: T;
