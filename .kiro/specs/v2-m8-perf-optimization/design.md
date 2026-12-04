@@ -218,4 +218,47 @@ No package version differs from `/.kiro/steering/version-overrides.md`: the plan
 Merge-time differences reported by sub-agents are appended below.
 
 ### Reported at merge
-(none yet)
+
+8.1.1 (merge `37a4088`):
+- Extra export `invalidateFrontendCacheForChange(tag)`: invalidates the tag, then schedules the S2 trailing purge. The hooks call it. `invalidateFrontendCacheByTag` alone schedules nothing.
+- The trailing purge loads `purge.ts` through a literal dynamic `import('@/lib/cache/purge')` inside the timer, so `purge.ts` stays out of the `(frontend)` module graph.
+- Hooks run inside the write transaction, before commit. A read between the hook and the commit can re-cache the old value for up to the S2 bound (5 s fresh plus 5 s stale). The 12 s trailing purge clears the edge. Integration 6.1 checks this.
+- The `navigation` cache has no tag for page or post status changes. A linked page that gets unpublished can stay in a menu for up to 10 s (bounded by S2).
+- `resolveNavigationData` reads header and footer at `depth: 1` (was 3) and already used `Promise.all`. `HomePage` never awaited `searchParams`, and `generateMetadata` never called `resolveNavigationData`, so neither had anything to remove.
+- `navigation-menus` `afterDelete` also invalidates.
+- Existing tests now call `resetInstalledLockCacheForTests()` where they rewrite or delete `.installed` within one data dir: `setup_api_route`, `setup_lockfile`, `setup_wizard_service`.
+- Process: the implementation was written before the test. The failing evidence was produced by stashing the source and running the new test against the baseline: 14 of 25 failed.
+
+8.2.1 (merge `306e754`):
+- No private-site flag exists in `SiteSettings` today. The route reads `site-settings.visibility.privateSite === true`, which is never set, so the 403 path is only covered with a stubbed `findGlobal`. Adding the field is a SiteSettings change and is deferred.
+- An empty or token-less `q` returns `200 { docs: [], query: '' }` with `Cache-Control: no-store`, because no audience lookup happens before the answer.
+- The `posts_fts` rowid equals `posts.id`. `posts_fts_au` fires only on changes to `id`, `title`, `excerpt`, `slug` or `_status`.
+- A draft-only save of a published post leaves the `posts` row unchanged (verified on a real DB).
+- Route helpers are not exported, because Next.js route files only allow route exports.
+- `paywallGate.ts` and `blog/page.tsx` are unchanged. The memo already existed, and the listing already used `select` with `depth: 1`.
+- The `payload.config.ts` `Pick<Config>` return type gains `'maxDepth'`.
+- Pinned-offset tests edited: `door1_static_migrations`, `site_settings_visibility`, `custom_entries_localized_storage`, `migrator_redirects_migration`, `v2m7_integration_migrations`.
+- ESLint `--max-warnings 0` fails on `SearchModalIsland.tsx:41`, an unused `eslint-disable no-control-regex` on an untouched line. This goes to a fix branch.
+
+8.3.1 (merge `f41cf0e`):
+- New exports in `db/sqlite.ts`: `resolveSqliteSynchronous`, `buildConnectionPragmas`, `installConnectionPragmaHook`.
+- The pragma pass for libSQL's replacement connection starts right after `BEGIN` and runs during the transaction body. `execute`, `batch`, `executeMultiple`, `migrate` and the next `transaction()` all wait for it.
+- The health latch is keyed by the `payload.db` adapter object in a `WeakMap` with a 30 s window. `db/index.ts` is unchanged.
+- The drain hook `gateway-purge` is registered at import and again, idempotently, on each enqueue.
+- `ScheduledPurge.flush()` resolves with `[]` after a rollback or a batch that failed after retries, instead of rejecting.
+- An overflow of more than 1 000 unique paths collapses to one `version_bump`. Exactly 1 000 stays a `url` batch.
+- No README note: there is no existing DB-settings section, so the trade-off is documented in the code comment.
+- `Posts.ts` is unchanged: the test proves one visibility lookup per request.
+- ESLint `--max-warnings 0` fails on unused `eslint-disable` comments at `purge.ts:61` and `pipeline.ts:10` (untouched lines). This goes to a fix branch.
+
+8.4.1 (merge `befe38e`):
+- Extra exports: `cache.StaleGraceWindow`, `cache.ContainsLiveSlotMarker`, `TwoTierConfig.Now`, `RouteDecision.PublicEdge`, `RouteDecision.CapToUpstreamTTL`, `singleflight.Request.CapToUpstream`.
+- `Lookup` also returns zero-copy views. All readers were checked to copy before mutating.
+- The public-edge allowlist is evaluated before the route tree's fail-closed bypass-all state, so it does not depend on `template_routes`.
+- `HEAD` is served from the GET entry on a hit and proxied without storing on a miss.
+- `FlushInterval` is now 0. Go's ReverseProxy flushes `text/event-stream` and unknown-length responses immediately, and a test proves streaming still flushes.
+- An upstream `s-maxage`/`max-age` of 0 under `CapToUpstream` means the response is not stored.
+- Not applicable (pattern absent from the code): `inFlightMu`, `srvMu`, `allowedHostLookup`, per-request `SyncCacheStats` (it runs only on a metrics scrape), `headerValuesCI`, `r.Clone` in `TraceparentMiddleware`, `OR CAST(id AS TEXT)`. `store.go` already uses bound `id IN (...) OR slug IN (...)`. `otel.go` and `sqlite_store.go` are unchanged.
+- `deferredReader` uses an `atomic.Pointer`.
+- Caveat: the disk L2 RAM index assumes one process per L2 directory.
+- Not yet tested through the full gateway request flow (handed to integration 6.4): the `HEAD` path, the `HasLiveSlots` skip in `writeResponse`, and an `/api/posts` hit.
