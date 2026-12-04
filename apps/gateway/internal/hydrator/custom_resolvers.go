@@ -62,22 +62,37 @@ type CustomSlot struct {
 	Name         string
 	SQLTemplate  string
 	RequiresAuth bool
-	// FallbackSQL runs when SQLTemplate fails (for example a missing table) or
-	// returns no rows. Only built-in slots set it.
-	FallbackSQL string
+	// resolve is set only by the built-in commerce slots registered by
+	// RegisterBuiltinCommerceResolvers. It runs instead of SQLTemplate.
+	resolve builtinResolver
 }
 
 func (s CustomSlot) authBound() bool {
 	return s.RequiresAuth || strings.Contains(s.SQLTemplate, ":auth") || strings.Contains(s.SQLTemplate, "{{auth}}")
 }
 
-// builtinSlots are registered for every site. Missing commerce tables omit the slot.
-var builtinSlots = []CustomSlot{
-	{Name: "commerce_price", SQLTemplate: `SELECT "price" FROM "ext_products" WHERE ("sku" = $1 OR CAST("id" AS TEXT) = $1) AND "catalog_status" = 'active'`,
-		FallbackSQL: `SELECT "price" FROM "products" WHERE ("slug" = $1 OR CAST("id" AS TEXT) = $1) AND "status" = 'published'`},
-	{Name: "commerce_stock", SQLTemplate: `SELECT "stock" FROM "ext_products" WHERE ("sku" = $1 OR CAST("id" AS TEXT) = $1) AND "catalog_status" = 'active'`,
-		FallbackSQL: `SELECT "stock" FROM "products" WHERE ("slug" = $1 OR CAST("id" AS TEXT) = $1) AND "status" = 'published'`},
-	{Name: "cart_badge", SQLTemplate: `SELECT COALESCE(SUM("quantity"), 0) FROM "cart_items" WHERE "user_id" = :auth`, RequiresAuth: true},
+// RegisterBuiltinCommerceResolvers installs commerce_price, commerce_stock and
+// cart_badge on the registry, reading through store. It is idempotent: a
+// second call replaces the entries and never duplicates them. Built-ins win
+// over theme slots of the same name.
+func RegisterBuiltinCommerceResolvers(registry *CustomSlotRegistry, store LiveSlotReader) error {
+	if registry == nil {
+		return errors.New("hydrator: nil custom slot registry")
+	}
+	slots := []CustomSlot{
+		{Name: "commerce_price", resolve: commerceValueResolver(store, "price")},
+		{Name: "commerce_stock", resolve: commerceValueResolver(store, "stock")},
+		{Name: "cart_badge", RequiresAuth: true, resolve: cartBadgeResolver(store)},
+	}
+	registry.mu.Lock()
+	defer registry.mu.Unlock()
+	if registry.builtins == nil {
+		registry.builtins = map[string]CustomSlot{}
+	}
+	for _, s := range slots {
+		registry.builtins[s.Name] = s
+	}
+	return nil
 }
 
 // CustomSlotRegistry resolves `custom:<name>[:args]` keys. Theme slots are
@@ -88,13 +103,16 @@ type CustomSlotRegistry struct {
 
 	mu         sync.RWMutex
 	themes     map[string]map[string]CustomSlot // "slug@version" -> name -> slot
+	builtins   map[string]CustomSlot            // commerce built-ins, never overridden by themes
 	activeKey  string
 	loadErrors []string
 }
 
 // NewCustomSlotRegistry builds a registry over reader and $CMS_DATA_DIR.
 func NewCustomSlotRegistry(reader LiveSlotReader, dataDir string) *CustomSlotRegistry {
-	return &CustomSlotRegistry{reader: reader, dataDir: dataDir, themes: map[string]map[string]CustomSlot{}}
+	r := &CustomSlotRegistry{reader: reader, dataDir: dataDir, themes: map[string]map[string]CustomSlot{}}
+	_ = RegisterBuiltinCommerceResolvers(r, reader)
+	return r
 }
 
 // LoadErrors lists manifests rejected at load, without file contents.
@@ -215,13 +233,11 @@ func loadThemeManifest(root *os.Root, slug string) (string, map[string]CustomSlo
 
 func (r *CustomSlotRegistry) lookup(name string) (CustomSlot, bool) {
 	name = strings.ToLower(name)
-	for _, b := range builtinSlots {
-		if b.Name == name {
-			return b, true
-		}
-	}
 	r.mu.RLock()
 	defer r.mu.RUnlock()
+	if b, ok := r.builtins[name]; ok {
+		return b, true
+	}
 	if s, ok := r.themes[r.activeKey][name]; ok {
 		return s, true
 	}
@@ -273,16 +289,25 @@ func (r *CustomSlotRegistry) runSlot(ctx context.Context, slot CustomSlot, encod
 	}
 	qctx, cancel := context.WithTimeout(ctx, customSlotTimeout)
 	defer cancel()
-	rows, err := r.queryTemplate(qctx, slot.SQLTemplate, userArgs, authUserID)
-	// Fall back to the legacy table only when the first query found nothing or
-	// the table is missing. Timeouts and other failures surface as errors.
-	if slot.FallbackSQL != "" && ((err == nil && len(rows) == 0) || isMissingTableErr(err)) {
-		fctx, fcancel := context.WithTimeout(ctx, customSlotTimeout)
-		defer fcancel()
-		if frows, ferr := r.queryTemplate(fctx, slot.FallbackSQL, userArgs, authUserID); ferr == nil {
-			rows, err = frows, nil
+	if slot.resolve != nil {
+		arg := ""
+		if len(userArgs) > 0 {
+			arg = userArgs[0]
 		}
+		v, err := slot.resolve(qctx, arg, authUserID)
+		if err != nil || v == nil {
+			return nil, err
+		}
+		b, err := json.Marshal(v)
+		if err != nil {
+			return nil, err
+		}
+		if len(b) > customSlotMaxResult {
+			return nil, ErrCustomSlotResultTooLarge
+		}
+		return v, nil
 	}
+	rows, err := r.queryTemplate(qctx, slot.SQLTemplate, userArgs, authUserID)
 	if err != nil {
 		return nil, err
 	}
@@ -380,4 +405,248 @@ func isMissingTableErr(err error) bool {
 	m := strings.ToLower(err.Error())
 	return strings.Contains(m, "42p01") || strings.Contains(m, "no such table") ||
 		(strings.Contains(m, "relation") && strings.Contains(m, "does not exist"))
+}
+
+// builtinResolver resolves one built-in slot. A nil value omits the key.
+type builtinResolver func(ctx context.Context, arg, authUserID string) (any, error)
+
+const (
+	commerceSchemaSlug  = "products"
+	commerceMaxLookups  = 20
+	commerceSchemaTable = "custom_schemas"
+)
+
+// commerceSchemaTables lists the schema tables in lookup order (same as store.go).
+var commerceSchemaTables = [...]string{commerceSchemaTable, "_custom_schemas"}
+
+// cartTables are tried in order: Door 1 table engine form, then the legacy table.
+var cartTables = [...]string{"ext_cart_items", "cart_items"}
+
+func queryPlaceholder(dialect string, n int) string {
+	if dialect == "postgres" {
+		return "$" + strconv.Itoa(n)
+	}
+	return "?"
+}
+
+// commerceSchema is the gate result for the `products` schema.
+type commerceSchema struct {
+	table     bool
+	hasSku    bool
+	hasStatus bool
+	field     schemaField
+}
+
+// loadCommerceSchema returns the products schema only when it is published,
+// its read rule is `public` and the requested field is liveSlotPublic.
+func loadCommerceSchema(ctx context.Context, store LiveSlotReader, field string) (*commerceSchema, error) {
+	for _, tbl := range commerceSchemaTables {
+		q := `SELECT "storage_engine", "rbac_rules", "fields" FROM "` + tbl + `" WHERE "status" = 'published' AND "slug" = ` + queryPlaceholder(store.Dialect(), 1)
+		rows, err := store.QueryRows(ctx, q, 2, commerceSchemaSlug)
+		if err != nil {
+			if isMissingTableErr(err) {
+				continue
+			}
+			return nil, err
+		}
+		if len(rows) != 1 {
+			return nil, nil
+		}
+		var rules struct {
+			Read string `json:"read"`
+		}
+		if jsonText(rows[0]["rbac_rules"], &rules) != nil || rules.Read != "public" {
+			return nil, nil
+		}
+		var fields []schemaField
+		if jsonText(rows[0]["fields"], &fields) != nil {
+			return nil, nil
+		}
+		cs := &commerceSchema{table: rows[0]["storage_engine"] == "table"}
+		found := false
+		for _, f := range fields {
+			switch f.Name {
+			case "sku":
+				cs.hasSku = true
+			case "catalog_status":
+				cs.hasStatus = true
+			case field:
+				cs.field, found = f, true
+			}
+		}
+		if !found || !cs.field.LiveSlotPublic {
+			return nil, nil
+		}
+		return cs, nil
+	}
+	return nil, nil
+}
+
+// commerceValueResolver serves `custom:commerce_<field>:<skuOrIdOrSlug>` for
+// price and stock on the `products` schema, mirroring the CMS resolver:
+// published public schema, liveSlotPublic field, published entry and
+// catalog_status = 'active' when that field exists. SQL is static text with
+// bound arguments only; identifiers are fixed constants.
+func commerceValueResolver(store LiveSlotReader, field string) builtinResolver {
+	return func(ctx context.Context, arg, _ string) (any, error) {
+		if store == nil || arg == "" {
+			return nil, nil
+		}
+		cs, err := loadCommerceSchema(ctx, store, field)
+		if err != nil || cs == nil {
+			return nil, err
+		}
+		dial := store.Dialect()
+		var conds []string
+		var args []any
+		bind := func(v any) string {
+			args = append(args, v)
+			return queryPlaceholder(dial, len(args))
+		}
+		var q string
+		var skuCond string
+		if cs.table {
+			cols := `"id", "slug", `
+			if cs.hasSku {
+				cols += `"sku", `
+			}
+			// field is one of the fixed constants "price" or "stock".
+			q = `SELECT ` + cols + `"` + field + `" FROM "ext_products" WHERE "status" = 'published'`
+			if cs.hasStatus {
+				q += ` AND "catalog_status" = 'active'`
+			}
+			skuCond = `"sku" = `
+		} else {
+			q = `SELECT "id", "slug", "data" FROM "custom_entries" WHERE "schema_slug" = ` + bind(commerceSchemaSlug) + ` AND "status" = 'published'`
+			skuCond = `json_extract("data", '$.sku') = `
+			if dial == "postgres" {
+				skuCond = `"data"->>'sku' = `
+			}
+		}
+		if cs.hasSku {
+			conds = append(conds, skuCond+bind(arg))
+		}
+		if numericIDRe.MatchString(arg) {
+			n, _ := strconv.ParseInt(arg, 10, 64)
+			conds = append(conds, `"id" = `+bind(n))
+		}
+		conds = append(conds, `"slug" = `+bind(arg))
+		q += ` AND (` + strings.Join(conds, " OR ") + `) LIMIT ` + strconv.Itoa(commerceMaxLookups)
+		rows, err := store.QueryRows(ctx, q, customSlotMaxRows, args...)
+		if err != nil {
+			return nil, err
+		}
+		if !cs.table {
+			rows = decodeEntryRows(rows)
+			if cs.hasStatus {
+				kept := rows[:0]
+				for _, r := range rows {
+					if r["catalog_status"] == "active" {
+						kept = append(kept, r)
+					}
+				}
+				rows = kept
+			}
+		}
+		row := pickCommerceRow(rows, arg, cs.hasSku)
+		if row == nil || row[field] == nil {
+			return nil, nil
+		}
+		return decodeCustomValue(cs.table, cs.field, row[field]), nil
+	}
+}
+
+// pickCommerceRow prefers an exact sku match, then the id, then the slug.
+func pickCommerceRow(rows []map[string]any, arg string, hasSku bool) map[string]any {
+	if hasSku {
+		for _, r := range rows {
+			if s, ok := r["sku"].(string); ok && s == arg {
+				return r
+			}
+		}
+	}
+	for _, r := range rows {
+		if idString(r["id"]) == arg {
+			return r
+		}
+	}
+	for _, r := range rows {
+		if s, ok := r["slug"].(string); ok && s == arg {
+			return r
+		}
+	}
+	return nil
+}
+
+// decodeEntryRows flattens custom_entries.data into each row, with id and slug
+// taking precedence over keys inside data.
+func decodeEntryRows(rows []map[string]any) []map[string]any {
+	out := make([]map[string]any, 0, len(rows))
+	for _, r := range rows {
+		data := map[string]any{}
+		switch t := r["data"].(type) {
+		case string:
+			if t != "" {
+				_ = json.Unmarshal([]byte(t), &data)
+			}
+		case map[string]any:
+			for k, v := range t {
+				data[k] = v
+			}
+		}
+		data["id"], data["slug"] = r["id"], r["slug"]
+		out = append(out, data)
+	}
+	return out
+}
+
+// cartBadgeResolver sums the caller's own cart quantities. ext_cart_items is
+// tried first, then cart_items. A successful query returns its sum, even 0. A
+// missing table or failing query moves on, and an authenticated user whose
+// tables are all unusable gets 0 (the CMS agrees). A timeout omits the key.
+func cartBadgeResolver(store LiveSlotReader) builtinResolver {
+	return func(ctx context.Context, _, authUserID string) (any, error) {
+		if store == nil || authUserID == "" {
+			return nil, nil
+		}
+		var user any = authUserID
+		if n, err := strconv.ParseInt(authUserID, 10, 64); err == nil {
+			user = n
+		}
+		for _, tbl := range cartTables {
+			q := `SELECT COALESCE(SUM("quantity"), 0) AS "total" FROM "` + tbl + `" WHERE "user_id" = ` + queryPlaceholder(store.Dialect(), 1)
+			rows, err := store.QueryRows(ctx, q, 1, user)
+			if err != nil {
+				if ctx.Err() != nil {
+					return nil, ctx.Err()
+				}
+				continue
+			}
+			if len(rows) != 1 {
+				continue
+			}
+			return cartTotal(rows[0]["total"]), nil
+		}
+		return int64(0), nil
+	}
+}
+
+func cartTotal(v any) int64 {
+	var n int64
+	switch t := v.(type) {
+	case int64:
+		n = t
+	case int32:
+		n = int64(t)
+	case float64:
+		n = int64(t)
+	case string:
+		if f, err := strconv.ParseFloat(t, 64); err == nil {
+			n = int64(f)
+		}
+	}
+	if n < 0 {
+		return 0
+	}
+	return n
 }

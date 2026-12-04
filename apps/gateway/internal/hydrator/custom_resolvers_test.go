@@ -275,8 +275,10 @@ func TestCustomResolversOnlyActiveThemeVersionIsCallable(t *testing.T) {
 func TestCustomResolversCommerceBuiltinsResolveRows(t *testing.T) {
 	reg, _, _, w := resolverFixture(t)
 	for _, q := range []string{
-		`CREATE TABLE ext_products (id integer, title text, price real, stock integer, catalog_status text, sku text)`,
-		`INSERT INTO ext_products VALUES (1,'Kit',19.5,7,'active','starter-kit'),(2,'Old',5,0,'draft','old-kit')`,
+		`INSERT INTO custom_schemas VALUES (10,'products','table','published','{"read":"public"}','[{"name":"sku","type":"text"},{"name":"price","type":"number","liveSlotPublic":true},{"name":"stock","type":"number","liveSlotPublic":true},{"name":"catalog_status","type":"text"}]')`,
+		`CREATE TABLE ext_products (id integer, slug text, status text, title text, price real, stock integer, catalog_status text, sku text)`,
+		`INSERT INTO ext_products VALUES (1,'kit','published','Kit',19.5,7,'active','starter-kit'),(2,'old','published','Old',5,0,'draft','old-kit')`,
+		// A physical legacy "products" table is no longer read (Door 1 never creates it).
 		`CREATE TABLE products (id integer, slug text, price real, stock integer, status text)`,
 		`INSERT INTO products VALUES (9,'legacy',3.25,4,'published')`,
 	} {
@@ -285,10 +287,10 @@ func TestCustomResolversCommerceBuiltinsResolveRows(t *testing.T) {
 		}
 	}
 	got := reg.ResolveBatch(context.Background(), keysOf(t, "custom:commerce_price:starter-kit", "custom:commerce_stock:1", "custom:commerce_price:old-kit", "custom:commerce_price:legacy", "custom:commerce_stock:9"), "")
-	if len(got) != 4 {
-		t.Fatalf("want 4 resolved slots, got %v", got)
+	if len(got) != 2 {
+		t.Fatalf("want 2 resolved slots, got %v", got)
 	}
-	for raw, want := range map[string]any{"custom:commerce_price:starter-kit": 19.5, "custom:commerce_stock:1": int64(7), "custom:commerce_price:legacy": 3.25, "custom:commerce_stock:9": int64(4)} {
+	for raw, want := range map[string]any{"custom:commerce_price:starter-kit": 19.5, "custom:commerce_stock:1": int64(7)} {
 		if got[raw] != want {
 			t.Fatalf("%s = %v (%T), want %v", raw, got[raw], got[raw], want)
 		}
@@ -302,8 +304,9 @@ func TestCustomResolversBuiltinsAndMissingCommerceTables(t *testing.T) {
 	reg, _, _, _ := resolverFixture(t)
 	ctx := context.Background()
 	got := reg.ResolveBatch(ctx, keysOf(t, "custom:commerce_price:sku-1", "custom:commerce_stock:sku-1", "custom:cart_badge"), "10")
-	if len(got) != 0 {
-		t.Fatalf("absent commerce tables must omit the slots: %v", got)
+	// Product keys are omitted; cart_badge is 0 for an authenticated user, as in the CMS.
+	if len(got) != 1 || got["custom:cart_badge"] != int64(0) {
+		t.Fatalf("absent commerce tables must omit the product slots: %v", got)
 	}
 	if !reg.RequiresAuth(keysOf(t, "custom:cart_badge")[0]) || reg.RequiresAuth(keysOf(t, "custom:commerce_price:x")[0]) {
 		t.Fatal("cart_badge is auth-bound, commerce_price is not")
