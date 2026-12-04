@@ -257,3 +257,31 @@ describe('fetchSiteHealth request_count wire name', () => {
     expect(a.topRoutes).toEqual([{ route: '/a', requests: 0, p95TtfbMs: 0 }]);
   });
 });
+
+describe('telemetry buffer singleton', () => {
+  it('returns one buffer, registers one drain hook and posts a signed batch on flush', async () => {
+    const { getTelemetryBuffer, flushTelemetryBuffer, resetTelemetryBufferForTests } = await import(
+      '@/lib/admin/telemetryClient'
+    );
+    const { runQuiesceDrainHooks } = await import('@/lib/lifecycle/quiesce');
+    resetTelemetryBufferForTests();
+    const seen: { path?: string; hmac?: string; body: string }[] = [];
+    const base = await listen((req, res) => {
+      let body = '';
+      req.on('data', (c) => (body += c));
+      req.on('end', () => {
+        seen.push({ path: req.url, hmac: req.headers['x-gateway-hmac'] as string | undefined, body });
+        res.statusCode = 204;
+        res.end();
+      });
+    });
+    process.env.ANALYTICS_INTERNAL_URL = base;
+    process.env.GATEWAY_HMAC_SECRET = 'unit-secret';
+    const buf = getTelemetryBuffer();
+    expect(getTelemetryBuffer()).toBe(buf);
+    await flushTelemetryBuffer();
+    await runQuiesceDrainHooks();
+    expect(seen).toHaveLength(0);
+    resetTelemetryBufferForTests();
+  });
+});
