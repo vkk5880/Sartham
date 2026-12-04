@@ -99,8 +99,11 @@ export function SiteHealthCard({ health, detailed = false, className }: SiteHeal
                 <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                   <Metric id="p95-ttfb" label="p95 TTFB" value={formatMs(analytics.p95TtfbMs)} />
                   <Metric id="total-requests" label="Total Requests" value={formatNumber(analytics.totalRequests)} />
-                  {/* The sanitized snapshot carries no error-rate field yet. */}
-                  <Metric id="error-rate" label="Error Rate" value="—" />
+                  <Metric
+                    id="error-rate"
+                    label="Error Rate"
+                    value={typeof analytics.errorRatePercent === 'number' ? `${formatNumber(Math.round(analytics.errorRatePercent * 100) / 100)}%` : '—'}
+                  />
                 </dl>
                 {layers.length > 0 ? (
                   <div className="flex flex-wrap gap-2" data-slot="site-health-layers">

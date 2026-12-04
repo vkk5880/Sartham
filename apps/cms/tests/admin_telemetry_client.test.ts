@@ -186,6 +186,30 @@ describe('fetchSiteHealth', () => {
   });
 });
 
+describe('fetchSiteHealth error rate', () => {
+  async function summaryFor(summary: unknown) {
+    const gateway = await listen((_req, res) => res.end(PROM));
+    const analytics = await listen((req, res) => {
+      res.setHeader('content-type', 'application/json');
+      if (req.url === '/internal/analytics/layers') res.end(JSON.stringify({ layers: [] }));
+      else if (req.url === '/internal/analytics/routes') res.end(JSON.stringify({ routes: [] }));
+      else res.end(JSON.stringify(summary));
+    });
+    process.env.GATEWAY_INTERNAL_URL = gateway;
+    process.env.ANALYTICS_INTERNAL_URL = analytics;
+    process.env.GATEWAY_HMAC_SECRET = 'unit-test-secret-unit-test-secret-00';
+    return (await fetchSiteHealth()).analytics;
+  }
+
+  it('maps the summary error_rate percent to errorRatePercent', async () => {
+    expect((await summaryFor({ total_requests: 5, error_rate: 2.5 })).errorRatePercent).toBe(2.5);
+  });
+
+  it('leaves errorRatePercent undefined when the summary has no error rate', async () => {
+    expect((await summaryFor({ total_requests: 5 })).errorRatePercent).toBeUndefined();
+  });
+});
+
 describe('fetchSiteHealth request_count wire name', () => {
   async function healthFor(layers: unknown[], routes: unknown[]) {
     const gateway = await listen((_req, res) => res.end(PROM));
