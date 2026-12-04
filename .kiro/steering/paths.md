@@ -4,22 +4,19 @@ inclusion: always
 
 # Paths and Environment Mapping
 
-The repo moves between machines (Windows dev box, VMs, sandboxes, codespaces). Absolute paths written in plans, prompts, steering or specs may point at a machine that is not the current one.
+The repo moves between machines (dev boxes, VMs, sandboxes, Codespaces, CI). Paths written in plans, prompts, steering or specs must work on any of them.
 
 ## Rule
 
-- Every path in docs, specs, reports and briefings is **repo-root-relative** and starts with `/`: `/apps/cms/src/...`, `/packages/sdk/...`, `/docs/plans/...`, `/.kiro/specs/...`. `/` means the repo root, not the filesystem root.
-- Never write a machine-specific absolute path (`/home/<user>/Sartham`, `/projects/sandbox/Sartham`, `C:\...`, `file:///`) into a repo file.
-- When a plan, prompt or steering file names a machine-specific path, strip the old repo prefix and resolve the rest against the current repo root. Examples:
-  - `/docs/plans/x/OUTPUTS.md` -> `<repo root>/docs/plans/x/OUTPUTS.md`
-  - `/projects/sandbox/Sartham/.worktrees/<id>` -> `<repo root>/.worktrees/<id>`
-- Paths outside the repo (tool installs, worktrees, temp dirs) are resolved for the current host. Use the first location that exists and has more than 500 MB free:
-  - Tools: `/projects/sandbox/.tools`, else `/var/tmp/sartham-tools`.
-  - Worktrees: `<repo root>/.worktrees/<id>` when a prompt asks for it, else `/var/tmp/sartham-wt/<id>`.
-  - Scratch and live databases: `mktemp -d` only.
-- PATH exports in prompts that reference missing directories are rewritten to the host's real tool locations (detect them with `command -v`). Record the mapping used in the milestone's `logs/tools.txt`.
-- If a toolchain on the host differs from `version-overrides.md` (for example Go or PostgreSQL), install the pinned version into the tools directory above. Never change the pin to match the host.
-
-## Current host (detect, do not assume)
-
-Find the repo root with `git rev-parse --show-toplevel`. Do not hard-code it in repo files.
+- Every path in docs, specs, reports and briefings is **repo-root-relative** and starts with `/`: `/apps/cms/src/...`, `/packages/sdk/...`, `/docs/plans/...`, `/.kiro/specs/...`. Here `/` means the repo root, not the filesystem root.
+- Never write a machine-specific absolute path (a user home directory, a sandbox mount, a drive letter, `file:///`) into a repo file. Never write usernames or host names.
+- Locations outside the repo are written only as these placeholders:
+  - `<repo root>`: the checkout (`git rev-parse --show-toplevel`).
+  - `<tools-dir>`: where host tools are installed (outside the repo).
+  - `<worktree-dir>`: where task worktrees are created (outside the repo or under `<repo root>/.worktrees/`).
+  - `<node24-bin>`: the bin directory of the Node 24+ install.
+  - `<home>`: the user's home directory.
+- When a plan, prompt or older file names a machine-specific path, strip the machine prefix and resolve the rest against the current repo root (for example a `.../Sartham/docs/plans/x/OUTPUTS.md` path becomes `/docs/plans/x/OUTPUTS.md`).
+- Resolve placeholders on the current host: pick a location that exists and has more than 500 MB free. Scratch dirs and live test databases use `mktemp -d` only.
+- PATH exports that reference missing directories are rewritten to the host's real tool locations (detect them with `command -v`). Record the mapping in the milestone's local `logs/tools.txt` (git-ignored), never in a committed file.
+- If a host toolchain differs from `version-overrides.md` (for example Go or PostgreSQL), install the pinned version into `<tools-dir>`. Never change the pin to match the host.

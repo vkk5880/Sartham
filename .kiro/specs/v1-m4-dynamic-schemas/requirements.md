@@ -31,7 +31,7 @@ The source plan is `/docs/plans/milestone-v1-m4/` (`README.md`, `OUTPUTS.md`, `C
 ## Glossary
 
 - **Plan_Outputs**: `/docs/plans/milestone-v1-m4/OUTPUTS.md`, the locked V1-M4 contract registry.
-- **Task_Branch**: the branch `wt/4.<id>` and its worktree under `/var/tmp/sartham-wt/4.<id>`.
+- **Task_Branch**: the branch `wt/4.<id>` and its worktree under `<worktree-dir>/4.<id>`.
 - **Batch_Gate**: install, typecheck, targeted tests, license and workspace checks run on `main` after a wave.
 - **Door_1 / Door_2 / Door_3**: the data layer (four permanent collections), the REST layer (`/api/ext/[...slug]`) and the admin UI layer (`/admin/custom/ext/[pluginId]`).
 - **Schema_Lifecycle**: `schemaLifecycle.ts`, the only server-side writer of `_custom_schemas` (publish, evolve, archive, reconcile).

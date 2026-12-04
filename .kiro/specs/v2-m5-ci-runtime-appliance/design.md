@@ -379,7 +379,7 @@ fix-litestream-db-path (merged `a200400`):
 
 ## Step 0 tool inventory
 
-Installed under `/projects/sandbox/.tools` (outside the repo, listed in `.git/info/exclude`), checksums verified. Full log: `.agents/tasks/task-v2-m5/logs/tools.txt`.
+Installed under `<tools-dir>` (outside the repo, listed in `.git/info/exclude`), checksums verified. Full log: `.agents/tasks/task-v2-m5/logs/tools.txt`.
 
 | Tool | Version | Verification | Notes |
 | :--- | :--- | :--- | :--- |
@@ -388,10 +388,10 @@ Installed under `/projects/sandbox/.tools` (outside the repo, listed in `.git/in
 | yq (mikefarah) | v4.54.3 | sha256 matches release `checksums` | |
 | litestream | 0.5.7 | sha256 matches release `checksums.txt` | `litestream version` prints `0.5.7` |
 | rsync | 3.5.2 | built from source, sha256 matches the Homebrew formula | `--disable-xxhash --disable-zstd --disable-lz4 --disable-openssl --disable-md2man --disable-idn` |
-| pm2 | 7.1.3 | `npm install --prefix /projects/sandbox/.tools/node` with Node 24 | always set `PM2_HOME=/projects/sandbox/.tools/pm2home`; never start a daemon, validate by `require()` |
-| pwsh | 7.7.0 | sha256 matches the GitHub release digest | env: `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 DOTNET_CLI_HOME=XDG_DATA_HOME=XDG_CONFIG_HOME=XDG_CACHE_HOME=/projects/sandbox/.tools/pwshhome...` |
+| pm2 | 7.1.3 | `npm install --prefix <tools-dir>/node` with Node 24 | always set `PM2_HOME=<tools-dir>/pm2home`; never start a daemon, validate by `require()` |
+| pwsh | 7.7.0 | sha256 matches the GitHub release digest | env: `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 DOTNET_CLI_HOME=XDG_DATA_HOME=XDG_CONFIG_HOME=XDG_CACHE_HOME=<tools-dir>/pwshhome...` |
 | valkey-server | 9.0.6 | system | the stack pins 8.0.13; the settings used load in both |
 | systemd-analyze | 252 | system | |
-| container runtime | podman 5.2.3 behind `/projects/sandbox/.tools/bin/docker` | conmon v2.2.1, netavark v2.1.0 (sha256 verified) | `docker build` works (scratch, alpine + `RUN` + `USER`). `docker run` fails (`crun: mount proc: Operation not permitted`). |
+| container runtime | podman 5.2.3 behind `<tools-dir>/bin/docker` | conmon v2.2.1, netavark v2.1.0 (sha256 verified) | `docker build` works (scratch, alpine + `RUN` + `USER`). `docker run` fails (`crun: mount proc: Operation not permitted`). |
 
-PATH for every command and sub-agent: `export PATH=/projects/sandbox/.tools/bin:/projects/sandbox/.tools/node/node_modules/.bin:/root/.nvm/versions/node/v24.22.1/bin:$PATH npm_config_verify_deps_before_run=false`.
+PATH for every command and sub-agent: `export PATH=<tools-dir>/bin:<tools-dir>/node/node_modules/.bin:<node24-bin>:$PATH npm_config_verify_deps_before_run=false`.

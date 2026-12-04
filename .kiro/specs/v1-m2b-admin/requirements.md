@@ -27,7 +27,7 @@ Prerequisites: the V1-M1 batch gate and the V1-M2A batch gate pass on `main` bef
 
 - **Spec_Executor**: The main session and the sub-agents that implement the Tasks of this spec.
 - **Task**: One of the 22 plan tasks `2B.1.1` through `2B.5.4`.
-- **Worktree**: A git worktree at `/var/tmp/sartham-wt/<task-id>` on branch `wt/<task-id>`, used only to write code and test files.
+- **Worktree**: A git worktree at `<worktree-dir>/<task-id>` on branch `wt/<task-id>`, used only to write code and test files.
 - **Batch_Gate**: The verification run on `main` after a wave of merged Tasks. Under Decision D4 it covers lint, typecheck and fast unit Vitest files only.
 - **GitHub_CI**: The remote CI workflow that runs the slow suites, `next build` and the Playwright specs.
 - **Fast_Unit_Test**: A Vitest file that boots no Payload database, runs no ESLint programmatically and needs no Next.js build. `design.md` fixes the exact list.

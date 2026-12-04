@@ -109,7 +109,7 @@ Wave order actually used: A = 5.5.1, 5.6.1, 4.5.1, 4.5.3; B = 5.5.2, 4.5.2, 4.5.
     - _Requirements: 17.3_
 
 - [x] 5. Checkpoint: V2-M4 batch gate on `main`
-  - Node 24 (`PATH=/root/.nvm/versions/node/v24.22.1/bin:$PATH`, `npm_config_verify_deps_before_run=false`), direct `node_modules/.bin/*`, no `pnpm --filter`.
+  - Node 24 (`PATH=<node24-bin>:$PATH`, `npm_config_verify_deps_before_run=false`), direct `node_modules/.bin/*`, no `pnpm --filter`.
   - `tsc --noEmit` in `apps/cms` and `packages/cli`. `cd apps/gateway && gofmt -l . && go vet ./... && go build ./... && go test -race -count=1 ./...` (all packages). Targeted cms Vitest: `backup_live_restorer`, `backup_restore_api_ui`, `restore_integration`, the `backups_*` tests, `admin_rbac_guard`, `admin_import_boundaries`, `css_isolation`, `frontend_css_isolation`, `cms_mode`, `lifecycle-quiesce*`, `payload.config`, `collections`, `ai_v2m2_integration`, `migrator_integration`. Full `packages/cli` Vitest run. ESLint on changed cms files, 0 errors and 0 warnings. `check-theme-licenses.ts` and `test-workspace.ts`. Standalone `next build` (`PAYLOAD_SECRET=build-only-secret-0123456789abcdef DB_DRIVER=sqlite CMS_DATA_DIR=$(mktemp -d) next build --experimental-next-config-strip-types`) exit 0 with the baseline 5 "whole project traced" warnings (`lib/backups/postgresSnapshot.ts` and `sqliteSnapshot.ts`), compared against the pre-V2-M4 commit if the list differs. Playwright: none named by the plan ("not required by the plan"). Logs under `.agents/tasks/task-v2-m4/logs/`.
   - _Requirements: 18.1, 18.2, 18.3, 18.4_
 

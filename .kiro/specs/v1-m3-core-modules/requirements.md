@@ -18,7 +18,7 @@ Reconciliations with the user's instructions and the workspace rules (the only d
 ## Glossary
 
 - **Plan_Outputs**: `/docs/plans/milestone-v1-m3/OUTPUTS.md`, the locked V1-M3 contract registry.
-- **Task_Branch**: the branch `wt/<task-id>` and its worktree under `/var/tmp/sartham-wt/<task-id>`.
+- **Task_Branch**: the branch `wt/<task-id>` and its worktree under `<worktree-dir>/<task-id>`.
 - **Batch_Gate**: the verification run on `main` after a wave merges (see `tech.md`).
 - **Contract_Source**: the `OUTPUTS.md` of this or an upstream milestone, used instead of unmerged sibling code.
 - **Shared_File**: a file edited by several tasks: `payload.config.ts`, `collections/Posts.ts`, `(frontend)/blog/[slug]/page.tsx`, `payload-types.ts`.
@@ -35,7 +35,7 @@ Reconciliations with the user's instructions and the workspace rules (the only d
 
 #### Acceptance Criteria
 
-1. WHEN a spec run starts, THE SYSTEM SHALL dispatch tasks from the current wave of the Task Dependency Graph, at most 15 at once, each on `wt/<task-id>` created with `git worktree add /var/tmp/sartham-wt/<task-id> -b wt/<task-id> main`.
+1. WHEN a spec run starts, THE SYSTEM SHALL dispatch tasks from the current wave of the Task Dependency Graph, at most 15 at once, each on `wt/<task-id>` created with `git worktree add <worktree-dir>/<task-id> -b wt/<task-id> main`.
 2. WHEN a task needs a function, type, route or schema owned by another task, THE SYSTEM SHALL read it from Plan_Outputs or the owning milestone's `OUTPUTS.md` and SHALL NOT wait for or open the other task's unmerged code.
 3. IF the needed contract is absent from every Contract_Source, THEN THE SYSTEM SHALL stop that task and report it.
 4. WHEN a task is implemented, THE SYSTEM SHALL write the test files the plan names for it but SHALL NOT run any test, typecheck, lint or build in the task.

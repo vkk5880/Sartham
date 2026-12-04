@@ -186,7 +186,7 @@ Blueprint check: every new path is listed in `/directory-blueprint.md` (`lib/cac
 - `apps/cms` Vitest (`environment: 'node'`, excludes `**/*.spec.ts`) collects `tests/*.test.ts(x)`. New tests use `.test.ts`. React tests use the `// @vitest-environment jsdom` pragma.
 - Go tests: `*_test.go` beside the package.
 - Integration files (new only): `/apps/cms/tests/v2m8_integration_cache.test.ts`, `/apps/cms/tests/v2m8_integration_search.test.ts`, `/apps/cms/tests/v2m8_integration_write_path.test.ts`, `/apps/gateway/internal/gateway/v2m8_api_cache_integration_test.go`, and the shared fixture `/apps/cms/tests/fixtures/v2m8_cache_headers.json` (read by Go through a relative path, as `telemetry/parity_test.go` does).
-- Live PostgreSQL: tests read `TEST_POSTGRES_URI` and skip when it is unset. The main session runs them through `/var/tmp/sartham-tools/with-pg.sh` (a throwaway cluster on an ephemeral 127.0.0.1 port, stopped and removed on exit).
+- Live PostgreSQL: tests read `TEST_POSTGRES_URI` and skip when it is unset. The main session runs them through `<tools-dir>/with-pg.sh` (a throwaway cluster on an ephemeral 127.0.0.1 port, stopped and removed on exit).
 - Tests assert behavior only. No wall-clock thresholds, no `-bench`.
 
 ## Tool inventory

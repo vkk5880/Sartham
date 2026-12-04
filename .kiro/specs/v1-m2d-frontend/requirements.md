@@ -19,7 +19,7 @@ Reconciliations with the user's instructions and the workspace rules (the only d
 ## Glossary
 
 - **Plan_Outputs**: `/docs/plans/milestone-v1-m2d-frontend/OUTPUTS.md`, the locked V1-M2D contract registry.
-- **Task_Branch**: the branch `wt/2D.<id>` and its worktree under `/var/tmp/sartham-wt/2D.<id>`.
+- **Task_Branch**: the branch `wt/2D.<id>` and its worktree under `<worktree-dir>/2D.<id>`.
 - **Batch_Gate**: lint, typecheck and the targeted tests for a wave, run on `main`.
 - **Public_Plane**: `(frontend)` routes served from the gateway cache. They never read cookies or headers.
 - **Preview_Plane**: `(frontend-preview)` routes (`__preview/*` plus the `%5F_preview/*` bridge) for authenticated `superadmin` and `editor` callers.

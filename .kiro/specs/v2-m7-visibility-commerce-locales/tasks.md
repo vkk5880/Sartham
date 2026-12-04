@@ -4,7 +4,7 @@ Plan files live in `/docs/plans/milestone-v2-m7/` (read-only, git-ignored). Each
 
 Rules for this spec: four waves on `wt/<task-id>` worktrees, then one integration task and the gate. Wave A: 7.1.1, 7.2.1, 7.3.1, 7.4.1. Wave B: 7.2.2, 7.3.2, 7.4.2. Wave C: 7.3.3, 7.4.3. Wave D: 7.4.4. Integration `wt/fix-integration` after all merges. Siblings are merged before dependents start.
 
-Tool PATH for every command: `export PATH=/projects/sandbox/.tools/bin:/projects/sandbox/.tools/node/node_modules/.bin:/root/.nvm/versions/node/v24.22.1/bin:$PATH npm_config_verify_deps_before_run=false GOTOOLCHAIN=local`.
+Tool PATH for every command: `export PATH=<tools-dir>/bin:<tools-dir>/node/node_modules/.bin:<node24-bin>:$PATH npm_config_verify_deps_before_run=false GOTOOLCHAIN=local`.
 
 Dependency graph: 7.2.1 -> 7.2.2. 7.3.1 -> 7.3.2 -> 7.3.3. 7.4.1 -> 7.4.2 -> 7.4.3 -> 7.4.4. 7.1.1 is independent. 7.2.1 and 7.4.2 both edit the migration `index.ts` files and `door1_static_migrations.test.ts`: serialized by waves.
 
@@ -131,7 +131,7 @@ TDD is mandatory: run the new test first, see it fail for the expected reason, t
 
 Run on main `e704fdf` (all task and fix merges) on 2026-12-04, then `a807150` (regenerated payload types, `tsc --noEmit` in `apps/cms` re-run: exit 0). Logs: `.agents/tasks/task-v2-m7/logs/gate-*.log`, baseline in `baseline-summary.txt`, tool inventory in `tools.txt`.
 
-Tool versions: Node v24.22.1, Go 1.27.4, PostgreSQL 17.11 (server used for the live migration run), Payload 3.94.2 installed (the overrides name 3.94.0), pnpm not used. Absent and skipped: shellcheck, hadolint, yq, litestream, rsync, pwsh, docker (podman has no conmon). No `/projects/sandbox/.tools` directory.
+Tool versions: Node v24.22.1, Go 1.27.4, PostgreSQL 17.11 (server used for the live migration run), Payload 3.94.2 installed (the overrides name 3.94.0), pnpm not used. Absent and skipped: shellcheck, hadolint, yq, litestream, rsync, pwsh, docker (podman has no conmon). No `<tools-dir>` directory.
 
 | Check | Command | Result |
 | :-- | :-- | :-- |

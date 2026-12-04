@@ -20,7 +20,7 @@ Reconciliations with the user's instructions and the workspace rules (the only d
 ## Glossary
 
 - **Plan_Outputs**: `/docs/plans/milestone-v1-m6/OUTPUTS.md`, the locked V1-M6 contract registry.
-- **Task_Branch**: the branch `wt/6.<id>` and its worktree under `/var/tmp/sartham-wt/6.<id>`.
+- **Task_Branch**: the branch `wt/6.<id>` and its worktree under `<worktree-dir>/6.<id>`.
 - **Batch_Gate**: lint, typecheck and the targeted tests for a wave, run on `main`.
 - **Installed_Marker**: the file `$CMS_DATA_DIR/.installed`.
 - **Setup_Mutex**: the file `$CMS_DATA_DIR/.installed.lock`, held by one process with an owner token.

@@ -134,4 +134,4 @@ Run on `main` with Node 24.22.1. Logs in `.agents/tasks/task-v2-m2/logs/` (local
 - `wpLexicalCleaner` turns `<img>` into a link or alt text and drops `[gallery]` (Media mapping needs media ids, V2-M3 migrator).
 - Cross-worker lock for concurrent rollbacks on Postgres (in-process guard only).
 - Running `pnpm exec` inside a worktree with symlinked `node_modules` lets pnpm's pre-run install relink the shared links to the worktree path. Set `npm_config_verify_deps_before_run=false` (or call `node_modules/.bin/*` directly) in worktrees.
-- Worktrees were created in `/projects/sandbox/.worktrees` because `/var/tmp` is read-only and `/tmp` is not kept between commands in this sandbox.
+- Worktrees were created in `<worktree-dir>` because `/var/tmp` is read-only and `/tmp` is not kept between commands in this sandbox.

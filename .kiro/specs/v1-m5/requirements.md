@@ -21,7 +21,7 @@ Reconciliations with the user's instructions and the workspace rules (the only d
 ## Glossary
 
 - **Plan_Outputs**: `/docs/plans/milestone-v1-m5/OUTPUTS.md`, the locked V1-M5 contract registry.
-- **Task_Branch**: the branch `wt/5.<id>` and its worktree under `/var/tmp/sartham-wt/5.<id>`.
+- **Task_Branch**: the branch `wt/5.<id>` and its worktree under `<worktree-dir>/5.<id>`.
 - **Batch_Gate**: the package-scoped Go tests and the other checks in `tech.md`, run on `main` after a batch or wave.
 - **Checkpoint_Gate**: the one-time sign-off run in `CHECKPOINT-5-VERIFICATION.md`.
 - **Gateway**: the Go binary `/apps/gateway/cmd/gateway`, composed by `internal/gateway.App`.

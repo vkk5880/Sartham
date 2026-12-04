@@ -21,7 +21,7 @@ inclusion: always
 Run independent tasks side by side: up to 15 sub-agents at once, taken from the current wave of the spec's Task Dependency Graph. A task starts only when everything in its `Depends on` line is merged into `main`. Fall back to the sequential flow above for a single task or a strict chain.
 
 **Worktrees are for writing code only.**
-- Create each one outside `/home` (small disk): `git worktree add /var/tmp/sartham-wt/<task-id> -b wt/<task-id> main`. Use `/var/tmp/sartham-wt` unless the user names another location.
+- Create each one outside `/home` (small disk): `git worktree add <worktree-dir>/<task-id> -b wt/<task-id> main`. Use `<worktree-dir>` unless the user names another location.
 - Never run `pnpm install`, `npm install`, `go mod download` or any other install in a worktree. Never build (`next build`, `go build`, full `tsc`) in one.
 - To run a quick test, symlink the existing `node_modules` folders from the main checkout (`/node_modules`, `/apps/*/node_modules`, `/packages/*/node_modules`). A symlink costs no disk. Cross-package imports then resolve to what is already merged on `main`, so a task must rely on contracts, not on unmerged sibling code.
 - The main session adds `node_modules` once to `.git/info/exclude` (local only, `.gitignore` stays untouched) so the symlinks are never staged. Stage files by name.

@@ -246,4 +246,4 @@ Found during implementation (recorded at merge time):
 
 ## Step 0 tool inventory
 
-Recorded in `.agents/tasks/task-v2-m7/logs/tools.txt` on 2026-12-04: Node v24.22.1, Go 1.27.4, pnpm 12.25.1 (not used), PostgreSQL 17.11 binaries (`pg_ctl`, `postgres`, `psql`, `initdb`), `sqlite3`, `docker` (not usable, podman has no `conmon`). Absent: `shellcheck`, `hadolint`, `yq`, `litestream`, `rsync`, `pwsh`, `tsx` on PATH. `/projects/sandbox/.tools` does not exist. V2-M7 needs none of the absent tools. Tool-absent checks are skipped and logged.
+Recorded in `.agents/tasks/task-v2-m7/logs/tools.txt` on 2026-12-04: Node v24.22.1, Go 1.27.4, pnpm 12.25.1 (not used), PostgreSQL 17.11 binaries (`pg_ctl`, `postgres`, `psql`, `initdb`), `sqlite3`, `docker` (not usable, podman has no `conmon`). Absent: `shellcheck`, `hadolint`, `yq`, `litestream`, `rsync`, `pwsh`, `tsx` on PATH. `<tools-dir>` does not exist. V2-M7 needs none of the absent tools. Tool-absent checks are skipped and logged.

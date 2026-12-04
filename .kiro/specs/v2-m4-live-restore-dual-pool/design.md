@@ -455,7 +455,7 @@ Symlink targets stay inside the base directory. `.env*` files in the tarball are
 | Go | `1.24+` | 1.27.4 | `apps/gateway/go.mod`, `version-overrides.md` |
 | Litestream | v0.5.7 | v0.5.7 (unchanged) | plan and steering agree |
 | Next.js | 16.4.6 | 16.4.6 | `version-overrides.md` |
-| Node | n/a | 24.x for the gate (`/root/.nvm/versions/node/v24.22.1/bin`) | `version-overrides.md` |
+| Node | n/a | 24.x for the gate (`<node24-bin>`) | `version-overrides.md` |
 | Plan steps "add or pin a dependency" | add `litestream`, libraries | none added, checks only | `locked-files.md` |
 
 No `package.json`, lockfile, `tsconfig*`, vitest config, `go.mod` or `go.sum` changes.
