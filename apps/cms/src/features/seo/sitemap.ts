@@ -9,6 +9,7 @@ import {
   SITEMAP_MAX_URLS_PER_FILE,
 } from '@sartham/sdk/features/seo';
 
+import { envServerUrls } from './serverUrl';
 export { SITEMAP_BATCH_SIZE, SITEMAP_MAX_BYTES_PER_FILE, SITEMAP_MAX_URLS_PER_FILE, DEFAULT_SITEMAP_CHUNK_SIZE };
 
 type Rec = Record<string, unknown>;
@@ -257,7 +258,7 @@ export async function createSitemapStream(input: CreateSitemapStreamInput): Prom
  * can fail closed instead of publishing `localhost` URLs.
  */
 export function resolveSitemapOrigin(settingsUrl: unknown): string | null {
-  for (const raw of [settingsUrl, process.env.NEXT_PUBLIC_SERVER_URL]) {
+  for (const raw of [settingsUrl, ...envServerUrls()]) {
     if (typeof raw !== 'string' || raw.trim() === '') continue;
     try {
       const url = new URL(raw.trim());
