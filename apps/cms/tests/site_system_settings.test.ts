@@ -7,6 +7,7 @@ import {
   validateBoundedInteger,
   validateRobotsDisallowPathsValue,
 } from '@/globals/SiteSettings';
+import { flushPendingGatewayPurges } from '@/lib/cache/purge';
 import { bootPayload, createUser, type PayloadHarness } from './helpers/payloadHarness';
 
 const fetchSpy = vi.fn(async () => new Response('{}', { status: 200 }));
@@ -134,6 +135,8 @@ describe('globals on a real database', () => {
   });
 
   it('schedules the version_bump purge only after commit and not on rollback', async () => {
+    // Earlier tests committed writes whose purges sit on the async background queue. Drain them before the gateway env is set.
+    await flushPendingGatewayPurges();
     process.env.GATEWAY_INTERNAL_URL = 'http://gateway.test';
     process.env.INTERNAL_HMAC_SECRET = 'm'.repeat(48);
     vi.stubGlobal('fetch', fetchSpy);
@@ -147,7 +150,7 @@ describe('globals on a real database', () => {
     expect(fetchSpy).not.toHaveBeenCalled();
 
     await h.payload.updateGlobal({ slug: 'site-settings', data: { tagline: 'committed' }, user: admin, overrideAccess: false });
-    await new Promise((r) => setTimeout(r, 50));
+    await flushPendingGatewayPurges();
     const bodies = (fetchSpy.mock.calls as unknown as Array<[string, { body: string }]>).map((c) => JSON.parse(c[1].body));
     expect(bodies.some((b) => b.mode === 'version_bump')).toBe(true);
     vi.unstubAllGlobals();
