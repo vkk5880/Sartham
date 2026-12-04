@@ -46,6 +46,12 @@ const ALLOWED_LICENSES = new Set([
 ])
 
 /**
+ * First-party AGPL licence. Allowed only on this repo's own root, `apps/*` and `packages/*` manifests, never on
+ * starters, installed packages or lockfile entries, so a third-party GPL/AGPL dependency or theme still fails.
+ */
+const FIRST_PARTY_LICENSES = new Set(['AGPL-3.0', 'AGPL-3.0-only'])
+
+/**
  * Reviewed exceptions for installed packages, keyed by exact package name.
  * The reported license must equal the recorded one (`null` means the manifest has no
  * license field), so a changed license or any other package still fails.
@@ -228,7 +234,8 @@ export function scan(root: string): Violation[] {
     }
 
     const license = licenseOf(manifest)
-    if (license === undefined || license.trim() === '' || !evaluateSpdx(license)) {
+    const firstParty = !rel(file).startsWith('starters/') && license !== undefined && FIRST_PARTY_LICENSES.has(license.trim())
+    if (!firstParty && (license === undefined || license.trim() === '' || !evaluateSpdx(license))) {
       add('FORBIDDEN_LICENSE', rel(file), `license ${license === undefined ? 'is missing' : `"${license}" is not allowed`}`)
     }
   }
