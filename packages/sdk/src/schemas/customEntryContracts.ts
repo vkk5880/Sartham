@@ -298,6 +298,62 @@ export interface CustomFieldValidation {
   format?: 'email' | 'url'
   unique?: boolean
 }
+// ---------------------------------------------------------------------------
+// Locale contracts
+// ---------------------------------------------------------------------------
+
+export const LOCALE_CODE_REGEX = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,2}$/
+export const DEFAULT_SCHEMA_LOCALE = 'en'
+export const MAX_SCHEMA_LOCALES = 32
+const MAX_LOCALE_CODE_LENGTH = 35
+
+function canonicalizeLocaleCode(code: string): string {
+  const [language = '', ...rest] = code.split('-')
+  const subtags = rest.map((part) => {
+    const alpha = /^[A-Za-z]+$/.test(part)
+    if (alpha && part.length === 2) return part.toUpperCase()
+    if (alpha && part.length === 4) return part.charAt(0).toUpperCase() + part.slice(1).toLowerCase()
+    return part.toLowerCase()
+  })
+  return [language.toLowerCase(), ...subtags].join('-')
+}
+
+/** Accepts a BCP-47 style code and returns its canonical casing (`en-us` -> `en-US`). */
+export const LocaleCodeSchema = z
+  .string()
+  .max(MAX_LOCALE_CODE_LENGTH)
+  .transform((value) => (value.length > 0 && /^[a-zA-Z]/.test(value) ? canonicalizeLocaleCode(value) : value))
+  .pipe(z.string().regex(LOCALE_CODE_REGEX, 'Invalid locale code'))
+export type LocaleCode = z.infer<typeof LocaleCodeSchema>
+
+export const SupportedLocalesSchema = z
+  .array(LocaleCodeSchema)
+  .min(1)
+  .max(MAX_SCHEMA_LOCALES)
+  .superRefine((locales, ctx) => {
+    const seen = new Set<string>()
+    for (const [i, code] of locales.entries()) {
+      const key = code.toLowerCase()
+      if (seen.has(key)) ctx.addIssue({ code: 'custom', path: [i], message: `Duplicate locale ${code}` })
+      seen.add(key)
+    }
+  })
+
+export interface ResolvedSchemaLocaleConfig {
+  defaultLocale: LocaleCode
+  supportedLocales: LocaleCode[]
+  isMultiLocale: boolean
+}
+
+export function resolveSchemaLocaleConfig(schema: {
+  defaultLocale?: LocaleCode | undefined
+  supportedLocales?: readonly LocaleCode[] | undefined
+}): ResolvedSchemaLocaleConfig {
+  const defaultLocale = schema.defaultLocale ?? schema.supportedLocales?.[0] ?? DEFAULT_SCHEMA_LOCALE
+  const supportedLocales = schema.supportedLocales ? [...schema.supportedLocales] : [defaultLocale]
+  return { defaultLocale, supportedLocales, isMultiLocale: supportedLocales.length > 1 }
+}
+
 export interface CustomFieldDefinition {
   name: string
   type: string
@@ -314,6 +370,7 @@ export interface CustomFieldDefinition {
   fields?: CustomFieldDefinition[]
   config?: Record<string, unknown>
   liveSlotPublic: boolean
+  localized?: boolean
 }
 
 const UNIQUE_TYPES: readonly string[] = ['text', 'number', 'date', 'select', 'radio']
@@ -354,6 +411,7 @@ export const CustomFieldDefinitionSchema: z.ZodType<CustomFieldDefinition> = z.l
       fields: z.array(CustomFieldDefinitionSchema).optional(),
       config: z.record(z.string(), z.unknown()).optional(),
       liveSlotPublic: z.boolean().default(false),
+      localized: z.boolean().optional(),
     })
     .superRefine((field, ctx) => {
       const v = field.validation
@@ -362,6 +420,9 @@ export const CustomFieldDefinitionSchema: z.ZodType<CustomFieldDefinition> = z.l
       }
       if (v?.format !== undefined && field.type !== 'text') {
         ctx.addIssue({ code: 'custom', path: ['validation', 'format'], message: 'format is allowed on text fields only' })
+      }
+      if (field.localized === true && (field.type === 'relationship' || field.type === 'upload')) {
+        ctx.addIssue({ code: 'custom', path: ['localized'], message: `localized is not supported on ${field.type} fields` })
       }
       if (field.type === 'relationship' && !field.relationTo) {
         ctx.addIssue({ code: 'custom', path: ['relationTo'], message: 'relationTo is required' })
@@ -402,6 +463,8 @@ export interface CustomSchemaDefinition {
   puckTemplateSlug?: string
   liveSlotTemplate?: string
   status: 'draft' | 'published' | 'archived'
+  defaultLocale?: LocaleCode
+  supportedLocales?: LocaleCode[]
 }
 
 export const CustomSchemaDefinitionSchema: z.ZodType<CustomSchemaDefinition> = z
@@ -419,8 +482,13 @@ export const CustomSchemaDefinitionSchema: z.ZodType<CustomSchemaDefinition> = z
     puckTemplateSlug: z.string().max(200).optional(),
     liveSlotTemplate: z.string().max(200).optional(),
     status: CustomSchemaStatusSchema.default('draft'),
+    defaultLocale: LocaleCodeSchema.optional(),
+    supportedLocales: SupportedLocalesSchema.optional(),
   })
   .superRefine((schema, ctx) => {
+    if (schema.defaultLocale && schema.supportedLocales && !schema.supportedLocales.includes(schema.defaultLocale)) {
+      ctx.addIssue({ code: 'custom', path: ['defaultLocale'], message: 'defaultLocale must be one of supportedLocales' })
+    }
     if (schema.ownerKind === 'plugin' && !schema.ownerId) {
       ctx.addIssue({ code: 'custom', path: ['ownerId'], message: 'ownerId is required for plugin-owned schemas' })
     }
@@ -454,12 +522,35 @@ export const CustomSchemaBlueprintSchema = CustomSchemaDefinitionSchema
 // Entry and plugin records
 // ---------------------------------------------------------------------------
 
+/** `{ [locale]: { [localizedFieldName]: unknown } }`. Own keys are checked directly so `__proto__` cannot slip through. */
+export const EntryTranslationsSchema = z.unknown().transform((value, ctx): Record<string, Record<string, unknown>> => {
+  const out: Record<string, Record<string, unknown>> = Object.create(null) as Record<string, Record<string, unknown>>
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    ctx.addIssue({ code: 'custom', message: 'translations must be an object' })
+    return out
+  }
+  for (const key of Reflect.ownKeys(value)) {
+    const code = typeof key === 'string' ? LocaleCodeSchema.safeParse(key) : undefined
+    const entry = (value as Record<PropertyKey, unknown>)[key]
+    if (!code?.success) {
+      ctx.addIssue({ code: 'custom', path: [String(key)], message: 'Invalid locale code' })
+    } else if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) {
+      ctx.addIssue({ code: 'custom', path: [code.data], message: 'Translation must be an object' })
+    } else {
+      out[code.data] = { ...(entry as Record<string, unknown>) }
+    }
+  }
+  return out
+})
+
 export const CustomEntryRecordSchema = z.object({
   id: z.union([z.string(), z.number()]),
   schemaSlug: CustomSchemaSlugSchema,
   slug: z.string().regex(/^[a-z0-9][a-z0-9_-]{0,127}$/),
   status: CustomEntryStatusSchema,
   data: z.record(z.string(), z.unknown()),
+  locale: LocaleCodeSchema.optional(),
+  translations: EntryTranslationsSchema.optional(),
   aiBatchId: z.string().nullable().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
