@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -53,6 +54,7 @@ const (
 // Options.
 type appOptions struct {
 	getenv      config.Getenv
+	environ     func() []string
 	runner      supervisor.WorkerRunner
 	coordinator proxy.BuildCoordinator
 	sink        *telemetry.ParquetSink
@@ -63,6 +65,9 @@ type appOptions struct {
 type AppOption func(*appOptions)
 
 // WithGetenv replaces os.Getenv for the TLS and host settings.
+// WithEnviron overrides the environment lister used for prefix-based worker env forwarding.
+func WithEnviron(f func() []string) AppOption { return func(o *appOptions) { o.environ = f } }
+
 func WithGetenv(g config.Getenv) AppOption { return func(o *appOptions) { o.getenv = g } }
 
 // WithWorkerRunner replaces the OS process runner used when no CMS_UPSTREAM_URLS is set.
@@ -413,6 +418,57 @@ func currentRevision(link string) int64 {
 }
 
 // buildSupervisor wires the worker pool used when CMS_UPSTREAM_URLS is empty.
+var forwardedEnvNames = []string{"NODE_ENV", "TRUST_PROXY_HEADERS", "TRUST_PROXY", "CMS_PUBLIC_URL", "SITE_URL", "NEXT_PUBLIC_SITE_URL",
+	"PAYLOAD_CSRF_ORIGINS", "BACKUP_ENCRYPTION_KEY", "BREVO_API_KEY", "RESEND_API_KEY"}
+
+var forwardedEnvPrefixes = []string{"S3_", "EMAIL_", "SMTP_"}
+
+// forwardedWorkerEnv returns KEY=VALUE pairs for the worker env allowlist. Empty
+// values and keys already present in existing are skipped. Values are never logged.
+// environ lists the process environment (nil means os.Environ).
+func forwardedWorkerEnv(getenv config.Getenv, environ func() []string, existing []string) []string {
+	if environ == nil {
+		environ = os.Environ
+	}
+	seen := map[string]bool{}
+	for _, kv := range existing {
+		if k, _, ok := strings.Cut(kv, "="); ok {
+			seen[k] = true
+		}
+	}
+	var out []string
+	add := func(k string) {
+		if seen[k] {
+			return
+		}
+		if v := strings.TrimSpace(getenv(k)); v != "" {
+			seen[k] = true
+			out = append(out, k+"="+v)
+		}
+	}
+	for _, k := range forwardedEnvNames {
+		add(k)
+	}
+	var keys []string
+	for _, kv := range environ() {
+		k, _, ok := strings.Cut(kv, "=")
+		if !ok {
+			continue
+		}
+		for _, p := range forwardedEnvPrefixes {
+			if strings.HasPrefix(k, p) {
+				keys = append(keys, k)
+				break
+			}
+		}
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		add(k)
+	}
+	return out
+}
+
 func (a *App) buildSupervisor() error {
 	cfg := a.cfg
 	src := supervisor.SettingsSource{Driver: cfg.DBDriver, SQLitePath: a.dbPath(), PostgresDSN: cfg.DatabaseURL}
@@ -447,6 +503,7 @@ func (a *App) buildSupervisor() error {
 			env = append(env, k+"="+v)
 		}
 	}
+	env = append(env, forwardedWorkerEnv(a.opts.getenv, a.opts.environ, env)...)
 	a.pm = supervisor.NewPoolManager(supervisor.PoolManagerConfig{
 		Budget: budget, DiskDirs: []string{cfg.DataDir}, WorkerEnv: env, ReadyTimeout: cfg.WorkerReadyTimeout, HeapLimitMb: settings.WorkerMemoryLimitMb,
 		InternalHMACSecret: cfg.InternalHMACSecret, Runner: runner, GatewayInternalURL: "http://" + cfg.InternalAddr,
@@ -1051,7 +1108,8 @@ func (w *telemetryWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter
 func (a *App) telemetryMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		tw := &telemetryWriter{ResponseWriter: w, start: time.Now(), status: http.StatusOK}
-		next.ServeHTTP(tw, r)
+		ctx, capture := proxy.WithUpstreamCapture(r.Context())
+		next.ServeHTTP(tw, r.WithContext(ctx))
 		if !tw.wrote {
 			tw.markHead(http.StatusOK)
 		}
@@ -1066,8 +1124,25 @@ func (a *App) telemetryMiddleware(next http.Handler) http.Handler {
 		if ev.Status < 100 || ev.Status > 599 {
 			ev.Status = http.StatusOK
 		}
+		fillTelemetryLayerFields(&ev, r, capture.Port())
 		a.sink.Emit(ev)
 	})
+}
+
+// fillTelemetryLayerFields sets the layer, trace id and worker identity. Only the
+// traceparent header is read. CollectionSlug and LiveSlotCount stay unset because
+// neither the proxy nor the hydrator exposes them to the middleware today.
+func fillTelemetryLayerFields(ev *telemetry.EdgeTelemetryEvent, r *http.Request, workerPort int) {
+	ev.Layer = telemetry.InferLayer(ev.CacheStatus)
+	if id := telemetry.TraceIDFromContext(r.Context()); id != "" {
+		ev.TraceID = id
+	} else if tc, ok := telemetry.ParseTraceparent(r.Header.Get("Traceparent")); ok {
+		ev.TraceID = tc.TraceID
+	}
+	if workerPort > 0 {
+		ev.WorkerPort = workerPort
+		ev.WorkerID = "worker-" + strconv.Itoa(workerPort)
+	}
 }
 
 // edgeCacheStatus maps the request outcome to a telemetry cache status. Static

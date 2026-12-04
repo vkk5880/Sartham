@@ -9,8 +9,10 @@ import (
 	"net/http/httputil"
 	"net/url"
 	"path"
+	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -75,6 +77,40 @@ type ReverseProxyHandler struct {
 }
 
 type ctxKey int
+
+type captureKey struct{}
+
+// UpstreamCapture lets an outer middleware learn which worker served a request.
+type UpstreamCapture struct{ port atomic.Int32 }
+
+// WithUpstreamCapture returns a context carrying a fresh capture.
+func WithUpstreamCapture(ctx context.Context) (context.Context, *UpstreamCapture) {
+	c := &UpstreamCapture{}
+	return context.WithValue(ctx, captureKey{}, c), c
+}
+
+// UpstreamCaptureFrom returns the capture in ctx or nil.
+func UpstreamCaptureFrom(ctx context.Context) *UpstreamCapture {
+	c, _ := ctx.Value(captureKey{}).(*UpstreamCapture)
+	return c
+}
+
+func (c *UpstreamCapture) record(n *UpstreamNode) {
+	if n == nil || n.URL == nil {
+		return
+	}
+	if p, err := strconv.Atoi(n.URL.Port()); err == nil && p > 0 && p <= 65535 {
+		c.port.Store(int32(p))
+	}
+}
+
+// Port returns the upstream worker port, or 0 when no worker served the request.
+func (c *UpstreamCapture) Port() int {
+	if c == nil {
+		return 0
+	}
+	return int(c.port.Load())
+}
 
 const (
 	ctxNode ctxKey = iota
@@ -279,6 +315,9 @@ func (h *ReverseProxyHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) 
 	}
 	defer release()
 	ctx := context.WithValue(context.WithValue(r.Context(), ctxNode, node), ctxAuthority, authority)
+	if c := UpstreamCaptureFrom(r.Context()); c != nil {
+		c.record(node)
+	}
 	h.rp.ServeHTTP(w, r.WithContext(ctx))
 }
 
@@ -315,6 +354,9 @@ func (h *ReverseProxyHandler) ServeHealth(w http.ResponseWriter, r *http.Request
 	}
 	defer release()
 	ctx := context.WithValue(context.WithValue(r.Context(), ctxNode, node), ctxAuthority, authority)
+	if c := UpstreamCaptureFrom(r.Context()); c != nil {
+		c.record(node)
+	}
 	h.rp.ServeHTTP(w, r.WithContext(ctx))
 }
 
