@@ -1,0 +1,1695 @@
+{
+  "version": 1,
+  "description": "V2-M6 cross-language golden vectors generated with the real @sartham/sdk (scrubTelemetryRoute, inferTelemetryLayer, TelemetryEventV2Schema, TelemetryBuffer signing). Inputs are NFC-stable. Secrets are fake. Regenerate with UPDATE_VECTORS=1 vitest run tests/telemetry_v2_parity.test.ts.",
+  "secret": "parity-fake-secret-0123456789abcdef",
+  "routes": [
+    {
+      "name": "root",
+      "input": "/",
+      "expected": "/"
+    },
+    {
+      "name": "plain path",
+      "input": "/blog/post",
+      "expected": "/blog/post"
+    },
+    {
+      "name": "trailing slash",
+      "input": "/a/b/c/",
+      "expected": "/a/b/c/"
+    },
+    {
+      "name": "design example token",
+      "input": "/blog?token=secret123&page=2",
+      "expected": "/blog?token=[REDACTED]&page=2"
+    },
+    {
+      "name": "design example API_KEY case",
+      "input": "/a?API_KEY=x&q=1",
+      "expected": "/a?API_KEY=[REDACTED]&q=1"
+    },
+    {
+      "name": "design example percent-encoded key",
+      "input": "/a?%74oken=x",
+      "expected": "/a?%74oken=[REDACTED]"
+    },
+    {
+      "name": "design example fragment",
+      "input": "/a#frag",
+      "expected": "/a"
+    },
+    {
+      "name": "design example empty query",
+      "input": "/a?",
+      "expected": "/a"
+    },
+    {
+      "name": "key without equals",
+      "input": "/a?token",
+      "expected": "/a?token=[REDACTED]"
+    },
+    {
+      "name": "repeated keys",
+      "input": "/a?token=1&token=2&q=3",
+      "expected": "/a?token=[REDACTED]&token=[REDACTED]&q=3"
+    },
+    {
+      "name": "authorization",
+      "input": "/a?x=1&Authorization=Bearer%20z",
+      "expected": "/a?x=1&Authorization=[REDACTED]"
+    },
+    {
+      "name": "all eleven keys",
+      "input": "/a?jwt=a.b.c&session=1&cookie=c&code=1&password=p&secret=s&key=k&access_token=t&api_key=a&token=t&authorization=a",
+      "expected": "/a?jwt=[REDACTED]&session=[REDACTED]&cookie=[REDACTED]&code=[REDACTED]&password=[REDACTED]&secret=[REDACTED]&key=[REDACTED]&access_token=[REDACTED]&api_key=[REDACTED]&token=[REDACTED]&authorization=[REDACTED]"
+    },
+    {
+      "name": "near-miss keys stay",
+      "input": "/a?tokens=1&mytoken=2&keys=3&q=token",
+      "expected": "/a?tokens=1&mytoken=2&keys=3&q=token"
+    },
+    {
+      "name": "empty key",
+      "input": "/a?=x&y=1",
+      "expected": "/a?=x&y=1"
+    },
+    {
+      "name": "empty pairs",
+      "input": "/a?&&x=1&",
+      "expected": "/a?&&x=1&"
+    },
+    {
+      "name": "fragment after query",
+      "input": "/a?token=1#frag",
+      "expected": "/a?token=[REDACTED]"
+    },
+    {
+      "name": "query marker inside fragment",
+      "input": "/a?q=1#f?token=2",
+      "expected": "/a?q=1"
+    },
+    {
+      "name": "fragment before query marker",
+      "input": "/a#x?token=1",
+      "expected": "/a"
+    },
+    {
+      "name": "fully percent-encoded key",
+      "input": "/a?%74%6f%6b%65%6e=1",
+      "expected": "/a?%74%6f%6b%65%6e=[REDACTED]"
+    },
+    {
+      "name": "mixed percent-encoded key",
+      "input": "/a?to%6Ben=1",
+      "expected": "/a?to%6Ben=[REDACTED]"
+    },
+    {
+      "name": "upper case key",
+      "input": "/a?TOKEN=1&Jwt=2",
+      "expected": "/a?TOKEN=[REDACTED]&Jwt=[REDACTED]"
+    },
+    {
+      "name": "malformed percent in query key kept raw",
+      "input": "/a?%zz=1",
+      "expected": "/a?%zz=1"
+    },
+    {
+      "name": "malformed percent in query value kept raw",
+      "input": "/a?x=%zz&y=1",
+      "expected": "/a?x=%zz&y=1"
+    },
+    {
+      "name": "percent-encoded utf-8 path",
+      "input": "/caf%C3%A9",
+      "expected": "/caf%C3%A9"
+    },
+    {
+      "name": "precomposed latin path (NFC)",
+      "input": "/café",
+      "expected": "/café"
+    },
+    {
+      "name": "cjk path",
+      "input": "/中文",
+      "expected": "/中文"
+    },
+    {
+      "name": "space in path",
+      "input": "/a b",
+      "expected": "/a b"
+    },
+    {
+      "name": "colon and at",
+      "input": "/a:b/@c",
+      "expected": "/a:b/@c"
+    },
+    {
+      "name": "exactly 2048 bytes",
+      "input": "/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "expected": "/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "name": "2049 bytes",
+      "input": "/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "expected": null
+    },
+    {
+      "name": "2047 bytes of two-byte chars",
+      "input": "/ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+      "expected": "/ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+    },
+    {
+      "name": "2049 bytes of two-byte chars",
+      "input": "/éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+      "expected": null
+    },
+    {
+      "name": "query pushes past 2048 bytes",
+      "input": "/a?q=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "expected": null
+    },
+    {
+      "name": "empty string",
+      "input": "",
+      "expected": null
+    },
+    {
+      "name": "no leading slash",
+      "input": "a/b",
+      "expected": null
+    },
+    {
+      "name": "absolute url",
+      "input": "https://example.com/a",
+      "expected": null
+    },
+    {
+      "name": "protocol-relative",
+      "input": "//evil.example/a",
+      "expected": null
+    },
+    {
+      "name": "bare query",
+      "input": "?token=1",
+      "expected": null
+    },
+    {
+      "name": "dot segment",
+      "input": "/a/./b",
+      "expected": null
+    },
+    {
+      "name": "dot-dot segment",
+      "input": "/a/../b",
+      "expected": null
+    },
+    {
+      "name": "encoded dot-dot",
+      "input": "/a/%2e%2e/b",
+      "expected": null
+    },
+    {
+      "name": "encoded dot",
+      "input": "/a/%2E/b",
+      "expected": null
+    },
+    {
+      "name": "encoded slash",
+      "input": "/a%2Fb",
+      "expected": null
+    },
+    {
+      "name": "encoded backslash",
+      "input": "/a%5Cb",
+      "expected": null
+    },
+    {
+      "name": "literal backslash",
+      "input": "/a\\b",
+      "expected": null
+    },
+    {
+      "name": "nul byte",
+      "input": "/a\u0000b",
+      "expected": null
+    },
+    {
+      "name": "encoded nul",
+      "input": "/a%00",
+      "expected": null
+    },
+    {
+      "name": "encoded newline",
+      "input": "/a%0a",
+      "expected": null
+    },
+    {
+      "name": "raw newline",
+      "input": "/a\nb",
+      "expected": null
+    },
+    {
+      "name": "raw tab in query",
+      "input": "/a?x=\t1",
+      "expected": null
+    },
+    {
+      "name": "c1 control",
+      "input": "/a",
+      "expected": null
+    },
+    {
+      "name": "line separator",
+      "input": "/a b",
+      "expected": null
+    },
+    {
+      "name": "del",
+      "input": "/a",
+      "expected": null
+    },
+    {
+      "name": "valid multi-byte percent escape",
+      "input": "/%E0%A4%A4",
+      "expected": "/%E0%A4%A4"
+    },
+    {
+      "name": "invalid utf-8 percent escape",
+      "input": "/a%ffb",
+      "expected": null
+    },
+    {
+      "name": "overlong utf-8 percent escape",
+      "input": "/%C0%AF",
+      "expected": null
+    },
+    {
+      "name": "truncated percent",
+      "input": "/a%",
+      "expected": null
+    },
+    {
+      "name": "one hex digit percent",
+      "input": "/a%2",
+      "expected": null
+    },
+    {
+      "name": "non-hex percent",
+      "input": "/a%zz",
+      "expected": null
+    }
+  ],
+  "layers": [
+    {
+      "cache_status": "HIT",
+      "layer": "L1_CACHE"
+    },
+    {
+      "cache_status": "MISS",
+      "layer": "NEXT_SSR_POOL"
+    },
+    {
+      "cache_status": "BYPASS",
+      "layer": "NEXT_SSR_POOL"
+    },
+    {
+      "cache_status": "LIVE_SLOT_HYDRATED",
+      "layer": "LIVESLOT_EDGE"
+    },
+    {
+      "cache_status": "L1_HIT",
+      "layer": "L1_CACHE"
+    },
+    {
+      "cache_status": "L2_HIT",
+      "layer": "L2_CACHE"
+    },
+    {
+      "cache_status": "SWR_HIT",
+      "layer": "L1_CACHE"
+    },
+    {
+      "cache_status": "LIVESLOT_EDGE",
+      "layer": "LIVESLOT_EDGE"
+    },
+    {
+      "cache_status": "hit",
+      "layer": "NEXT_SSR_POOL"
+    },
+    {
+      "cache_status": "Miss",
+      "layer": "NEXT_SSR_POOL"
+    },
+    {
+      "cache_status": "l1_hit",
+      "layer": "NEXT_SSR_POOL"
+    },
+    {
+      "cache_status": "L2_hit",
+      "layer": "NEXT_SSR_POOL"
+    },
+    {
+      "cache_status": "UNKNOWN",
+      "layer": "NEXT_SSR_POOL"
+    },
+    {
+      "cache_status": "L3_HIT",
+      "layer": "NEXT_SSR_POOL"
+    },
+    {
+      "cache_status": "STALE",
+      "layer": "NEXT_SSR_POOL"
+    },
+    {
+      "cache_status": "",
+      "layer": "NEXT_SSR_POOL"
+    }
+  ],
+  "events": [
+    {
+      "name": "minimal event gets defaults",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS"
+      },
+      "expected": {
+        "schema_version": 2,
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS",
+        "is_rsc": false,
+        "layer": "NEXT_SSR_POOL"
+      }
+    },
+    {
+      "name": "explicit V1 hit with rsc",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 0,
+        "cache_status": "HIT",
+        "schema_version": 1,
+        "is_rsc": true
+      },
+      "expected": {
+        "schema_version": 1,
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 0,
+        "cache_status": "HIT",
+        "is_rsc": true,
+        "layer": "L1_CACHE"
+      }
+    },
+    {
+      "name": "V2 L1 hit",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 0,
+        "cache_status": "L1_HIT",
+        "schema_version": 2
+      },
+      "expected": {
+        "schema_version": 2,
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 0,
+        "cache_status": "L1_HIT",
+        "is_rsc": false,
+        "layer": "L1_CACHE"
+      }
+    },
+    {
+      "name": "V2 swr hit",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 0,
+        "cache_status": "SWR_HIT"
+      },
+      "expected": {
+        "schema_version": 2,
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 0,
+        "cache_status": "SWR_HIT",
+        "is_rsc": false,
+        "layer": "L1_CACHE"
+      }
+    },
+    {
+      "name": "V2 L2 hit with collection",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 0,
+        "cache_status": "L2_HIT",
+        "collection_slug": "posts"
+      },
+      "expected": {
+        "schema_version": 2,
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 0,
+        "cache_status": "L2_HIT",
+        "is_rsc": false,
+        "collection_slug": "posts",
+        "layer": "L2_CACHE"
+      }
+    },
+    {
+      "name": "livesl edge with slots",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 0,
+        "cache_status": "LIVESLOT_EDGE",
+        "collection_slug": "posts",
+        "live_slot_count": 7
+      },
+      "expected": {
+        "schema_version": 2,
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 0,
+        "cache_status": "LIVESLOT_EDGE",
+        "is_rsc": false,
+        "collection_slug": "posts",
+        "live_slot_count": 7,
+        "layer": "LIVESLOT_EDGE"
+      }
+    },
+    {
+      "name": "live slot hydrated (V1 name)",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 0,
+        "cache_status": "LIVE_SLOT_HYDRATED",
+        "schema_version": 1
+      },
+      "expected": {
+        "schema_version": 1,
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 0,
+        "cache_status": "LIVE_SLOT_HYDRATED",
+        "is_rsc": false,
+        "layer": "LIVESLOT_EDGE"
+      }
+    },
+    {
+      "name": "L3 worker with all optionals",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS",
+        "worker_id": "w-3013",
+        "collection_slug": "a_b-c9",
+        "live_slot_count": 0,
+        "cms_mode": "headless",
+        "trace_id": "0af7651916cd43dd8448eb211c80319c"
+      },
+      "expected": {
+        "schema_version": 2,
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS",
+        "is_rsc": false,
+        "worker_id": "w-3013",
+        "collection_slug": "a_b-c9",
+        "live_slot_count": 0,
+        "cms_mode": "headless",
+        "trace_id": "0af7651916cd43dd8448eb211c80319c",
+        "layer": "NEXT_SSR_POOL"
+      }
+    },
+    {
+      "name": "bypass in visual mode",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "BYPASS",
+        "cms_mode": "visual"
+      },
+      "expected": {
+        "schema_version": 2,
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "BYPASS",
+        "is_rsc": false,
+        "cms_mode": "visual",
+        "layer": "NEXT_SSR_POOL"
+      }
+    },
+    {
+      "name": "studio mode and max slots",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS",
+        "cms_mode": "studio",
+        "live_slot_count": 1000000
+      },
+      "expected": {
+        "schema_version": 2,
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS",
+        "is_rsc": false,
+        "live_slot_count": 1000000,
+        "cms_mode": "studio",
+        "layer": "NEXT_SSR_POOL"
+      }
+    },
+    {
+      "name": "dotted worker id",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS",
+        "worker_id": "node-1.pool:3010_a"
+      },
+      "expected": {
+        "schema_version": 2,
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS",
+        "is_rsc": false,
+        "worker_id": "node-1.pool:3010_a",
+        "layer": "NEXT_SSR_POOL"
+      }
+    },
+    {
+      "name": "unknown cache status goes to the SSR pool",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "CUSTOM"
+      },
+      "expected": {
+        "schema_version": 2,
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "CUSTOM",
+        "is_rsc": false,
+        "layer": "NEXT_SSR_POOL"
+      }
+    },
+    {
+      "name": "explicit layer wins over inference",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS",
+        "layer": "L1_CACHE"
+      },
+      "expected": {
+        "schema_version": 2,
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS",
+        "is_rsc": false,
+        "layer": "L1_CACHE"
+      }
+    },
+    {
+      "name": "error status 500",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 500,
+        "worker_port": 3010,
+        "cache_status": "MISS"
+      },
+      "expected": {
+        "schema_version": 2,
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 500,
+        "worker_port": 3010,
+        "cache_status": "MISS",
+        "is_rsc": false,
+        "layer": "NEXT_SSR_POOL"
+      }
+    },
+    {
+      "name": "status bounds 100 and 599",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 100,
+        "worker_port": 3010,
+        "cache_status": "MISS"
+      },
+      "expected": {
+        "schema_version": 2,
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 100,
+        "worker_port": 3010,
+        "cache_status": "MISS",
+        "is_rsc": false,
+        "layer": "NEXT_SSR_POOL"
+      }
+    },
+    {
+      "name": "status 599",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 599,
+        "worker_port": 3010,
+        "cache_status": "MISS"
+      },
+      "expected": {
+        "schema_version": 2,
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 599,
+        "worker_port": 3010,
+        "cache_status": "MISS",
+        "is_rsc": false,
+        "layer": "NEXT_SSR_POOL"
+      }
+    },
+    {
+      "name": "port bound 65535",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 65535,
+        "cache_status": "MISS"
+      },
+      "expected": {
+        "schema_version": 2,
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 65535,
+        "cache_status": "MISS",
+        "is_rsc": false,
+        "layer": "NEXT_SSR_POOL"
+      }
+    },
+    {
+      "name": "zero ttfb",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 0,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS"
+      },
+      "expected": {
+        "schema_version": 2,
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 0,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS",
+        "is_rsc": false,
+        "layer": "NEXT_SSR_POOL"
+      }
+    },
+    {
+      "name": "offset timestamp becomes UTC",
+      "input": {
+        "timestamp": "2026-11-23T16:45:00.123+02:00",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS"
+      },
+      "expected": {
+        "schema_version": 2,
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS",
+        "is_rsc": false,
+        "layer": "NEXT_SSR_POOL"
+      }
+    },
+    {
+      "name": "microsecond fraction truncates to ms",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00.123456Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS"
+      },
+      "expected": {
+        "schema_version": 2,
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS",
+        "is_rsc": false,
+        "layer": "NEXT_SSR_POOL"
+      }
+    },
+    {
+      "name": "no fraction",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS"
+      },
+      "expected": {
+        "schema_version": 2,
+        "timestamp": "2026-11-23T14:45:00.000Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS",
+        "is_rsc": false,
+        "layer": "NEXT_SSR_POOL"
+      }
+    },
+    {
+      "name": "negative offset",
+      "input": {
+        "timestamp": "2026-11-23T09:15:00.5-05:30",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS"
+      },
+      "expected": {
+        "schema_version": 2,
+        "timestamp": "2026-11-23T14:45:00.500Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS",
+        "is_rsc": false,
+        "layer": "NEXT_SSR_POOL"
+      }
+    },
+    {
+      "name": "route is scrubbed",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog?token=abc&page=2#frag",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS"
+      },
+      "expected": {
+        "schema_version": 2,
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog?token=[REDACTED]&page=2",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS",
+        "is_rsc": false,
+        "layer": "NEXT_SSR_POOL"
+      }
+    },
+    {
+      "name": "unknown keys are stripped",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS",
+        "extra": "x",
+        "cookie": "sid=1",
+        "client_ip": "203.0.113.9"
+      },
+      "expected": {
+        "schema_version": 2,
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS",
+        "is_rsc": false,
+        "layer": "NEXT_SSR_POOL"
+      }
+    },
+    {
+      "name": "status below range",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 99,
+        "worker_port": 3010,
+        "cache_status": "MISS"
+      },
+      "expected": null
+    },
+    {
+      "name": "status above range",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 600,
+        "worker_port": 3010,
+        "cache_status": "MISS"
+      },
+      "expected": null
+    },
+    {
+      "name": "fractional status",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200.5,
+        "worker_port": 3010,
+        "cache_status": "MISS"
+      },
+      "expected": null
+    },
+    {
+      "name": "string status",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": "200",
+        "worker_port": 3010,
+        "cache_status": "MISS"
+      },
+      "expected": null
+    },
+    {
+      "name": "negative ttfb",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": -1,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS"
+      },
+      "expected": null
+    },
+    {
+      "name": "string ttfb",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": "12",
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS"
+      },
+      "expected": null
+    },
+    {
+      "name": "negative port",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": -1,
+        "cache_status": "MISS"
+      },
+      "expected": null
+    },
+    {
+      "name": "port above range",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 65536,
+        "cache_status": "MISS"
+      },
+      "expected": null
+    },
+    {
+      "name": "empty cache status",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": ""
+      },
+      "expected": null
+    },
+    {
+      "name": "cache status with space",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "HIT MISS"
+      },
+      "expected": null
+    },
+    {
+      "name": "cache status over 32 chars",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      },
+      "expected": null
+    },
+    {
+      "name": "bad layer",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS",
+        "layer": "BOGUS"
+      },
+      "expected": null
+    },
+    {
+      "name": "lower case layer",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS",
+        "layer": "l1_cache"
+      },
+      "expected": null
+    },
+    {
+      "name": "worker id starting with dash",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS",
+        "worker_id": "-bad"
+      },
+      "expected": null
+    },
+    {
+      "name": "worker id with space",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS",
+        "worker_id": "a b"
+      },
+      "expected": null
+    },
+    {
+      "name": "worker id over 64 chars",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS",
+        "worker_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "expected": null
+    },
+    {
+      "name": "upper case collection slug",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS",
+        "collection_slug": "Posts"
+      },
+      "expected": null
+    },
+    {
+      "name": "collection slug with slash",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS",
+        "collection_slug": "a/b"
+      },
+      "expected": null
+    },
+    {
+      "name": "negative live slot count",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS",
+        "live_slot_count": -1
+      },
+      "expected": null
+    },
+    {
+      "name": "live slot count over limit",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS",
+        "live_slot_count": 1000001
+      },
+      "expected": null
+    },
+    {
+      "name": "fractional live slot count",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS",
+        "live_slot_count": 1.5
+      },
+      "expected": null
+    },
+    {
+      "name": "bad cms mode",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS",
+        "cms_mode": "admin"
+      },
+      "expected": null
+    },
+    {
+      "name": "all-zero trace id",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS",
+        "trace_id": "00000000000000000000000000000000"
+      },
+      "expected": null
+    },
+    {
+      "name": "upper case trace id",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS",
+        "trace_id": "0AF7651916CD43DD8448EB211C80319C"
+      },
+      "expected": null
+    },
+    {
+      "name": "short trace id",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS",
+        "trace_id": "0af7651916cd43dd8448eb211c8031"
+      },
+      "expected": null
+    },
+    {
+      "name": "schema version 3",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS",
+        "schema_version": 3
+      },
+      "expected": null
+    },
+    {
+      "name": "bad timestamp text",
+      "input": {
+        "timestamp": "yesterday",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS"
+      },
+      "expected": null
+    },
+    {
+      "name": "impossible date",
+      "input": {
+        "timestamp": "2026-02-30T00:00:00Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS"
+      },
+      "expected": null
+    },
+    {
+      "name": "space instead of T",
+      "input": {
+        "timestamp": "2026-11-23 14:45:00Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS"
+      },
+      "expected": null
+    },
+    {
+      "name": "timestamp without zone",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS"
+      },
+      "expected": null
+    },
+    {
+      "name": "offset without colon",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00+0200",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS"
+      },
+      "expected": null
+    },
+    {
+      "name": "leap second",
+      "input": {
+        "timestamp": "2026-12-31T23:59:60Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS"
+      },
+      "expected": null
+    },
+    {
+      "name": "zero time",
+      "input": {
+        "timestamp": "0001-01-01T00:00:00Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS"
+      },
+      "expected": null
+    },
+    {
+      "name": "unix epoch timestamp",
+      "input": {
+        "timestamp": "1970-01-01T00:00:00Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS"
+      },
+      "expected": null
+    },
+    {
+      "name": "empty worker id",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS",
+        "worker_id": ""
+      },
+      "expected": null
+    },
+    {
+      "name": "empty collection slug",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS",
+        "collection_slug": ""
+      },
+      "expected": null
+    },
+    {
+      "name": "empty layer",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS",
+        "layer": ""
+      },
+      "expected": null
+    },
+    {
+      "name": "empty cms mode",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS",
+        "cms_mode": ""
+      },
+      "expected": null
+    },
+    {
+      "name": "empty trace id",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS",
+        "trace_id": ""
+      },
+      "expected": null
+    },
+    {
+      "name": "null optional field",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS",
+        "worker_id": null
+      },
+      "expected": null
+    },
+    {
+      "name": "null live slot count",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS",
+        "live_slot_count": null
+      },
+      "expected": null
+    },
+    {
+      "name": "schema version 0",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS",
+        "schema_version": 0
+      },
+      "expected": null
+    },
+    {
+      "name": "null is_rsc",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS",
+        "is_rsc": null
+      },
+      "expected": null
+    },
+    {
+      "name": "invalid route",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "//x",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS"
+      },
+      "expected": null
+    },
+    {
+      "name": "route traversal",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/a/../b",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS"
+      },
+      "expected": null
+    },
+    {
+      "name": "route over 2048 bytes",
+      "input": {
+        "timestamp": "2026-11-23T14:45:00.123Z",
+        "route": "/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS"
+      },
+      "expected": null
+    }
+  ],
+  "hmac": [
+    {
+      "name": "ingest signed by the real TelemetryBuffer",
+      "secret": "parity-fake-secret-0123456789abcdef",
+      "method": "POST",
+      "requestPath": "/internal/telemetry/ingest",
+      "signedPath": "/internal/telemetry/ingest",
+      "body": "{\"events\":[{\"schema_version\":2,\"timestamp\":\"2026-11-23T14:45:00.123Z\",\"route\":\"/blog/post\",\"ttfb_ms\":12.5,\"status\":200,\"worker_port\":3010,\"cache_status\":\"MISS\",\"is_rsc\":false,\"layer\":\"NEXT_SSR_POOL\"},{\"schema_version\":1,\"timestamp\":\"2026-11-23T14:45:00.123Z\",\"route\":\"/blog/post\",\"ttfb_ms\":12.5,\"status\":200,\"worker_port\":0,\"cache_status\":\"HIT\",\"is_rsc\":true,\"layer\":\"L1_CACHE\"},{\"schema_version\":2,\"timestamp\":\"2026-11-23T14:45:00.123Z\",\"route\":\"/blog/post\",\"ttfb_ms\":12.5,\"status\":200,\"worker_port\":0,\"cache_status\":\"L1_HIT\",\"is_rsc\":false,\"layer\":\"L1_CACHE\"},{\"schema_version\":2,\"timestamp\":\"2026-11-23T14:45:00.123Z\",\"route\":\"/blog/post\",\"ttfb_ms\":12.5,\"status\":200,\"worker_port\":0,\"cache_status\":\"SWR_HIT\",\"is_rsc\":false,\"layer\":\"L1_CACHE\"},{\"schema_version\":2,\"timestamp\":\"2026-11-23T14:45:00.123Z\",\"route\":\"/blog/post\",\"ttfb_ms\":12.5,\"status\":200,\"worker_port\":0,\"cache_status\":\"L2_HIT\",\"is_rsc\":false,\"collection_slug\":\"posts\",\"layer\":\"L2_CACHE\"},{\"schema_version\":2,\"timestamp\":\"2026-11-23T14:45:00.123Z\",\"route\":\"/blog/post\",\"ttfb_ms\":12.5,\"status\":200,\"worker_port\":0,\"cache_status\":\"LIVESLOT_EDGE\",\"is_rsc\":false,\"collection_slug\":\"posts\",\"live_slot_count\":7,\"layer\":\"LIVESLOT_EDGE\"},{\"schema_version\":1,\"timestamp\":\"2026-11-23T14:45:00.123Z\",\"route\":\"/blog/post\",\"ttfb_ms\":12.5,\"status\":200,\"worker_port\":0,\"cache_status\":\"LIVE_SLOT_HYDRATED\",\"is_rsc\":false,\"layer\":\"LIVESLOT_EDGE\"},{\"schema_version\":2,\"timestamp\":\"2026-11-23T14:45:00.123Z\",\"route\":\"/blog/post\",\"ttfb_ms\":12.5,\"status\":200,\"worker_port\":3010,\"cache_status\":\"MISS\",\"is_rsc\":false,\"worker_id\":\"w-3013\",\"collection_slug\":\"a_b-c9\",\"live_slot_count\":0,\"cms_mode\":\"headless\",\"trace_id\":\"0af7651916cd43dd8448eb211c80319c\",\"layer\":\"NEXT_SSR_POOL\"}]}",
+      "signature": "13ad5a947c28d79106d2ddabc1fa18877136dc3dbaf8c4db2def7f0cd9363686",
+      "expectVerify": true,
+      "source": "TelemetryBuffer default transport"
+    },
+    {
+      "name": "GET summary, empty body",
+      "secret": "parity-fake-secret-0123456789abcdef",
+      "method": "GET",
+      "requestPath": "/internal/analytics/summary",
+      "signedPath": "/internal/analytics/summary",
+      "body": "",
+      "signature": "30a6278575d6b98f20716f09d5620740b243f8b0ddc75337edaaa59bed90246c",
+      "expectVerify": true,
+      "source": "reference signer (telemetryClient.ts shape)"
+    },
+    {
+      "name": "GET routes with query signs the pathname only",
+      "secret": "parity-fake-secret-0123456789abcdef",
+      "method": "GET",
+      "requestPath": "/internal/analytics/routes?limit=2&route_prefix=/blog",
+      "signedPath": "/internal/analytics/routes",
+      "body": "",
+      "signature": "0208de774f1cf2aacd0257a7c291fcda40cda19cc9827211cbff0a8b73f6b9d7",
+      "expectVerify": true,
+      "source": "reference signer (telemetryClient.ts shape)"
+    },
+    {
+      "name": "GET routes with request-URI form",
+      "secret": "parity-fake-secret-0123456789abcdef",
+      "method": "GET",
+      "requestPath": "/internal/analytics/routes?limit=2",
+      "signedPath": "/internal/analytics/routes?limit=2",
+      "body": "",
+      "signature": "32dd69a0617c14ea47faabf562e71f50deefe4df9aa4ac983501bd65757c2d7e",
+      "expectVerify": true,
+      "source": "reference signer"
+    },
+    {
+      "name": "POST empty batch",
+      "secret": "parity-fake-secret-0123456789abcdef",
+      "method": "POST",
+      "requestPath": "/internal/telemetry/ingest",
+      "signedPath": "/internal/telemetry/ingest",
+      "body": "{\"events\":[]}",
+      "signature": "4a4342612601c5a32c0d4771beff1be4a8c5466c69a3b84d8f7e37e654cdbee1",
+      "expectVerify": true,
+      "source": "reference signer"
+    },
+    {
+      "name": "signature over another path",
+      "secret": "parity-fake-secret-0123456789abcdef",
+      "method": "GET",
+      "requestPath": "/internal/analytics/summary",
+      "signedPath": "/internal/analytics/routes",
+      "body": "",
+      "signature": "0208de774f1cf2aacd0257a7c291fcda40cda19cc9827211cbff0a8b73f6b9d7",
+      "expectVerify": false,
+      "source": "reference signer"
+    },
+    {
+      "name": "signature over the query string only differs",
+      "secret": "parity-fake-secret-0123456789abcdef",
+      "method": "GET",
+      "requestPath": "/internal/analytics/routes?limit=2",
+      "signedPath": "/internal/analytics/routes?limit=3",
+      "body": "",
+      "signature": "ec17be6b1000fc1b26c25a3f3dee3396fb3e8ff2bd9f45f10b13f0ee535ef33e",
+      "expectVerify": false,
+      "source": "reference signer"
+    },
+    {
+      "name": "GET signed as POST",
+      "secret": "parity-fake-secret-0123456789abcdef",
+      "method": "GET",
+      "requestPath": "/internal/analytics/summary",
+      "signedPath": "/internal/analytics/summary",
+      "body": "",
+      "signature": "9b68da0c5e34d1cae5ffa9752e97cf4e1279b264d700f5e71a948ac178f242f3",
+      "expectVerify": false,
+      "source": "reference signer"
+    },
+    {
+      "name": "V2-M5 deploy-style body-only signature on ingest",
+      "secret": "parity-fake-secret-0123456789abcdef",
+      "method": "POST",
+      "requestPath": "/internal/telemetry/ingest",
+      "signedPath": "/internal/telemetry/ingest",
+      "body": "{\"events\":[]}",
+      "signature": "92b7ded2dc137d8f74aae6f4ac4dcf7058c6c584710bbd32ea52d8ce3a3605f5",
+      "expectVerify": false,
+      "source": "HMAC-SHA256(secret, body)"
+    },
+    {
+      "name": "V2-M5 deploy-style body-only signature on GET",
+      "secret": "parity-fake-secret-0123456789abcdef",
+      "method": "GET",
+      "requestPath": "/internal/analytics/summary",
+      "signedPath": "/internal/analytics/summary",
+      "body": "",
+      "signature": "4b1b5a0faedfc38279c1abb36412a88efe39f0c1b8ce1b49282ee1d727087e9d",
+      "expectVerify": false,
+      "source": "HMAC-SHA256(secret, \"\")"
+    },
+    {
+      "name": "wrong secret",
+      "secret": "parity-fake-secret-0123456789abcdef",
+      "method": "GET",
+      "requestPath": "/internal/analytics/summary",
+      "signedPath": "/internal/analytics/summary",
+      "body": "",
+      "signature": "a4292674c3b4ccf463d541dcc450796066b0aec59d4f3736ffb290a9a54f1ba8",
+      "expectVerify": false,
+      "source": "reference signer"
+    },
+    {
+      "name": "tampered body",
+      "secret": "parity-fake-secret-0123456789abcdef",
+      "method": "POST",
+      "requestPath": "/internal/telemetry/ingest",
+      "signedPath": "/internal/telemetry/ingest",
+      "body": "{\"events\":[] }",
+      "signature": "4a4342612601c5a32c0d4771beff1be4a8c5466c69a3b84d8f7e37e654cdbee1",
+      "expectVerify": false,
+      "source": "reference signer"
+    },
+    {
+      "name": "upper case hex verifies",
+      "secret": "parity-fake-secret-0123456789abcdef",
+      "method": "GET",
+      "requestPath": "/internal/analytics/summary",
+      "signedPath": "/internal/analytics/summary",
+      "body": "",
+      "signature": "30A6278575D6B98F20716F09D5620740B243F8B0DDC75337EDAAA59BED90246C",
+      "expectVerify": true,
+      "source": "reference signer"
+    },
+    {
+      "name": "empty signature",
+      "secret": "parity-fake-secret-0123456789abcdef",
+      "method": "GET",
+      "requestPath": "/internal/analytics/summary",
+      "signedPath": "/internal/analytics/summary",
+      "body": "",
+      "signature": "",
+      "expectVerify": false,
+      "source": "none"
+    }
+  ],
+  "knownDifferences": [
+    {
+      "name": "non-NFC route",
+      "kind": "route",
+      "input": "/café",
+      "expectedTs": "/café",
+      "note": "The SDK applies Unicode NFC. Go has no NFC (no golang.org/x/text in the locked go.mod) and returns the path unchanged."
+    },
+    {
+      "name": "epoch millisecond timestamp",
+      "kind": "event",
+      "input": {
+        "timestamp": 1763909100123,
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS"
+      },
+      "expectedTs": {
+        "schema_version": 2,
+        "timestamp": "2025-11-23T14:45:00.123Z",
+        "route": "/blog/post",
+        "ttfb_ms": 12.5,
+        "status": 200,
+        "worker_port": 3010,
+        "cache_status": "MISS",
+        "is_rsc": false,
+        "layer": "NEXT_SSR_POOL"
+      },
+      "note": "The SDK accepts integer epoch milliseconds. Go TelemetryEvent.Timestamp is time.Time (RFC 3339 only), so JSON decoding fails."
+    }
+  ]
+}
