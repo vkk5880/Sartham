@@ -4,6 +4,7 @@ import type { Payload } from 'payload';
 import { AdminAuthError, requireAdminRole } from '@/lib/admin/requireAdminRole';
 import { getAdminCapabilities } from '@/lib/admin/capabilities';
 import { getAdminNavGroups, type CustomSchemaNavDescriptor } from '@/lib/admin/navConfig';
+import { normalizeAdminVisibilityConfig, type AdminVisibilityConfig } from '@/lib/admin/visibility';
 
 export const dynamic = 'force-dynamic';
 
@@ -129,6 +130,16 @@ async function findDocs(
   }
 }
 
+async function loadVisibility(payload: Payload): Promise<AdminVisibilityConfig> {
+  try {
+    const findGlobal = (payload as unknown as { findGlobal?: FindFn }).findGlobal;
+    if (typeof findGlobal !== 'function') return normalizeAdminVisibilityConfig(undefined);
+    return normalizeAdminVisibilityConfig(await findGlobal.call(payload, { slug: 'site-settings', depth: 0 }));
+  } catch {
+    return normalizeAdminVisibilityConfig(undefined);
+  }
+}
+
 const str = (v: unknown): string => (typeof v === 'string' ? v : v == null ? '' : String(v));
 
 const likeEither = (a: string, b: string, q: string): Record<string, unknown> => ({
@@ -206,7 +217,8 @@ export async function GET(req: Request): Promise<NextResponse> {
 
     const needle = q.toLowerCase();
     const capabilities = getAdminCapabilities(payload as unknown as Parameters<typeof getAdminCapabilities>[0]);
-    for (const group of getAdminNavGroups({ roles, capabilities, customSchemas })) {
+    const visibility = await loadVisibility(payload);
+    for (const group of getAdminNavGroups({ roles, capabilities, customSchemas, visibility })) {
       for (const it of group.items) {
         if (hrefs.has(it.href)) continue;
         if (it.label.toLowerCase().includes(needle) || it.href.toLowerCase().includes(needle)) {

@@ -1,6 +1,7 @@
 import type { CmsMode } from '@/lib/cms-mode';
 import { getCmsMode } from '@/lib/cms-mode';
 import { isAdminRouteMounted, type AdminCapabilities, type AdminFeatureFlag } from '@/lib/admin/capabilities';
+import { isNavGroupVisible, isNavItemVisible, navItemId, type AdminVisibilityConfig } from '@/lib/admin/visibility';
 
 export type AdminNavGroupId =
   | 'dashboard'
@@ -50,10 +51,14 @@ export interface NavBuildContext {
   enabledFeatures?: ReadonlySet<AdminFeatureFlag>;
   cmsMode?: CmsMode;
   customSchemas?: readonly CustomSchemaNavDescriptor[];
+  /** Hide-only admin visibility settings. Omitted means the V1 output. */
+  visibility?: AdminVisibilityConfig;
 }
 
 /** Flags whose links also need their `/admin/custom/*` route mounted, whatever `enabledFeatures` says. */
 const ROUTE_GATED_FEATURES: ReadonlySet<AdminFeatureFlag> = new Set<AdminFeatureFlag>(['schema-builder', 'custom-ext', 'backups']);
+
+const CUSTOM_EXT_PREFIX = '/admin/custom/ext/';
 
 const SAFE_SLUG = /^[a-z0-9][a-z0-9_-]*$/i;
 const VISUAL_MODES: readonly CmsMode[] = ['visual', 'studio'];
@@ -209,10 +214,19 @@ export function getAdminNavGroups(ctx: NavBuildContext): AdminNavGroup[] {
       (features.has(it.requiredFeature) &&
         (!ROUTE_GATED_FEATURES.has(it.requiredFeature) || isAdminRouteMounted(it.requiredFeature))));
 
+  const visibility = ctx.visibility;
+  const idOf = (groupId: AdminNavGroupId, it: AdminNavItem): string =>
+    it.href.startsWith(CUSTOM_EXT_PREFIX)
+      ? `content-types-ext-${it.href.slice(CUSTOM_EXT_PREFIX.length)}`
+      : navItemId(groupId, it.label);
+
   const result: AdminNavGroup[] = [];
   for (const group of buildGroups(customSchemaItems(ctx.customSchemas))) {
     if (!roleOk(group.minRole) || !modeOk(group.requiredCmsModes)) continue;
-    const items = group.items.filter(itemOk);
+    if (visibility && !isNavGroupVisible(group.id, visibility, roles)) continue;
+    const items = group.items.filter(
+      (it) => itemOk(it) && (!visibility || isNavItemVisible(idOf(group.id, it), visibility, roles)),
+    );
     if (items.length > 0) result.push({ ...group, items });
   }
   return result;
