@@ -87,12 +87,31 @@ test('vps: CMS_MODE comes from the environment', { skip }, () => {
   assert.match(text, /visual/)
 })
 
-test('vps: analytics is profiled with one read-only telemetry mount', { skip }, () => {
-  const a = load(vpsPath).services.analytics
+function assertAnalyticsDaemon(a: Json, network: string): void {
   assert.deepEqual(a.profiles, ['analytics'])
-  assert.deepEqual(a.command, ['analytics'])
-  assert.deepEqual(a.volumes, ['${CMS_HOST_DIR:-/var/cms}/shared/telemetry:/data/telemetry:ro'])
+  assert.deepEqual(a.command, ['analytics', '--serve'])
+  assert.deepEqual(a.networks, [network])
+  assert.equal(a.ports, undefined, 'analytics must not publish ports')
+  const e = env(a)
+  assert.equal(e.ANALYTICS_BIND_ADDR, '0.0.0.0:4010')
+  assert.ok(e.ANALYTICS_NODE_ID)
+  assert.equal(e.GATEWAY_HMAC_SECRET, '${GATEWAY_HMAC_SECRET:?set GATEWAY_HMAC_SECRET}')
+  assert.equal(e.INTERNAL_HMAC_SECRET, '${INTERNAL_HMAC_SECRET:?set INTERNAL_HMAC_SECRET}')
+  assert.deepEqual(a.healthcheck.test, ['CMD', '/usr/local/bin/analytics', '--healthcheck', '--listen', '127.0.0.1:4010'])
+  for (const k of ['interval', 'timeout', 'start_period', 'retries']) assert.ok(a.healthcheck[k] !== undefined, k)
   assert.ok(!strings(a).some((s) => s.includes('cms.db')))
+}
+
+function assertGatewayAnalyticsUrl(g: Json): void {
+  assert.equal(env(g).ANALYTICS_INTERNAL_URL, '${ANALYTICS_INTERNAL_URL:-}')
+}
+
+test('vps: analytics runs the daemon with one read-write telemetry mount', { skip }, () => {
+  const c = load(vpsPath)
+  const a = c.services.analytics
+  assertAnalyticsDaemon(a, 'cms_net')
+  assert.deepEqual(a.volumes, ['${CMS_HOST_DIR:-/var/cms}/shared/telemetry:/data/telemetry'])
+  assertGatewayAnalyticsUrl(c.services.gateway)
 })
 
 test('cloud: services, networks, volumes, images', { skip }, () => {
@@ -161,17 +180,18 @@ test('cloud: healthchecks on every core service', { skip }, () => {
   assert.match(healthText(c.services.gateway), /127\.0\.0\.1:80\/api\/health/)
 })
 
-test('cloud: analytics reads telemetry through a read-only subpath', { skip }, () => {
-  const a = load(cloudPath).services.analytics
-  assert.deepEqual(a.profiles, ['analytics'])
-  assert.deepEqual(a.command, ['analytics'])
+test('cloud: analytics runs the daemon with a read-write telemetry subpath', { skip }, () => {
+  const c = load(cloudPath)
+  const a = c.services.analytics
+  assertAnalyticsDaemon(a, 'backend')
   assert.equal(a.volumes.length, 1)
   const v = a.volumes[0]
   assert.equal(v.type, 'volume')
   assert.equal(v.source, 'cms_shared')
   assert.equal(v.target, '/data/telemetry')
-  assert.equal(v.read_only, true)
+  assert.ok(!v.read_only)
   assert.equal(v.volume.subpath, 'telemetry')
+  assertGatewayAnalyticsUrl(c.services.gateway)
 })
 
 test('secret scan: secret-ish variables are required interpolations', { skip }, () => {
@@ -188,5 +208,18 @@ test('secret scan: secret-ish variables are required interpolations', { skip }, 
       assert.ok(!/^[^$]*(password|secret|token)[A-Za-z_]*\s*[:=]\s*[^$\s]/i.test(s.replace(/\$\{[^}]*\}/g, '$')), `literal credential in ${s}`)
       assert.ok(!/AKIA[0-9A-Z]{12,}/.test(s), 'AWS key literal')
     }
+  }
+})
+
+test('analytics wiring (text check, no yq needed)', () => {
+  for (const path of [vpsPath, cloudPath]) {
+    const text = readFileSync(path, 'utf8')
+    assert.match(text, /command: \["analytics", "--serve"\]/)
+    assert.match(text, /ANALYTICS_BIND_ADDR: 0\.0\.0\.0:4010/)
+    assert.match(text, /test: \["CMD", "\/usr\/local\/bin\/analytics", "--healthcheck", "--listen", "127\.0\.0\.1:4010"\]/)
+    assert.match(text, /ANALYTICS_INTERNAL_URL: \$\{ANALYTICS_INTERNAL_URL:-\}/)
+    assert.doesNotMatch(text, /\/data\/telemetry:ro/)
+    assert.doesNotMatch(text, /read_only: true/)
+    assert.doesNotMatch(text, /"4010:4010"|"4010"/)
   }
 })

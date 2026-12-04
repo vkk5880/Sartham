@@ -37,6 +37,8 @@ services:
       DATABASE_URL: postgres://${POSTGRES_USER:?set POSTGRES_USER}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@pgbouncer:6432/${POSTGRES_DB:-sartham}
       GATEWAY_TLS_MODE: ${GATEWAY_TLS_MODE:-external}
       TLS_DOMAIN: ${TLS_DOMAIN:?set TLS_DOMAIN}
+      # Optional telemetry sink; empty disables it. Set http://analytics:4010 with the analytics profile.
+      ANALYTICS_INTERNAL_URL: ${ANALYTICS_INTERNAL_URL:-}
       # Reserved: the gateway does not read CERTMAGIC_STORAGE yet (certificate storage in Valkey is planned).
       CERTMAGIC_STORAGE: valkey
     volumes:
@@ -152,10 +154,11 @@ services:
       retries: 5
 
   # Optional: docker compose --profile analytics up -d
-  # Reads telemetry only, through the cms_shared volume subpath, read-only.
+  # Mounts only the telemetry subpath of cms_shared, read-write.
+  # The daemon is the single Parquet writer. Reachable on backend only (no published ports).
   analytics:
     image: ${CMS_IMAGE:-sartham/cms-runtime:local}
-    command: ["analytics"]
+    command: ["analytics", "--serve"]
     user: "10001:10001"
     profiles: ["analytics"]
     restart: unless-stopped
@@ -165,13 +168,23 @@ services:
     environment:
       CMS_ENV: production
       CMS_DATA_DIR: /data
+      ANALYTICS_BIND_ADDR: 0.0.0.0:4010
+      ANALYTICS_MODE: daemon
+      ANALYTICS_NODE_ID: ${ANALYTICS_NODE_ID:-analytics-1}
+      GATEWAY_HMAC_SECRET: ${GATEWAY_HMAC_SECRET:?set GATEWAY_HMAC_SECRET}
+      INTERNAL_HMAC_SECRET: ${INTERNAL_HMAC_SECRET:?set INTERNAL_HMAC_SECRET}
     volumes:
       - type: volume
         source: cms_shared
         target: /data/telemetry
-        read_only: true
         volume:
           subpath: telemetry
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/analytics", "--healthcheck", "--listen", "127.0.0.1:4010"]
+      interval: 15s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
 
 networks:
   edge:

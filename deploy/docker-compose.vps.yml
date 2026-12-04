@@ -33,6 +33,8 @@ services:
       PAYLOAD_SECRET: ${PAYLOAD_SECRET:?set PAYLOAD_SECRET}
       GATEWAY_HMAC_SECRET: ${GATEWAY_HMAC_SECRET:?set GATEWAY_HMAC_SECRET}
       INTERNAL_HMAC_SECRET: ${INTERNAL_HMAC_SECRET:?set INTERNAL_HMAC_SECRET}
+      # Optional telemetry sink; empty disables it. Set http://analytics:4010 with the analytics profile.
+      ANALYTICS_INTERNAL_URL: ${ANALYTICS_INTERNAL_URL:-}
       LITESTREAM_BUCKET: ${LITESTREAM_BUCKET:-}
       LITESTREAM_ENDPOINT: ${LITESTREAM_ENDPOINT:-}
       LITESTREAM_ACCESS_KEY_ID: ${LITESTREAM_ACCESS_KEY_ID:-}
@@ -49,10 +51,11 @@ services:
       retries: 3
 
   # Optional: docker compose --profile analytics up -d
-  # Mounts only the telemetry directory, read-only. It never sees cms.db.
+  # Mounts only the telemetry directory, read-write. It never sees cms.db.
+  # The daemon is the single Parquet writer. Reachable on cms_net only (no published ports).
   analytics:
     image: ${CMS_IMAGE:-sartham/cms-runtime:local}
-    command: ["analytics"]
+    command: ["analytics", "--serve"]
     user: "10001:10001"
     profiles: ["analytics"]
     restart: unless-stopped
@@ -62,8 +65,19 @@ services:
     environment:
       CMS_ENV: production
       CMS_DATA_DIR: /data
+      ANALYTICS_BIND_ADDR: 0.0.0.0:4010
+      ANALYTICS_MODE: daemon
+      ANALYTICS_NODE_ID: ${ANALYTICS_NODE_ID:-analytics-1}
+      GATEWAY_HMAC_SECRET: ${GATEWAY_HMAC_SECRET:?set GATEWAY_HMAC_SECRET}
+      INTERNAL_HMAC_SECRET: ${INTERNAL_HMAC_SECRET:?set INTERNAL_HMAC_SECRET}
     volumes:
-      - ${CMS_HOST_DIR:-/var/cms}/shared/telemetry:/data/telemetry:ro
+      - ${CMS_HOST_DIR:-/var/cms}/shared/telemetry:/data/telemetry
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/analytics", "--healthcheck", "--listen", "127.0.0.1:4010"]
+      interval: 15s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
 
 networks:
   cms_net:

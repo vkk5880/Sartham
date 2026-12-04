@@ -263,7 +263,7 @@ case "$mode" in
   analytics)
     shift
     if (($# == 0)); then
-      set -- --telemetry-dir /data/telemetry
+      set -- --serve --telemetry-dir /data/telemetry
     fi
     load_file_secrets
     exec "$ANALYTICS_BIN" "$@"
