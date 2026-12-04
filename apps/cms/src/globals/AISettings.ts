@@ -120,7 +120,12 @@ export const AISettings: GlobalConfig = {
       defaultValue: 'gemini',
       options: AI_PROVIDERS.map((value) => ({ label: value, value })),
     },
-    { name: 'defaultModel', type: 'text', defaultValue: DEFAULT_AI_MODEL },
+    {
+      name: 'defaultModel',
+      type: 'text',
+      defaultValue: DEFAULT_AI_MODEL,
+      admin: { components: { Field: '@/components/ai/DynamicModelDropdown#DynamicModelDropdownField' } },
+    },
     { name: 'ollamaBaseUrl', type: 'text' },
     {
       name: 'apiKeys',
