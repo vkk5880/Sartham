@@ -3,6 +3,7 @@ import * as React from 'react'
 import { extractUserRoles } from '@/lib/auth/access'
 import { getAdminCapabilities } from '@/lib/admin/capabilities'
 import { getAdminNavGroups, type CustomSchemaNavDescriptor } from '@/lib/admin/navConfig'
+import { normalizeAdminVisibilityConfig, type AdminVisibilityConfig } from '@/lib/admin/visibility'
 
 /** Admin-scoped cookie (`Path=/admin`). `'1'` collapsed, `'0'` expanded. */
 export const ADMIN_NAV_COLLAPSED_COOKIE_NAME = 'cms_admin_nav_collapsed'
@@ -15,6 +16,7 @@ export interface AdminSidebarProps {
   payload?: {
     collections?: Record<string, unknown>
     find?: (args: Record<string, unknown>) => Promise<{ docs?: unknown[] }>
+    findGlobal?: (args: Record<string, unknown>) => Promise<unknown>
   } & Record<string, unknown>
   user?: unknown
   req?: { headers?: { get?: (name: string) => string | null } | null; user?: unknown } | null
@@ -78,6 +80,16 @@ async function loadCustomSchemas(
   }
 }
 
+async function loadVisibility(props: AdminSidebarProps): Promise<AdminVisibilityConfig> {
+  try {
+    if (typeof props.payload?.findGlobal !== 'function') return normalizeAdminVisibilityConfig(undefined)
+    const doc = await props.payload.findGlobal({ slug: 'site-settings', depth: 0 })
+    return normalizeAdminVisibilityConfig(doc)
+  } catch {
+    return normalizeAdminVisibilityConfig(undefined)
+  }
+}
+
 /**
  * Server component for `admin.components.Nav`. The client shell is imported lazily so Node and
  * Vitest consumers of `importMap.js` never evaluate `@payloadcms/ui` at module load.
@@ -87,7 +99,8 @@ export async function AdminSidebar(props: AdminSidebarProps): Promise<React.Reac
   const roles = extractUserRoles(user)
   const capabilities = getAdminCapabilities((props.payload ?? {}) as Parameters<typeof getAdminCapabilities>[0])
   const customSchemas = await loadCustomSchemas({ ...props, user })
-  const groups = getAdminNavGroups({ roles, capabilities, customSchemas })
+  const visibility = await loadVisibility(props)
+  const groups = getAdminNavGroups({ roles, capabilities, customSchemas, visibility })
   const initialCollapsed = await readInitialCollapsed(props.req)
   const { AdminSidebarClient } = await import('@/components/admin-shell/AdminSidebarClient')
   return <AdminSidebarClient groups={groups} initialCollapsed={initialCollapsed} />
