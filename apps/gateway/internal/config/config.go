@@ -70,6 +70,11 @@ type GatewayConfig struct {
 	ValkeyURL   string
 	R2PublicURL string
 
+	// CertmagicStorage is "file" (default) or "valkey" (CERTMAGIC_STORAGE).
+	CertmagicStorage string
+	// CertmagicKeyPrefix is the optional CERTMAGIC_KEY_PREFIX namespace for Valkey keys.
+	CertmagicKeyPrefix string
+
 	// PublicServerURL is forwarded to workers as NEXT_PUBLIC_SERVER_URL.
 	PublicServerURL string
 
@@ -167,6 +172,18 @@ func LoadConfig(get Getenv) (GatewayConfig, error) {
 
 	c.ValkeyURL = strings.TrimSpace(get("VALKEY_URL"))
 	c.R2PublicURL = strings.TrimSpace(get("R2_PUBLIC_URL"))
+	switch v := strings.ToLower(strings.TrimSpace(get("CERTMAGIC_STORAGE"))); v {
+	case "", "file":
+		c.CertmagicStorage = "file"
+	case "valkey":
+		if c.ValkeyURL == "" {
+			return c, errors.New("config: CERTMAGIC_STORAGE=valkey requires VALKEY_URL")
+		}
+		c.CertmagicStorage = "valkey"
+	default:
+		return c, errors.New("config: CERTMAGIC_STORAGE must be empty, file or valkey")
+	}
+	c.CertmagicKeyPrefix = strings.TrimSpace(get("CERTMAGIC_KEY_PREFIX"))
 	c.PublicServerURL = strings.TrimSpace(get("NEXT_PUBLIC_SERVER_URL"))
 	if raw := strings.TrimSpace(get("CMS_WORKER_READY_TIMEOUT")); raw != "" {
 		d, derr := time.ParseDuration(raw)

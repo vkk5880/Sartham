@@ -183,3 +183,22 @@ func TestConfigPlatformPortFallback(t *testing.T) {
 		}
 	}
 }
+
+func TestConfigCertmagicStorage(t *testing.T) {
+	for _, v := range []string{"", "file", " FILE "} {
+		c, err := LoadConfig(env(map[string]string{"CERTMAGIC_STORAGE": v}))
+		if err != nil || c.CertmagicStorage != "file" {
+			t.Errorf("%q: got %q, %v", v, c.CertmagicStorage, err)
+		}
+	}
+	if _, err := LoadConfig(env(map[string]string{"CERTMAGIC_STORAGE": "valkey"})); err == nil {
+		t.Error("valkey without VALKEY_URL must fail")
+	}
+	c, err := LoadConfig(env(map[string]string{"CERTMAGIC_STORAGE": "valkey", "VALKEY_URL": "valkey://v:6379", "CERTMAGIC_KEY_PREFIX": "prod"}))
+	if err != nil || c.CertmagicStorage != "valkey" || c.CertmagicKeyPrefix != "prod" {
+		t.Errorf("valkey: %+v, %v", c, err)
+	}
+	if _, err := LoadConfig(env(map[string]string{"CERTMAGIC_STORAGE": "s3"})); err == nil {
+		t.Error("unknown value must fail")
+	}
+}
