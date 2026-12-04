@@ -369,3 +369,74 @@ func TestCommerceCartUserIDBoundNotSpliced(t *testing.T) {
 		t.Fatalf("injection-like user id must not widen the sum: %v", got)
 	}
 }
+
+func TestCommerceCartBadgeAuthStandardKey(t *testing.T) {
+	const key = "cart:badge:auth"
+	f := commerceFixture(t, "table")
+	get := func(uid string, raw ...string) map[string]any {
+		t.Helper()
+		got, err := f.store.GetBatch(context.Background(), keysOf(t, raw...), uid)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	// Both tables missing: 0 for an authenticated user, omitted for anonymous.
+	if got := get("1", key); got[key] != int64(0) {
+		t.Fatalf("no cart tables: %v", got)
+	}
+	mustExec(t, f.w,
+		`CREATE TABLE cart_items (id integer PRIMARY KEY, user_id integer, quantity integer)`,
+		`INSERT INTO cart_items (user_id, quantity) VALUES (1,2),(1,3),(2,40)`)
+	if got := get("", key); len(got) != 0 {
+		t.Fatalf("anonymous must omit the key: %v", got)
+	}
+	for uid, want := range map[string]int64{"1": 5, "2": 40, "3": 0} {
+		got := get(uid, key)
+		if got[key] != want {
+			t.Errorf("user %s: %v want %d", uid, got, want)
+		}
+		if c := f.resolve(t, uid, "custom:cart_badge")["custom:cart_badge"]; c != got[key] {
+			t.Errorf("user %s: custom %v differs from standard %v", uid, c, got[key])
+		}
+	}
+	// Other standard :auth keys keep the users allowlist and ride along unharmed.
+	mustExec(t, f.w, `UPDATE users SET name='Ann' WHERE id=1`)
+	got := get("1", key, "users:name:auth", "cart:other:auth", "orders:total:auth")
+	if got[key] != int64(5) || got["users:name:auth"] != "Ann" || len(got) != 2 {
+		t.Fatalf("mixed batch: %v", got)
+	}
+	if got := get("1", "cart:other:auth"); len(got) != 0 {
+		t.Fatalf("only cart:badge:auth is aliased: %v", got)
+	}
+	// ext_cart_items wins.
+	mustExec(t, f.w,
+		`CREATE TABLE ext_cart_items (id integer PRIMARY KEY, user_id integer, quantity integer)`,
+		`INSERT INTO ext_cart_items (user_id, quantity) VALUES (1,11)`)
+	if got := get("1", key); got[key] != int64(11) {
+		t.Fatalf("ext_cart_items first: %v", got)
+	}
+}
+
+func TestCommerceCartBadgeAuthKeyHydratedPersonalized(t *testing.T) {
+	f := commerceFixture(t, "table")
+	mustExec(t, f.w,
+		`CREATE TABLE cart_items (id integer PRIMARY KEY, user_id integer, quantity integer)`,
+		`INSERT INTO cart_items (user_id, quantity) VALUES (1,2),(1,3),(2,40)`)
+	insertSession(t, f.w, "sess-1", 1, time.Now().Add(time.Hour))
+	h := NewEdgeHydrator(HydratorConfig{Reader: f.store, Custom: f.reg, Checker: ReaderSessionChecker{Reader: f.store}, Secret: testSecret})
+	doc := []byte(`<html><body><script type="text/plain" data-live-slot-token="cart:badge:auth"></script></body></html>`)
+	anon := h.HydrateHTMLResult(context.Background(), httptest.NewRequest("GET", "/", nil), doc)
+	if _, ok := extractLiveSlots(t, anon.Body)["cart:badge:auth"]; ok || anon.Personalized {
+		t.Fatalf("anonymous: %s", anon.Body)
+	}
+	res := h.HydrateHTMLResult(context.Background(), userReq(t, "1", "sess-1"), doc)
+	if extractLiveSlots(t, res.Body)["cart:badge:auth"] != float64(5) || !res.Personalized {
+		t.Fatalf("hydrated: %s", res.Body)
+	}
+	hdr := http.Header{"Cache-Control": {"public, max-age=60"}}
+	ApplyHydratedHeaders(hdr, res)
+	if hdr.Get("Cache-Control") != "private, no-store" || hdr.Get("Vary") != "Cookie" {
+		t.Fatalf("headers: %v", hdr)
+	}
+}

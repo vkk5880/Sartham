@@ -383,6 +383,6 @@ func TestV2M7CartBadgeAuthKeyServedByGo(t *testing.T) {
 		}
 	}
 	if len(misses) > 0 {
-		t.Skipf("MISMATCH go-cart-badge-auth-key-not-served (reported, not fixed): %d cases, first: %s", len(misses), misses[0])
+		t.Errorf("MISMATCH go-cart-badge-auth-key: %d cases, first: %s", len(misses), misses[0])
 	}
 }
