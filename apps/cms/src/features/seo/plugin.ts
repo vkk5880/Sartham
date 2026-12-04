@@ -8,6 +8,7 @@ import {
   SITEMAP_MAX_URLS_PER_FILE,
 } from '@sartham/sdk/features/seo';
 import { isAdmin, isPublic } from '@/lib/auth/access';
+import { invalidateFrontendCacheForChange } from '@/lib/cache/frontendMemoryCache';
 import { schedulePostCommitPurge } from '@/lib/cache/purge';
 import { validateBoundedInteger, validateRobotsDisallowPathsValue } from '@/globals/SiteSettings';
 
@@ -75,6 +76,7 @@ const actorOf = (req: { user?: unknown } | undefined): string | undefined => {
 };
 
 const purgeAfterChange: GlobalAfterChangeHook = ({ doc, req }) => {
+  invalidateFrontendCacheForChange('global:seo-settings');
   schedulePostCommitPurge({ req, mode: 'version_bump', reason: 'seo settings changed', actorId: actorOf(req) });
   return doc;
 };

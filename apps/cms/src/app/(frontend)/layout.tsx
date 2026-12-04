@@ -9,6 +9,7 @@ import {
   type ThemeTokensPayload,
 } from '@sartham/sdk/themes';
 import config from '@/payload.config';
+import { getFrontendPayloadScopeKey, getOrLoadFrontendCache, FRONTEND_CACHE_TTL_MS } from '@/lib/cache/frontendMemoryCache';
 import { ThemeModeScript } from '@/components/ThemeModeScript';
 import { getGoogleFontsHref } from '@/lib/themes/fontLoader';
 import { HostReactBridge } from '@/components/runtime/HostReactBridge';
@@ -53,7 +54,13 @@ const DEFAULT_TOKENS: ThemeTokensPayload = {
 async function loadTokens(): Promise<ThemeTokensPayload> {
   try {
     const payload = await getPayload({ config });
-    const doc = await payload.findGlobal({ slug: 'theme-tokens' as never });
+    // Public anonymous read of the same global with default access: safe to share across requests for a few seconds.
+    const doc = await getOrLoadFrontendCache(
+      `${getFrontendPayloadScopeKey(payload)}|theme-css`,
+      ['global:theme-tokens', 'global:site-settings'],
+      FRONTEND_CACHE_TTL_MS,
+      () => payload.findGlobal({ slug: 'theme-tokens' as never }),
+    );
     const parsed = parseStoredThemeTokens(doc);
     if (parsed) return parsed;
   } catch {

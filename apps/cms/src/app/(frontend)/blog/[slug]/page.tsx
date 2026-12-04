@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getPayload, type Payload } from 'payload';
@@ -91,7 +92,8 @@ function resolveValidatedSiteUrl(settingsUrl: unknown): string {
   return 'http://localhost:3000';
 }
 
-async function readGlobalSafe(payload: Payload, slug: string): Promise<Rec | undefined> {
+// Per-request memo: generateMetadata and the page share one read per global.
+const readGlobalSafe = cache(async (payload: Payload, slug: string): Promise<Rec | undefined> => {
   try {
     const g = await (payload as unknown as { findGlobal: (a: Rec) => Promise<Rec> }).findGlobal({
       slug,
@@ -102,7 +104,7 @@ async function readGlobalSafe(payload: Payload, slug: string): Promise<Rec | und
   } catch {
     return undefined;
   }
-}
+});
 
 async function findActiveTiers(payload: Payload): Promise<unknown[]> {
   try {
@@ -112,6 +114,7 @@ async function findActiveTiers(payload: Payload): Promise<unknown[]> {
       overrideAccess: false,
       depth: 0,
       limit: 50,
+      pagination: false,
     } as never);
     return res.docs as unknown[];
   } catch {
@@ -119,7 +122,8 @@ async function findActiveTiers(payload: Payload): Promise<unknown[]> {
   }
 }
 
-async function findPublishedPost(payload: Payload, slug: string): Promise<Rec | null> {
+// Per-request memo: generateMetadata and the page share one post query.
+const findPublishedPost = cache(async (payload: Payload, slug: string): Promise<Rec | null> => {
   const result = await payload.find({
     collection: 'posts',
     where: { and: [{ slug: { equals: slug } }, { _status: { equals: 'published' } }] },
@@ -127,10 +131,11 @@ async function findPublishedPost(payload: Payload, slug: string): Promise<Rec | 
     overrideAccess: false,
     depth: 1,
     limit: 1,
+    pagination: false,
   } as never);
   const doc = result.docs[0] as unknown as Rec | undefined;
   return doc ? toPaywallSafePostRecord(doc) : null;
-}
+});
 
 async function findRelatedPosts(payload: Payload, slug: string): Promise<Rec[]> {
   const result = await payload.find({
@@ -140,6 +145,7 @@ async function findRelatedPosts(payload: Payload, slug: string): Promise<Rec[]> 
     overrideAccess: false,
     depth: 1,
     limit: RELATED_LIMIT,
+    pagination: false,
     sort: '-publishedAt',
     select: RELATED_POST_SELECT,
   } as never);

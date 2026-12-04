@@ -4,7 +4,7 @@ import { ZodError } from 'zod';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { bootPayload, type PayloadHarness } from './helpers/payloadHarness';
 import { getBootstrapTokenPath, getOrCreateBootstrapToken } from '@/lib/setup/bootstrapToken';
-import { getInstalledLockPath, getSetupMutexPath, SetupAlreadyInstalledError, SetupInProgressError } from '@/lib/setup/lockfile';
+import { getInstalledLockPath, getSetupMutexPath, resetInstalledLockCacheForTests, SetupAlreadyInstalledError, SetupInProgressError } from '@/lib/setup/lockfile';
 import {
   SETUP_STATE_KV_KEY,
   SetupBootstrapTokenError,
@@ -191,6 +191,7 @@ describe('first-boot orchestrator (sequential lifecycle on one SQLite DB)', () =
 
   it('repairs a missing .installed from the DB state without reseeding', async () => {
     fs.rmSync(getInstalledLockPath());
+    resetInstalledLockCacheForTests(); // marker removed behind the in-memory latch
     const pages = await count('pages');
     const status = await getSetupStatus({ payload: h.payload });
     expect(status.installed).toBe(true);
@@ -212,6 +213,7 @@ describe('first-boot orchestrator (sequential lifecycle on one SQLite DB)', () =
   it('treats a DB with users but no setup record as installed', async () => {
     await h.payload.kv.delete(SETUP_STATE_KV_KEY);
     fs.rmSync(getInstalledLockPath());
+    resetInstalledLockCacheForTests(); // marker removed behind the in-memory latch
     const status = await getSetupStatus({ payload: h.payload });
     expect(status).toMatchObject({ installed: true, requiresBootstrapToken: false, metadata: { siteName: 'Northstar' } });
     // The token was consumed by the first setup. Validation now runs before the DB state check, so mint a fresh one.

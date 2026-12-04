@@ -222,11 +222,41 @@ function readInstalledRawSync(filePath: string): string | null {
   }
 }
 
+/** Negative (`absent`) results are re-read after this many ms. A valid marker latches for the process. */
+export const INSTALLED_NEGATIVE_RECHECK_MS = 250;
+
+type InstalledLatchEntry = { installed: true; metadata: InstalledLockMetadata } | { installed: false; checkedAtMs: number };
+const installedLatch = new Map<string, InstalledLatchEntry>();
+
+function installedLatchKey(): string {
+  return path.resolve(getCmsDataDir());
+}
+
+function latchInstalled(metadata: InstalledLockMetadata): void {
+  installedLatch.set(installedLatchKey(), { installed: true, metadata });
+}
+
+/** Clears the in-memory installed latch. Tests only. */
+export function resetInstalledLockCacheForTests(): void {
+  installedLatch.clear();
+}
+
 /**
  * Synchronous marker read for `proxy.ts`, which must stay synchronous.
  * `null` when absent. A corrupt, symlinked, non-regular or schema-invalid marker throws.
  */
 export function readInstalledMetadataSync(): InstalledLockMetadata | null {
+  const key = installedLatchKey();
+  const cached = installedLatch.get(key);
+  if (cached?.installed) return cached.metadata;
+  if (cached && Date.now() - cached.checkedAtMs < INSTALLED_NEGATIVE_RECHECK_MS && Date.now() >= cached.checkedAtMs) return null;
+  const fresh = readInstalledMetadataFromDiskSync();
+  if (fresh) installedLatch.set(key, { installed: true, metadata: fresh });
+  else installedLatch.set(key, { installed: false, checkedAtMs: Date.now() });
+  return fresh;
+}
+
+function readInstalledMetadataFromDiskSync(): InstalledLockMetadata | null {
   assertSafeDataDirIfPresentSync(getCmsDataDir());
   const raw = readInstalledRawSync(getInstalledLockPath());
   if (raw === null) return null;
@@ -268,6 +298,7 @@ export async function writeInstalledLockfileAtomic(
     if (errCode(error) === 'EEXIST') throw new SetupAlreadyInstalledError();
     throw error;
   }
+  latchInstalled(parsed.data);
 }
 
 /**
@@ -287,6 +318,7 @@ export async function repairInstalledLockfile(
     // Corrupt content in a regular file is replaceable. Anything else rethrows here.
     await lstatRegularFileOrNull(target);
     await writeFileAtomicStrict(target, `${JSON.stringify(parsed.data)}\n`, { overwrite: true });
+    latchInstalled(parsed.data);
     return { repaired: true };
   }
   try {
@@ -295,6 +327,7 @@ export async function repairInstalledLockfile(
     if (errCode(error) === 'EEXIST') return { repaired: false };
     throw error;
   }
+  latchInstalled(parsed.data);
   return { repaired: true };
 }
 

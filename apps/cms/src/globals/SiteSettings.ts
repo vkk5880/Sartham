@@ -2,6 +2,7 @@ import { APIError } from 'payload';
 import type { FieldAccess, GlobalAfterChangeHook, GlobalConfig } from 'payload';
 import { validateVisibilityGroupValue } from '@/lib/site/adminVisibilityContract';
 import { isAdmin, isPublic } from '@/lib/auth/access';
+import { invalidateFrontendCacheForChange } from '@/lib/cache/frontendMemoryCache';
 import { schedulePostCommitPurge } from '@/lib/cache/purge';
 
 const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
@@ -132,6 +133,7 @@ const actorOf = (req: { user?: unknown } | undefined): string | undefined => {
 const readIfAuthenticated: FieldAccess = ({ req }) => Boolean(req.user);
 
 export const purgeSiteSettingsAfterChange: GlobalAfterChangeHook = ({ doc, req }) => {
+  invalidateFrontendCacheForChange('global:site-settings');
   schedulePostCommitPurge({ req, mode: 'version_bump', reason: 'site settings changed', actorId: actorOf(req) });
   return doc;
 };

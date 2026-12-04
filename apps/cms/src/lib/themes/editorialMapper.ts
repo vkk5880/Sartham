@@ -18,6 +18,7 @@ import { sanitizePublicUserRelation } from '@/lib/auth/access';
 import { resolveMenuTree, type ResolvedMenuItem } from '@/features/menus/resolver';
 import { DEFAULT_SITE_VISIBILITY_SETTINGS, normalizeSiteVisibilitySettings, type SiteVisibilitySettings } from '@/globals/SiteSettings';
 import { editorialNewsroomManifest } from '@/themes/editorial-newsroom/theme.manifest';
+import { getFrontendPayloadScopeKey, getOrLoadFrontendCache, FRONTEND_CACHE_TTL_MS } from '@/lib/cache/frontendMemoryCache';
 import { registerBuiltInThemeManifest } from './scanner';
 import { THEME_PRESETS } from './presets';
 
@@ -87,6 +88,21 @@ function accessArgs(options: EditorialQueryOptions | undefined): AccessArgs {
   // The user is only forwarded for an authorised draft preview. Public calls stay anonymous.
   if (draft && options?.user !== undefined) args.user = options.user;
   return args;
+}
+
+/** Only anonymous, non-draft, access-checked reads may use the worker memory cache. */
+function isCacheablePublicRead(options: EditorialQueryOptions | undefined): boolean {
+  return options?.draft !== true && options?.user === undefined && options?.overrideAccess !== true;
+}
+
+function cachedPublicGlobal(
+  payload: EditorialPayloadLike,
+  options: EditorialQueryOptions | undefined,
+  slug: 'site-settings' | 'theme-tokens',
+): Promise<unknown> {
+  const load = () => payload.findGlobal({ slug, depth: 0, ...accessArgs(options) });
+  if (!isCacheablePublicRead(options)) return load();
+  return getOrLoadFrontendCache(`${getFrontendPayloadScopeKey(payload)}|${slug}`, [`global:${slug}`], FRONTEND_CACHE_TTL_MS, load);
 }
 
 function resolveVisibility(visibility?: Partial<SiteVisibilitySettings>): SiteVisibilitySettings {
@@ -290,7 +306,7 @@ export async function resolveEditorialSiteVisibility(
 ): Promise<SiteVisibilitySettings> {
   if (!payload) return { ...DEFAULT_SITE_VISIBILITY_SETTINGS };
   try {
-    const raw = await payload.findGlobal({ slug: 'site-settings', depth: 0, ...accessArgs(options) });
+    const raw = await cachedPublicGlobal(payload, options, 'site-settings');
     return normalizeSiteVisibilitySettings(raw);
   } catch {
     return { ...DEFAULT_SITE_VISIBILITY_SETTINGS };
@@ -431,7 +447,20 @@ function isSafeInternalOrWebHref(href: unknown): href is string {
   return typeof href === 'string' && (/^\/(?![/\\])/.test(href) || /^https?:\/\//i.test(href)) && !/[\u0000-\u001f\u007f]/.test(href);
 }
 
-export async function resolveNavigationData(
+export function resolveNavigationData(
+  payload: EditorialPayloadLike | undefined,
+  options?: EditorialQueryOptions,
+): Promise<NavigationData> {
+  if (!payload || !isCacheablePublicRead(options)) return loadNavigationData(payload, options);
+  return getOrLoadFrontendCache(
+    `${getFrontendPayloadScopeKey(payload)}|navigation`,
+    ['global:header', 'global:footer', 'collection:navigation-menus'],
+    FRONTEND_CACHE_TTL_MS,
+    () => loadNavigationData(payload, options),
+  );
+}
+
+async function loadNavigationData(
   payload: EditorialPayloadLike | undefined,
   options?: EditorialQueryOptions,
 ): Promise<NavigationData> {
@@ -447,7 +476,7 @@ export async function resolveNavigationData(
 
   const readGlobal = async (slug: 'header' | 'footer'): Promise<Record<string, unknown> | undefined> => {
     try {
-      const doc = await payload.findGlobal({ slug, depth: 3, ...access });
+      const doc = await payload.findGlobal({ slug, depth: 1, ...access });
       return isRecord(doc) ? doc : undefined;
     } catch {
       return undefined;
@@ -565,7 +594,7 @@ export async function resolveEditorialRuntimeSettings(
   let stored: Record<string, unknown> = {};
   if (payload) {
     try {
-      const raw = await payload.findGlobal({ slug: 'theme-tokens', depth: 0, ...accessArgs(options) });
+      const raw = await cachedPublicGlobal(payload, options, 'theme-tokens');
       if (isRecord(raw)) stored = raw;
     } catch {
       stored = {};
