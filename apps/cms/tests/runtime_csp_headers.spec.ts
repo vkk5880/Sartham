@@ -3,12 +3,33 @@
  *
  * Authored only. Runs at the checkpoint against `next build` + `next start`:
  * PLAYWRIGHT_SKIP_WEBSERVER=1 pnpm --filter cms exec playwright test tests/runtime_csp_headers.spec.ts
- * Set CSP_E2E_BASE_URL to the production server (default http://127.0.0.1:3170, never port 3000).
+ * Set CSP_E2E_BASE_URL to use an already running production server (never port 3000). Without it the spec starts
+ * its own seeded standalone server on a port in 3170..3174.
  * Set CSP_E2E_PREVIEW_TOKEN to a valid editor `payload-token` to cover `/__preview`.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { startStandaloneServer, type StandaloneServer } from './helpers/standaloneServer';
 
-const BASE = process.env.CSP_E2E_BASE_URL ?? 'http://127.0.0.1:3170';
+const EXTERNAL_BASE = process.env.CSP_E2E_BASE_URL;
+let BASE = EXTERNAL_BASE ?? '';
+let ownServer: StandaloneServer | null = null;
+test.describe.configure({ mode: 'serial' });
+
+test.beforeAll(async () => {
+  if (EXTERNAL_BASE) return;
+  test.setTimeout(240_000);
+  ownServer = await startStandaloneServer({
+    portMin: 3170,
+    portMax: 3174,
+    payloadSecret: 'e2e-csp-secret-0123456789abcdef0123456',
+    dataDirPrefix: 'cms-csp-e2e-',
+  });
+  BASE = ownServer.baseURL;
+});
+
+test.afterAll(async () => {
+  await ownServer?.stop();
+});
 const PREVIEW_TOKEN = process.env.CSP_E2E_PREVIEW_TOKEN ?? '';
 
 async function watch(page: Page) {

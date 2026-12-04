@@ -9,7 +9,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import { spawn, type ChildProcess } from 'node:child_process'
 import fs from 'node:fs'
-import net from 'node:net'
+import { LOCAL_HOST, pickFreePort } from './helpers/localPort'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -45,17 +45,8 @@ let authorA: { id: number | string; slug: string } = { id: 0, slug: '' }
 let authorB: { id: number | string; slug: string } = { id: 0, slug: '' }
 const log: string[] = []
 
-function isFree(port: number): Promise<boolean> {
-  return new Promise((resolve) => {
-    const srv = net.createServer()
-    srv.once('error', () => resolve(false))
-    srv.listen(port, '127.0.0.1', () => srv.close(() => resolve(true)))
-  })
-}
-
 async function pickPort(): Promise<number> {
-  for (let p = PORT_MIN; p <= PORT_MAX; p += 1) if (await isFree(p)) return p
-  throw new Error(`No free port in ${PORT_MIN}..${PORT_MAX}`)
+  return pickFreePort(PORT_MIN, PORT_MAX);
 }
 
 type SeedPayload = {
@@ -200,7 +191,7 @@ async function stopServer(): Promise<void> {
 async function startServer(): Promise<void> {
   await stopServer()
   const port = await pickPort()
-  baseURL = `http://127.0.0.1:${port}`
+  baseURL = `http://${LOCAL_HOST}:${port}`
   child = spawn(process.execPath, [path.join(STANDALONE_CMS_DIR, 'server.js')], {
     cwd: STANDALONE_CMS_DIR,
     env: {
@@ -235,6 +226,9 @@ function walk(dir: string, out: string[] = []): string[] {
   }
   return out
 }
+
+// The file owns one standalone server started in beforeAll: keep all of its tests in a single worker.
+test.describe.configure({ mode: 'serial' })
 
 test.beforeAll(async () => {
   test.setTimeout(READY_TIMEOUT_MS + 180_000)
