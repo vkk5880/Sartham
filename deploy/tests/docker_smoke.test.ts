@@ -49,9 +49,11 @@ function which(name: string, searchPath = process.env.PATH ?? ''): string | null
 const bashBin = which('bash') ?? '/bin/bash'
 const curlBin = which('curl')
 const nodeBin = process.execPath
-const toolsBin = '/projects/sandbox/.tools/bin'
-const shellcheckBin = which('shellcheck') ?? (existsSync(join(toolsBin, 'shellcheck')) ? join(toolsBin, 'shellcheck') : null)
-const pwshBin = which('pwsh') ?? (existsSync(join(toolsBin, 'pwsh')) ? join(toolsBin, 'pwsh') : null)
+// Optional host tools dir (SARTHAM_TOOLS_DIR/bin), else PATH only.
+const toolsDir = process.env.SARTHAM_TOOLS_DIR?.trim()
+const toolFromDir = (name: string): string | null => (toolsDir && existsSync(join(toolsDir, 'bin', name)) ? join(toolsDir, 'bin', name) : null)
+const shellcheckBin = which('shellcheck') ?? toolFromDir('shellcheck')
+const pwshBin = which('pwsh') ?? toolFromDir('pwsh')
 
 interface RunResult {
   code: number | null

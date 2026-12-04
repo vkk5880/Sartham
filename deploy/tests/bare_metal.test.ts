@@ -455,8 +455,10 @@ describe('build-standalone.ps1', () => {
     assert.match(text, /exit 2/);
   });
 
-  const pwsh = existsSync('/projects/sandbox/.tools/bin/pwsh') ? '/projects/sandbox/.tools/bin/pwsh' : findTool('pwsh');
-  const home = '/projects/sandbox/.tools/pwshhome';
+  // Optional host tools dir (SARTHAM_TOOLS_DIR/bin), else PATH.
+  const toolsDir = process.env.SARTHAM_TOOLS_DIR?.trim();
+  const pwsh = toolsDir && existsSync(path.join(toolsDir, 'bin', 'pwsh')) ? path.join(toolsDir, 'bin', 'pwsh') : findTool('pwsh');
+  const home = path.join(toolsDir || tmpdir(), 'pwshhome');
   const pwshEnv = (): NodeJS.ProcessEnv => {
     for (const d of [home, `${home}/data`, `${home}/config`, `${home}/cache`]) mkdirSync(d, { recursive: true });
     return {

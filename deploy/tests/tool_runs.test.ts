@@ -135,7 +135,10 @@ test(
 
 /* -------------------------------------------------------------- litestream */
 
-const LS_BIN = existsSync('/projects/sandbox/.tools/bin/litestream') ? '/projects/sandbox/.tools/bin/litestream' : 'litestream'
+// Optional host tools dir (SARTHAM_TOOLS_DIR/bin), else PATH.
+const TOOLS_DIR = process.env.SARTHAM_TOOLS_DIR?.trim()
+const toolBin = (name: string): string => (TOOLS_DIR && existsSync(join(TOOLS_DIR, 'bin', name)) ? join(TOOLS_DIR, 'bin', name) : name)
+const LS_BIN = toolBin('litestream')
 const hasLitestream = toolOk(LS_BIN, ['version'])
 let sqliteModule: typeof import('node:sqlite') | undefined
 try {
@@ -286,7 +289,7 @@ test(
 
 /* ------------------------------------------------------------------ rsync */
 
-const RSYNC_BIN = existsSync('/projects/sandbox/.tools/bin/rsync') ? '/projects/sandbox/.tools/bin/rsync' : 'rsync'
+const RSYNC_BIN = toolBin('rsync')
 
 function listFromText(source: string, name: string): string[] {
   const m = new RegExp(`${name}[^=]*=\\s*\\[([^\\]]*)\\]`).exec(source)
