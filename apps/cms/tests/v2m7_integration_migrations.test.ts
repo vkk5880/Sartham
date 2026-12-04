@@ -71,7 +71,7 @@ describe('V2-M7 migration registration (static, both dialects)', () => {
     expect(postgresNames[visibilityPgIdx]).toBe('20261204_100001_site_settings_admin_visibility');
     expect(sqliteNames[localesSqliteIdx]).toBe('20261204_200000_custom_schemas_localized');
     expect(postgresNames[localesPgIdx]).toBe('20261204_200001_custom_schemas_localized');
-    expect(localesSqliteIdx).toBe(sqliteNames.length - 1);
+    expect(localesSqliteIdx).toBe(sqliteNames.length - 2);
     expect(sqliteNames[visibilitySqliteIdx - 1]).toBe('20261203_200000_v2_redirects');
     expect(postgresNames[visibilityPgIdx - 1]).toBe('20261203_200001_v2_redirects');
   });
@@ -236,7 +236,7 @@ describe('V2-M7 migrations on SQLite (real database)', () => {
     expect(await indexes('custom_entry_unique_keys')).toContain(OLD_INDEX);
     for (const [table, column] of LOCALE_COLUMNS) expect(await cols(table)).not.toContain(column);
 
-    expect((await runMigrations({ migrations: all })).applied).toEqual([sqliteNames[localesSqliteIdx]]);
+    expect((await runMigrations({ migrations: all.slice(0, localesSqliteIdx + 1) })).applied).toEqual([sqliteNames[localesSqliteIdx]]);
     const row = (await exec('SELECT locale, value_hash AS h FROM custom_entry_unique_keys'))[0]!;
     expect(row).toMatchObject({ locale: '*', h: v1.valueHash });
     const idx = await indexes('custom_entry_unique_keys');
@@ -256,14 +256,14 @@ describe('V2-M7 migrations on SQLite (real database)', () => {
     await expect(insert('*', v1.valueHash, '4')).rejects.toThrow(/UNIQUE/i);
 
     await exec("DELETE FROM custom_entry_unique_keys WHERE locale = 'fr'");
-    expect((await rollbackLastMigration({ migrations: all })).rolledBack).toEqual([sqliteNames[localesSqliteIdx]]);
+    expect((await rollbackLastMigration({ migrations: all.slice(0, localesSqliteIdx + 1) })).rolledBack).toEqual([sqliteNames[localesSqliteIdx]]);
     for (const [table, expected] of beforeCols) expect(await cols(table)).toEqual(expected);
     const down = await indexes('custom_entry_unique_keys');
     expect(down).toContain(OLD_INDEX);
     expect(down).not.toContain(NEW_INDEX);
     expect((await exec('SELECT value_hash AS h FROM custom_entry_unique_keys'))[0]!.h).toBe(v1.valueHash);
 
-    await runMigrations({ migrations: all });
+    await runMigrations({ migrations: all.slice(0, localesSqliteIdx + 1) });
     expect((await exec('SELECT locale FROM custom_entry_unique_keys'))[0]!.locale).toBe('*');
     expect(await indexes('custom_entry_unique_keys')).toContain(NEW_INDEX);
   }, 50_000);
@@ -272,7 +272,7 @@ describe('V2-M7 migrations on SQLite (real database)', () => {
     await runMigrations({ migrations: all.slice(0, localesSqliteIdx) });
     await exec('ALTER TABLE custom_entries ADD COLUMN translations text');
     await exec('ALTER TABLE custom_schemas ADD COLUMN default_locale text');
-    expect((await runMigrations({ migrations: all })).applied).toEqual([sqliteNames[localesSqliteIdx]]);
+    expect((await runMigrations({ migrations: all.slice(0, localesSqliteIdx + 1) })).applied).toEqual([sqliteNames[localesSqliteIdx]]);
     const names = await cols('custom_entries');
     expect(names.filter((n) => n === 'translations')).toHaveLength(1);
   }, 50_000);
@@ -436,7 +436,7 @@ describe.skipIf(!hasTestPostgres)('V2-M7 migrations on PostgreSQL (live, isolate
     await pg.pool.query("INSERT INTO custom_entry_unique_keys (schema_slug, field_name, value_hash, entry_id) VALUES ('jobs', 'title', $1, '1')", [v1.valueHash]);
     expect(await listPostgresUniqueIndexColumns(pg.admin, pg.schema, 'custom_entry_unique_keys')).toContain('schema_slug,field_name,value_hash');
 
-    expect((await runMigrations(opts(all))).applied).toEqual([postgresNames[localesPgIdx]]);
+    expect((await runMigrations(opts(all.slice(0, localesPgIdx + 1)))).applied).toEqual([postgresNames[localesPgIdx]]);
     expect((await pg.pool.query('SELECT locale, value_hash AS h FROM custom_entry_unique_keys')).rows[0]).toMatchObject({ locale: '*', h: v1.valueHash });
     const insert = (loc: string, hash: string, id: string) =>
       pg.pool.query('INSERT INTO custom_entry_unique_keys (schema_slug, locale, field_name, value_hash, entry_id) VALUES ($1, $2, $3, $4, $5)', ['jobs', loc, 'title', hash, id]);
@@ -446,13 +446,13 @@ describe.skipIf(!hasTestPostgres)('V2-M7 migrations on PostgreSQL (live, isolate
     expect(await pgErrorCode(insert('*', v1.valueHash, '4'))).toBe('23505');
 
     await pg.pool.query("DELETE FROM custom_entry_unique_keys WHERE locale = 'fr'");
-    expect((await rollbackLastMigration(opts(all))).rolledBack).toEqual([postgresNames[localesPgIdx]]);
+    expect((await rollbackLastMigration(opts(all.slice(0, localesPgIdx + 1)))).rolledBack).toEqual([postgresNames[localesPgIdx]]);
     for (const [table, column] of LOCALE_COLUMNS) expect(await columnNames(table), `${table}.${column}`).not.toContain(column);
     expect(await indexNames('custom_entry_unique_keys')).toContain(OLD_INDEX);
     expect(await indexNames('custom_entry_unique_keys')).not.toContain(NEW_INDEX);
     expect((await pg.pool.query('SELECT value_hash AS h FROM custom_entry_unique_keys')).rows[0]!.h).toBe(v1.valueHash);
 
-    await runMigrations(opts(all));
+    await runMigrations(opts(all.slice(0, localesPgIdx + 1)));
     expect((await pg.pool.query('SELECT locale FROM custom_entry_unique_keys')).rows[0]!.locale).toBe('*');
     expect(await indexNames('custom_entry_unique_keys')).toContain(NEW_INDEX);
   }, 50_000);
@@ -461,7 +461,7 @@ describe.skipIf(!hasTestPostgres)('V2-M7 migrations on PostgreSQL (live, isolate
     await runMigrations(opts(all.slice(0, localesPgIdx)));
     await pg.pool.query('ALTER TABLE custom_entries ADD COLUMN translations jsonb');
     await pg.pool.query('ALTER TABLE custom_entry_unique_keys ADD COLUMN locale varchar DEFAULT \'*\' NOT NULL');
-    expect((await runMigrations(opts(all))).applied).toEqual([postgresNames[localesPgIdx]]);
+    expect((await runMigrations(opts(all.slice(0, localesPgIdx + 1)))).applied).toEqual([postgresNames[localesPgIdx]]);
     expect((await columnNames('custom_entries')).filter((n) => n === 'translations')).toHaveLength(1);
   }, 50_000);
 });

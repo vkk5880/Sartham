@@ -33,6 +33,8 @@ export interface SearchModalIslandProps {
 }
 
 const DEFAULT_ENDPOINT = '/api/pages';
+/** The native full-text endpoint takes `?q=` and `?limit=` instead of a Payload `where` query. */
+const NATIVE_SEARCH_ENDPOINT = '/api/search';
 const DEBOUNCE_MS = 250;
 const MAX_QUERY_LENGTH = 100;
 const RESULT_LIMIT = 10;
@@ -126,8 +128,10 @@ function SearchModalInner({
     const timer = setTimeout(() => {
       setStatus('loading');
       const url =
-        `${endpoint}?where[title][like]=${encodeURIComponent(term)}` +
-        `&where[_status][equals]=published&limit=${RESULT_LIMIT}&depth=0`;
+        endpoint === NATIVE_SEARCH_ENDPOINT
+          ? `${endpoint}?q=${encodeURIComponent(term)}&limit=${RESULT_LIMIT}`
+          : `${endpoint}?where[title][like]=${encodeURIComponent(term)}` +
+            `&where[_status][equals]=published&limit=${RESULT_LIMIT}&depth=0`;
       fetch(url, { credentials: 'same-origin', signal: controller.signal })
         .then((res) => (res.ok ? res.json() : Promise.reject(new Error('search failed'))))
         .then((body: unknown) => {

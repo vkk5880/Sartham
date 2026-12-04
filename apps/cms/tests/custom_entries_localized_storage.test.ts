@@ -228,8 +228,8 @@ describe('custom_schemas_localized migration (SQLite)', () => {
   });
 
   it('is registered last on both dialects, in order, with a hand-written (no snapshot) pair', () => {
-    expect(sqliteMigrations.at(-1)?.name).toBe(SQLITE_NAME);
-    expect(postgresMigrations.at(-1)?.name).toBe(POSTGRES_NAME);
+    expect(sqliteMigrations.at(-2)?.name).toBe(SQLITE_NAME);
+    expect(postgresMigrations.at(-2)?.name).toBe(POSTGRES_NAME);
     expect(sqliteMigrations).toHaveLength(postgresMigrations.length);
     for (const [dialect, name] of [['sqlite', SQLITE_NAME], ['postgres', POSTGRES_NAME]] as const) {
       expect(fs.existsSync(path.join(migrationsDir, dialect, `${name}.ts`))).toBe(true);
@@ -237,13 +237,13 @@ describe('custom_schemas_localized migration (SQLite)', () => {
   });
 
   it('applies on a fresh database, keeps V1 ledger rows as "*", rolls back and applies again', async () => {
-    await runMigrations({ migrations: all.slice(0, -1) });
+    await runMigrations({ migrations: all.slice(0, -2) });
     expect(await columns('custom_entry_unique_keys')).not.toContain('locale');
     await run("INSERT INTO custom_entry_unique_keys (schema_slug, field_name, value_hash, entry_id) VALUES ('articles','title','" + HASH_A + "','e1')");
     await run("INSERT INTO custom_entries (schema_slug, slug, status, data) VALUES ('articles','one','draft','{\"title\":\"x\"}')");
 
     const result = await runMigrations();
-    expect(result.applied).toEqual([SQLITE_NAME]);
+    expect(result.applied).toEqual([SQLITE_NAME, '20261205_100000_v2_m8_perf_indexes_and_fts']);
     expect(await columns('custom_schemas')).toEqual(expect.arrayContaining(['default_locale', 'supported_locales']));
     expect(await columns('custom_entries')).toContain('translations');
     expect(await columns('custom_entry_unique_keys')).toContain('locale');
@@ -278,12 +278,12 @@ describe('custom_schemas_localized migration (SQLite)', () => {
   }, 50_000);
 
   it('is idempotent when pieces already exist and on a second run', async () => {
-    await runMigrations({ migrations: all.slice(0, -1) });
+    await runMigrations({ migrations: all.slice(0, -2) });
     await run('ALTER TABLE custom_schemas ADD COLUMN default_locale text');
     await run("ALTER TABLE custom_entry_unique_keys ADD COLUMN locale text DEFAULT '*' NOT NULL");
     await run('ALTER TABLE custom_entries ADD COLUMN translations text');
     const result = await runMigrations();
-    expect(result.applied).toEqual([SQLITE_NAME]);
+    expect(result.applied).toEqual([SQLITE_NAME, '20261205_100000_v2_m8_perf_indexes_and_fts']);
     for (const [table, col] of [['custom_schemas', 'default_locale'], ['custom_entries', 'translations'], ['custom_entry_unique_keys', 'locale']] as const) {
       expect((await columns(table)).filter((c) => c === col)).toHaveLength(1);
     }
