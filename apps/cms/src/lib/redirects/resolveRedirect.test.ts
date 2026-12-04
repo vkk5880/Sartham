@@ -35,6 +35,20 @@ describe('resolveRedirect', () => {
     expect((await resolveRedirect('/o', post.payload))?.to).toBe('/blog/hi')
   })
 
+  it('returns null for a self-redirect and a trailing-slash self-redirect', async () => {
+    const same = fakePayload([{ from: '/x', to: { type: 'custom', url: '/x' }, type: '301' }])
+    expect(await resolveRedirect('/x', same.payload)).toBeNull()
+    const slash = fakePayload([{ from: '/x', to: { type: 'custom', url: '/x/' }, type: '301' }])
+    expect(await resolveRedirect('/x', slash.payload)).toBeNull()
+    const ref = fakePayload([{ to: { type: 'reference', reference: { relationTo: 'pages', value: { slug: 'x' } } }, type: '301' }])
+    expect(await resolveRedirect('/x', ref.payload)).toBeNull()
+  })
+
+  it('still redirects a normal rule to a different path', async () => {
+    const { payload } = fakePayload([{ from: '/x', to: { type: 'custom', url: '/y' }, type: '301' }])
+    expect(await resolveRedirect('/x', payload)).toEqual({ to: '/y', statusCode: 301 })
+  })
+
   it('returns null when nothing matches', async () => {
     const { payload } = fakePayload([])
     expect(await resolveRedirect('/none', payload)).toBeNull()

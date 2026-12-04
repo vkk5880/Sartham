@@ -44,7 +44,17 @@ compute_workers() {
   echo "$n"
 }
 
-record_pid() { echo "$2" > "$PID_DIR/$1.pid"; }
+# Records the pid and the expected command name (basename of argv0 for node/gateway, nginx)
+# so stop can refuse to signal a recycled pid.
+record_pid() { echo "$2" > "$PID_DIR/$1.pid"; echo "${3:-}" > "$PID_DIR/$1.cmd"; }
+
+# True when /proc/$1/cmdline contains the expected command name $2.
+pid_matches() {
+  local pid="$1" want="$2" cmdline
+  [[ -n "$want" && -r "/proc/$pid/cmdline" ]] || return 1
+  cmdline="$(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null)" || return 1
+  [[ "$cmdline" == *"$want"* ]]
+}
 
 # Build "server 127.0.0.1:PORT;" lines for the given worker index range.
 upstream_lines() {
@@ -124,7 +134,7 @@ start_sartham() {
       cd "$RELEASE_DIR/apps/cms"
       exec node server.js >"$LOG_DIR/worker-$i.log" 2>&1
     ) &
-    record_pid "worker-$i" "$!"
+    record_pid "worker-$i" "$!" "server.js"
   done
 
   # Parallel readiness: one waiter per worker.
@@ -141,18 +151,18 @@ start_sartham() {
     nginx_listen=$(( GATEWAY_INTERNAL_PORT + 1 ))
     (
       export CMS_UPSTREAM_URLS="$urls" DB_DRIVER="$db" CMS_DATA_DIR="$data_dir" \
-        GATEWAY_HTTP_ADDR="127.0.0.1" GATEWAY_HTTP_PORT="$BENCH_PORT" \
+        GATEWAY_HTTP_ADDR="127.0.0.1:$BENCH_PORT" \
         GATEWAY_INTERNAL_ADDR="127.0.0.1:$GATEWAY_INTERNAL_PORT" GATEWAY_HMAC_SECRET="$secret" \
         CMS_WORKERS="$n"
       exec "$GATEWAY_BIN" >"$LOG_DIR/gateway.log" 2>&1
     ) &
-    record_pid gateway "$!"
+    record_pid gateway "$!" "$(basename "$GATEWAY_BIN")"
     wait_ready "$BENCH_PORT" || die "gateway not ready; see $LOG_DIR/gateway.log"
   else
     nginx_conf="$(render_nginx "$db" "$n" "$nginx_listen")"
     nginx -t -c "$nginx_conf" >/dev/null 2>&1 || die "rendered nginx config invalid: $nginx_conf"
     nginx -c "$nginx_conf" -g "daemon off;" >"$LOG_DIR/nginx.log" 2>&1 &
-    record_pid nginx "$!"
+    record_pid nginx "$!" "nginx"
     wait_ready "$BENCH_PORT" || die "nginx front not ready; see $LOG_DIR/nginx.log"
   fi
   echo "started $stack: workers=$n db_pool_max=$pool edge_mode=$edge url=http://127.0.0.1:$BENCH_PORT"
@@ -165,20 +175,27 @@ start_wordpress() {
 }
 
 stop_stack() {
-  # Kills only PIDs recorded in this script's own pid directory. No pkill, no global kills.
+  # Kills only PIDs recorded in this script's own pid directory, and only while the live
+  # process still matches the command recorded at start. No pkill, no global kills.
   [[ -d "$PID_DIR" ]] || { echo "nothing to stop"; return 0; }
-  local f pid name
+  local f pid name want
   for f in "$PID_DIR"/*.pid; do
     [[ -e "$f" ]] || continue
     name="$(basename "$f" .pid)"; pid="$(cat "$f")"
-    if [[ "$pid" =~ ^[0-9]+$ ]] && kill -0 "$pid" 2>/dev/null; then kill -TERM "$pid" 2>/dev/null || true; fi
+    want="$(cat "$PID_DIR/$name.cmd" 2>/dev/null || true)"
+    [[ "$pid" =~ ^[0-9]+$ ]] && kill -0 "$pid" 2>/dev/null || continue
+    if pid_matches "$pid" "$want"; then kill -TERM "$pid" 2>/dev/null || true
+    else echo "skip $name: pid $pid does not match '$want' (stale pid file)"; fi
   done
   sleep 2
   for f in "$PID_DIR"/*.pid; do
     [[ -e "$f" ]] || continue
-    pid="$(cat "$f")"
-    if [[ "$pid" =~ ^[0-9]+$ ]] && kill -0 "$pid" 2>/dev/null; then kill -KILL "$pid" 2>/dev/null || true; fi
-    rm -f "$f"
+    name="$(basename "$f" .pid)"; pid="$(cat "$f")"
+    want="$(cat "$PID_DIR/$name.cmd" 2>/dev/null || true)"
+    if [[ "$pid" =~ ^[0-9]+$ ]] && kill -0 "$pid" 2>/dev/null && pid_matches "$pid" "$want"; then
+      kill -KILL "$pid" 2>/dev/null || true
+    fi
+    rm -f "$f" "$PID_DIR/$name.cmd"
   done
   echo "stopped"
 }
