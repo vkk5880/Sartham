@@ -1,6 +1,8 @@
 import { APIError } from 'payload';
 import { SUBSCRIPTION_STATUSES } from '@sartham/sdk/features/paywalls';
-import type { Access, CollectionBeforeChangeHook, CollectionConfig, Field, FieldAccess } from 'payload';
+import { JWTAuthentication } from 'payload';
+import type { AuthStrategy, Access, CollectionAfterChangeHook, CollectionAfterDeleteHook, CollectionAfterLogoutHook, CollectionBeforeChangeHook, CollectionConfig, Field, FieldAccess } from 'payload';
+import { createSessionCache, hashSessionKey } from '@/lib/auth/sessionCache';
 import {
   getHardenedAuthCookieOptions,
   isAdmin,
@@ -156,6 +158,40 @@ const lockedAuthField = (field: Field): Field =>
     },
   }) as Field;
 
+const sessionCache = createSessionCache<Record<string, unknown>>();
+
+const invalidateSessionsAfterChange: CollectionAfterChangeHook = ({ doc, operation }) => {
+  if (operation === 'update' && doc?.id !== undefined) sessionCache.invalidateUser(doc.id);
+  return doc;
+};
+const invalidateSessionsAfterDelete: CollectionAfterDeleteHook = ({ id, doc }) => {
+  sessionCache.invalidateUser(id ?? doc?.id);
+  return doc;
+};
+const invalidateSessionsAfterLogout: CollectionAfterLogoutHook = ({ req }) => {
+  const id = (req?.user as { id?: unknown } | null | undefined)?.id;
+  if (typeof id === 'string' || typeof id === 'number') sessionCache.invalidateUser(id);
+};
+
+/** Wraps the default JWT strategy with a 10 s worker-local cache keyed by a hash of the credentials. */
+export const cachedJwtStrategy: AuthStrategy = {
+  name: 'cached-jwt',
+  authenticate: async (args) => {
+    const authz = args.headers.get('authorization');
+    const cookie = args.headers.get('cookie');
+    if (!authz && !cookie) return JWTAuthentication(args);
+    const key = hashSessionKey(authz, cookie);
+    const hit = sessionCache.get(key);
+    if (hit) return { user: { ...hit } as never };
+    const result = await JWTAuthentication(args);
+    const user = result.user as { id?: unknown } | null;
+    if (user && (typeof user.id === 'string' || typeof user.id === 'number')) {
+      sessionCache.set(key, user.id, { ...user });
+    }
+    return result;
+  },
+};
+
 export const Users: CollectionConfig = {
   slug: 'users',
   admin: { useAsTitle: 'email' },
@@ -167,6 +203,7 @@ export const Users: CollectionConfig = {
     lockTime: 600000,
     useAPIKey: false,
     cookies: getHardenedAuthCookieOptions(),
+    strategies: [cachedJwtStrategy],
   },
   access: {
     admin: isEditorOrAdmin,
@@ -181,6 +218,9 @@ export const Users: CollectionConfig = {
   },
   hooks: {
     beforeChange: [preventRoleEscalationHook, preventUnauthorizedAdminSkinHook, preventBillingFieldWritesHook, normalizeBillingKeysHook],
+    afterChange: [invalidateSessionsAfterChange],
+    afterDelete: [invalidateSessionsAfterDelete],
+    afterLogout: [invalidateSessionsAfterLogout],
   },
   fields: [
     { name: 'email', type: 'email', required: true, unique: true, access: { read: isAdminOrSelfField } },

@@ -160,7 +160,17 @@ export const Posts: CollectionConfig = {
     useAsTitle: 'title',
     defaultColumns: ['title', 'slug', '_status', 'isPaid', 'views', 'quickActions', 'publishedAt', 'updatedAt'],
   },
-  versions: { drafts: true },
+  defaultPopulate: {
+    id: true,
+    title: true,
+    slug: true,
+    excerpt: true,
+    publishedAt: true,
+    featuredImage: true,
+    categories: true,
+    isPaid: true,
+  },
+  versions: { drafts: true, maxPerDoc: 15 },
   access: {
     create: isEditorOrAdmin,
     update: isEditorOrAdmin,
