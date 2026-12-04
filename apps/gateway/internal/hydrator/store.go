@@ -273,12 +273,19 @@ func (s *sqlStore) GetBatch(ctx context.Context, keys []LiveSlotKey, authUserID 
 	values := map[string]any{}
 	core := map[string][]LiveSlotKey{}
 	var auth, custom []LiveSlotKey
+	cartKey := ""
 	for _, k := range keys {
 		if k.Kind != KindStandard || !tableRe.MatchString(k.Table) || !fieldRe.MatchString(k.Field) || !idRe.MatchString(k.ID) {
 			continue
 		}
 		switch {
 		case k.IsAuth():
+			if k.Raw == cartBadgeAuthKey {
+				if authUserID != "" {
+					cartKey = k.Raw
+				}
+				continue
+			}
 			if k.Table == "users" && IsAllowedCoreField("users", k.Field) && authUserID != "" {
 				auth = append(auth, k)
 			}
@@ -306,8 +313,20 @@ func (s *sqlStore) GetBatch(ctx context.Context, keys []LiveSlotKey, authUserID 
 			return nil, err
 		}
 	}
+	if cartKey != "" {
+		// Same resolver as custom:cart_badge. A failed cart read omits only this key.
+		cctx, cancel := context.WithTimeout(ctx, customSlotTimeout)
+		v, err := cartBadgeResolver(s)(cctx, "", authUserID)
+		cancel()
+		if err == nil && v != nil {
+			values[cartKey] = v
+		}
+	}
 	return values, nil
 }
+
+// cartBadgeAuthKey is the standard key that mirrors custom:cart_badge.
+const cartBadgeAuthKey = "cart:badge:auth"
 
 func uniqueFields(ks []LiveSlotKey) []string {
 	seen := map[string]bool{}
