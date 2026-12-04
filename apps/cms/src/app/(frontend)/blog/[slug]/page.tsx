@@ -1,6 +1,7 @@
 import { cache } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { performConfiguredRedirectIfFound } from '@/lib/redirects/resolveRedirect';
 import { getPayload, type Payload } from 'payload';
 import config from '@/payload.config';
 import { PostBanner } from '@/themes/editorial-newsroom/templates/PostBanner';
@@ -159,7 +160,10 @@ export async function generateMetadata({ params }: BlogPostPageProps): Promise<M
   const siteSettings = await readGlobalSafe(payload, 'site-settings');
   const siteUrl = resolveValidatedSiteUrl(siteSettings?.siteUrl);
   const doc = await findPublishedPost(payload, slug);
-  if (!doc) notFound();
+  if (!doc) {
+    await performConfiguredRedirectIfFound(`/blog/${slug}`, payload);
+    notFound();
+  }
   const seoSettings = await readGlobalSafe(payload, 'seo-settings');
   const article = mapPayloadPostToArticle(doc);
   const isPaid = doc.isPaid !== false;
@@ -195,7 +199,10 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
   const siteUrl = resolveValidatedSiteUrl(siteSettings?.siteUrl);
   const siteName = typeof siteSettings?.siteName === 'string' && siteSettings.siteName ? siteSettings.siteName : 'Sartham';
   const doc = await findPublishedPost(payload, slug);
-  if (!doc) notFound();
+  if (!doc) {
+    await performConfiguredRedirectIfFound(`/blog/${slug}`, payload);
+    notFound();
+  }
   const related = await findRelatedPosts(payload, slug);
 
   const editorial = payload as unknown as EditorialPayloadLike;

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { performConfiguredRedirectIfFound } from '@/lib/redirects/resolveRedirect';
 import { getPayload } from 'payload';
 import config from '@/payload.config';
 import { Archive } from '@/themes/editorial-newsroom/templates/Archive';
@@ -112,7 +113,10 @@ export default async function BlogTagArchivePage({ params, searchParams }: BlogT
       (article) =>
         (article.tags ?? []).some((t) => t.slug === tagSlug) || (article.categories ?? []).some((c) => c.slug === tagSlug),
     );
-  if (matching.length === 0) notFound();
+  if (matching.length === 0) {
+    await performConfiguredRedirectIfFound(`/blog/tag/${tagSlug}`, payload);
+    notFound();
+  }
 
   const totalPages = Math.max(1, Math.ceil(matching.length / PAGE_SIZE));
   const current = Math.min(page, totalPages);

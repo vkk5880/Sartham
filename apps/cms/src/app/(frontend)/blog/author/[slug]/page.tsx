@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound, permanentRedirect } from 'next/navigation';
+import { performConfiguredRedirectIfFound } from '@/lib/redirects/resolveRedirect';
 import { getPayload, type Payload } from 'payload';
 import type { ThemeAuthorProfile } from '@sartham/sdk/themes';
 import config from '@/payload.config';
@@ -114,11 +115,20 @@ async function resolveCanonicalProfile(
   rawSlug: string,
 ): Promise<{ id: string | number; profile: ThemeAuthorProfile; visibility: SiteVisibilitySettings }> {
   const id = parseAuthorId(rawSlug);
-  if (id === null) notFound();
+  if (id === null) {
+    await performConfiguredRedirectIfFound(`/blog/author/${rawSlug}`, payload);
+    notFound();
+  }
   const visibility = await resolveEditorialSiteVisibility(payload as unknown as EditorialPayloadLike, { draft: false });
-  if (!visibility.showAuthorName) notFound();
+  if (!visibility.showAuthorName) {
+    await performConfiguredRedirectIfFound(`/blog/author/${rawSlug}`, payload);
+    notFound();
+  }
   const profile = await loadProfile(payload, id, visibility);
-  if (!profile) notFound();
+  if (!profile) {
+    await performConfiguredRedirectIfFound(`/blog/author/${rawSlug}`, payload);
+    notFound();
+  }
   let incoming = rawSlug;
   try {
     incoming = decodeURIComponent(rawSlug);

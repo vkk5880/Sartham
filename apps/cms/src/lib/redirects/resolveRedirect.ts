@@ -4,7 +4,7 @@
  */
 import { permanentRedirect, redirect } from 'next/navigation';
 import { getPayload, type Payload } from 'payload';
-import { normalizeRedirectFromPath } from '@/features/migrator/redirectMapper';
+import { normalizeRedirectFromPath } from './normalizePath';
 
 export interface ResolvedRedirect {
   to: string;
