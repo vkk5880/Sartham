@@ -1,5 +1,5 @@
-'use client'
-
+// No 'use client': server components (theme partials, Hero, FeatureSplit) call buttonVariants() during render.
+// The interactive part is @base-ui/react/button, which carries its own 'use client' boundary.
 import * as React from 'react'
 import { Button as BaseButton } from '@base-ui/react/button'
 import { cva, type VariantProps } from 'class-variance-authority'

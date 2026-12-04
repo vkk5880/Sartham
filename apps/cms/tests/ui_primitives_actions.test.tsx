@@ -41,6 +41,11 @@ describe('Button', () => {
     expect(el.getAttribute('data-slot')).toBe('button');
   });
 
+  it('is a shared module so server components can call buttonVariants()', () => {
+    const source = readFileSync(path.resolve(__dirname, '../src/components/ui/button.tsx'), 'utf8');
+    expect(source).not.toMatch(/^\s*['"]use client['"]/m);
+  });
+
   it('exposes all variants and sizes', () => {
     for (const v of ['default', 'destructive', 'outline', 'secondary', 'ghost', 'link'] as const) {
       expect(buttonVariants({ variant: v })).toContain('inline-flex');
