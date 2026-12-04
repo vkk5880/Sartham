@@ -171,6 +171,7 @@ func (h *LiveSlotsAPIHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) 
 			values[k] = v
 		}
 	}
+	CaptureFrom(r.Context()).record(len(values), keys)
 	writeJSON(w, http.StatusOK, map[string]any{"values": values})
 	if h.cfg.Observe != nil {
 		h.cfg.Observe("api", time.Since(start))

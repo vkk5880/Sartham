@@ -1,12 +1,14 @@
 package gateway
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
 
+	"github.com/sartham/gateway/internal/hydrator"
 	"github.com/sartham/gateway/internal/proxy"
 	"github.com/sartham/gateway/internal/telemetry"
 )
@@ -59,4 +61,23 @@ func TestUpstreamCaptureNilSafe(t *testing.T) {
 		t.Fatal("nil capture must report 0")
 	}
 	_ = url.URL{}
+}
+
+func TestFillTelemetrySlotFields(t *testing.T) {
+	_, c := hydrator.WithCapture(context.Background())
+	ev := telemetry.EdgeTelemetryEvent{}
+	fillTelemetrySlotFields(&ev, "/api/ext/products/42", c)
+	if ev.CollectionSlug != "products" || ev.LiveSlotCount != nil {
+		t.Fatalf("unexpected %+v", ev)
+	}
+	ev = telemetry.EdgeTelemetryEvent{}
+	fillTelemetrySlotFields(&ev, "/api/ext/Bad Slug/x", nil)
+	if ev.CollectionSlug != "" || ev.LiveSlotCount != nil {
+		t.Fatalf("unexpected %+v", ev)
+	}
+	ev = telemetry.EdgeTelemetryEvent{}
+	fillTelemetrySlotFields(&ev, "/", nil)
+	if ev.CollectionSlug != "" || ev.LiveSlotCount != nil {
+		t.Fatalf("unexpected %+v", ev)
+	}
 }

@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -1109,6 +1110,7 @@ func (a *App) telemetryMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		tw := &telemetryWriter{ResponseWriter: w, start: time.Now(), status: http.StatusOK}
 		ctx, capture := proxy.WithUpstreamCapture(r.Context())
+		ctx, slots := hydrator.WithCapture(ctx)
 		next.ServeHTTP(tw, r.WithContext(ctx))
 		if !tw.wrote {
 			tw.markHead(http.StatusOK)
@@ -1125,13 +1127,13 @@ func (a *App) telemetryMiddleware(next http.Handler) http.Handler {
 			ev.Status = http.StatusOK
 		}
 		fillTelemetryLayerFields(&ev, r, capture.Port())
+		fillTelemetrySlotFields(&ev, r.URL.Path, slots)
 		a.sink.Emit(ev)
 	})
 }
 
 // fillTelemetryLayerFields sets the layer, trace id and worker identity. Only the
-// traceparent header is read. CollectionSlug and LiveSlotCount stay unset because
-// neither the proxy nor the hydrator exposes them to the middleware today.
+// traceparent header is read.
 func fillTelemetryLayerFields(ev *telemetry.EdgeTelemetryEvent, r *http.Request, workerPort int) {
 	ev.Layer = telemetry.InferLayer(ev.CacheStatus)
 	if id := telemetry.TraceIDFromContext(r.Context()); id != "" {
@@ -1144,6 +1146,26 @@ func fillTelemetryLayerFields(ev *telemetry.EdgeTelemetryEvent, r *http.Request,
 		ev.WorkerID = "worker-" + strconv.Itoa(workerPort)
 	}
 }
+
+// fillTelemetrySlotFields sets CollectionSlug and LiveSlotCount. The slug comes
+// from /api/ext/<slug>/..., else from the first resolved standard LiveSlot.
+// LiveSlotCount is set only when the hydrator actually ran.
+func fillTelemetrySlotFields(ev *telemetry.EdgeTelemetryEvent, path string, slots *hydrator.Capture) {
+	if rest, ok := strings.CutPrefix(path, "/api/ext/"); ok {
+		slug, _, _ := strings.Cut(rest, "/")
+		if extSlugPattern.MatchString(slug) {
+			ev.CollectionSlug = slug
+		}
+	}
+	if ev.CollectionSlug == "" {
+		ev.CollectionSlug = slots.Collection()
+	}
+	if n, ok := slots.Count(); ok {
+		ev.LiveSlotCount = &n
+	}
+}
+
+var extSlugPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
 
 // edgeCacheStatus maps the request outcome to a telemetry cache status. Static
 // assets and guarded internal paths are not part of the 3-layer pipeline.
