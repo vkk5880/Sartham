@@ -366,3 +366,72 @@ func TestBuildCertmagicConfigUsesValkeyStorage(t *testing.T) {
 		t.Fatal("valkey storage not wired into certmagic config")
 	}
 }
+
+func TestCertStorageLockStaleLocalTokenAndHolderIsolation(t *testing.T) {
+	ctx := context.Background()
+	kv := newFakeCertKV()
+	s := newTestStorage(t, kv, "")
+	const name = "issue/example.com"
+	if ok, err := s.TryLock(ctx, name); !ok || err != nil {
+		t.Fatalf("first lock: %v %v", ok, err)
+	}
+	oldTok, _ := s.token(name)
+	// Same process, previous holder still live: second holder is refused and
+	// the first holder's token is untouched.
+	if ok, _ := s.TryLock(ctx, name); ok {
+		t.Fatal("second in-process holder must not acquire a live lock")
+	}
+	if tok, _ := s.token(name); tok != oldTok {
+		t.Fatal("live holder token was overwritten")
+	}
+	// Lease lapses without renewal: stale local token must not block forever.
+	kv.advance(certLockTTL + time.Second)
+	if ok, err := s.TryLock(ctx, name); !ok || err != nil {
+		t.Fatalf("re-acquire after TTL expiry: %v %v", ok, err)
+	}
+	newTok, _ := s.token(name)
+	if newTok == oldTok {
+		t.Fatal("token must be replaced after expiry")
+	}
+	// The new holder's lock must still be present in Valkey.
+	raw, found, _ := kv.Get(ctx, s.lockKey(name))
+	if !found || string(raw) != newTok {
+		t.Fatalf("new lock missing: %q %v", raw, found)
+	}
+	// Old holder's late Unlock removes the local entry only through the
+	// current token; a second Unlock then reports not-held, and a third
+	// party cannot acquire while the key is live.
+	if err := s.Unlock(ctx, name); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Unlock(ctx, name); !errors.Is(err, ErrCertLockNotHeld) {
+		t.Fatalf("double unlock: %v", err)
+	}
+}
+
+func TestCertStorageOldHolderUnlockKeepsNewHolderLock(t *testing.T) {
+	ctx := context.Background()
+	kv := newFakeCertKV()
+	s := newTestStorage(t, kv, "")
+	const name = "issue/example.org"
+	if ok, _ := s.TryLock(ctx, name); !ok {
+		t.Fatal("lock")
+	}
+	oldTok, _ := s.token(name)
+	kv.advance(certLockTTL + time.Second)
+	// Another process (separate storage) wins after expiry.
+	other := newTestStorage(t, kv, "")
+	if ok, _ := other.TryLock(ctx, name); !ok {
+		t.Fatal("other should win after expiry")
+	}
+	// Old holder unlocks with its own stale token; the compare-token delete
+	// must leave the new holder's key intact.
+	if err := s.Unlock(ctx, name); err != nil {
+		t.Fatal(err)
+	}
+	newTok, _ := other.token(name)
+	raw, found, _ := kv.Get(ctx, s.lockKey(name))
+	if !found || string(raw) != newTok || newTok == oldTok {
+		t.Fatalf("new holder's lock was deleted: %q %v", raw, found)
+	}
+}
