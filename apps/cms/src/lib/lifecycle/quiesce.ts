@@ -169,12 +169,63 @@ export function quiesceAndDrain(timeoutMs: number = DEFAULT_QUIESCE_TIMEOUT_MS):
   setQuiescing(true);
   const s = state();
   if (s.quiesceDrain) return s.quiesceDrain;
-  const drain = drainWriters(timeoutMs).finally(() => {
-    if (s.quiesceDrain === drain) s.quiesceDrain = undefined;
-  });
+  const drain = drainWriters(timeoutMs)
+    .then(async (drained) => {
+      await runQuiesceDrainHooks(timeoutMs);
+      return drained;
+    })
+    .finally(() => {
+      if (s.quiesceDrain === drain) s.quiesceDrain = undefined;
+    });
   s.quiesceDrain = drain;
   return drain;
 }
+
+// ---------------------------------------------------------------------------------------------
+// Quiesce drain hooks (V2-M6 task 1.7.8): flush buffers (for example telemetry) during shutdown
+// ---------------------------------------------------------------------------------------------
+
+export const TELEMETRY_DRAIN_TIMEOUT_MS = 2000;
+const DRAIN_HOOKS_KEY = Symbol.for('sartham.cms.quiesceDrainHooks');
+
+export type QuiesceDrainHook = (ctx: { timeoutMs: number }) => Promise<void> | void;
+
+/** Shared across duplicated module instances, like the writer state. */
+function drainHooks(): Map<string, QuiesceDrainHook> {
+  const g = globalThis as Record<symbol, unknown>;
+  return (g[DRAIN_HOOKS_KEY] ??= new Map<string, QuiesceDrainHook>()) as Map<string, QuiesceDrainHook>;
+}
+
+/** Registers a hook that runs after writers drain. A hook with the same name is replaced. Returns an unregister function. */
+export function registerQuiesceDrainHook(name: string, hook: QuiesceDrainHook): () => void {
+  const hooks = drainHooks();
+  hooks.set(name, hook);
+  return () => {
+    if (hooks.get(name) === hook) hooks.delete(name);
+  };
+}
+
+export function unregisterQuiesceDrainHook(name: string): boolean {
+  return drainHooks().delete(name);
+}
+
+/** Runs every hook concurrently, bounded by min(timeoutMs, 2000). Never throws and never waits on a hung hook. */
+export function runQuiesceDrainHooks(timeoutMs: number = TELEMETRY_DRAIN_TIMEOUT_MS): Promise<void> {
+  const hooks = [...drainHooks().values()];
+  if (hooks.length === 0) return Promise.resolve();
+  const bound = Math.max(0, Math.min(Number.isFinite(timeoutMs) ? timeoutMs : TELEMETRY_DRAIN_TIMEOUT_MS, TELEMETRY_DRAIN_TIMEOUT_MS));
+  return new Promise<void>((resolve) => {
+    const timer = setTimeout(resolve, bound);
+    const run = async (hook: QuiesceDrainHook): Promise<void> => {
+      await hook({ timeoutMs: bound });
+    };
+    void Promise.allSettled(hooks.map((hook) => run(hook))).then(() => {
+      clearTimeout(timer);
+      resolve();
+    });
+  });
+}
+
 
 /** Test isolation: clears the flag and counter and invalidates slots held by in-flight writers. */
 export function resetLifecycleState(): void {
@@ -478,15 +529,18 @@ export function handleGracefulShutdownSignal(options: Pick<GracefulShutdownOptio
   if (shutdown.inFlight) return shutdown.inFlight;
   setQuiescing(true);
   const exit = options.onExit ?? ((code: number) => process.exit(code));
-  const run = drainWriters(options.timeoutMs ?? resolveGracefulShutdownTimeoutMs()).then(
-    (drained) =>
+  const timeoutMs = options.timeoutMs ?? resolveGracefulShutdownTimeoutMs();
+  const run = drainWriters(timeoutMs).then(
+    async (drained) => {
+      await runQuiesceDrainHooks(timeoutMs);
       // Exit on the next turn so a response queued right after the last commit is written first.
-      new Promise<boolean>((resolve) => {
+      return new Promise<boolean>((resolve) => {
         setImmediate(() => {
           exit(drained ? 0 : 1);
           resolve(drained);
         });
-      }),
+      });
+    },
   );
   shutdown.inFlight = run;
   return run;
