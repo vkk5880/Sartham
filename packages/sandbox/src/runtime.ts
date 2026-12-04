@@ -299,6 +299,22 @@ function describeError(value: unknown): string {
   return String(value);
 }
 
+/** Wall-clock ceiling for the synchronous phase, so a starved or descheduled isolate still ends. */
+export const SANDBOX_WALL_CAP_MS = 1_000;
+
+/**
+ * CPU milliseconds used by the current thread. The watchdog budget is CPU time, so a busy or
+ * descheduled host does not kill a hook that has barely run. Falls back to wall time when the
+ * runtime has no per-thread counter.
+ */
+const threadCpuMs: () => number =
+  typeof (process as { threadCpuUsage?: () => NodeJS.CpuUsage }).threadCpuUsage === 'function'
+    ? () => {
+        const u = (process as unknown as { threadCpuUsage: () => NodeJS.CpuUsage }).threadCpuUsage();
+        return (u.user + u.system) / 1000;
+      }
+    : () => performance.now();
+
 function tick(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 0));
 }
@@ -324,7 +340,9 @@ export function createSandboxRuntime(options: SandboxRuntimeOptions = {}): Sandb
     let vm: QuickJSContext | undefined;
     const started = performance.now();
     let hostWaitMs = 0;
-    let deadline = Date.now() + timeoutMs;
+    let deadline = Date.now() + SANDBOX_WALL_CAP_MS;
+    let cpuStart = threadCpuMs();
+    let hostCpuMs = 0;
     let timedOut = false;
     let ssrfBlocked: string | undefined;
     const pendingHost = new Set<Promise<void>>();
@@ -332,7 +350,7 @@ export function createSandboxRuntime(options: SandboxRuntimeOptions = {}): Sandb
     try {
       runtime.setMemoryLimit(maxHeapBytes);
       runtime.setMaxStackSize(512 * 1024);
-      const baseInterrupt = () => Date.now() > deadline;
+      const baseInterrupt = () => threadCpuMs() - cpuStart - hostCpuMs > timeoutMs || Date.now() > deadline;
       runtime.setInterruptHandler(() => {
         const stop = baseInterrupt();
         if (stop) timedOut = true;
@@ -344,6 +362,7 @@ export function createSandboxRuntime(options: SandboxRuntimeOptions = {}): Sandb
       const defer = (work: Promise<string>): QuickJSHandle => {
         const deferred = ctx.newPromise();
         const t0 = performance.now();
+        const c0 = threadCpuMs();
         const settled: Promise<void> = work
           .then(
             (text) => {
@@ -363,7 +382,8 @@ export function createSandboxRuntime(options: SandboxRuntimeOptions = {}): Sandb
           .finally(() => {
             const waited = performance.now() - t0;
             hostWaitMs += waited;
-            deadline += waited; // host I/O does not consume the CPU budget
+            deadline += waited; // host I/O does not consume the budget
+            hostCpuMs += threadCpuMs() - c0; // nor does other host work on this thread while waiting
             pendingHost.delete(settled);
           });
         pendingHost.add(settled);
@@ -431,7 +451,9 @@ export function createSandboxRuntime(options: SandboxRuntimeOptions = {}): Sandb
       const inputLiteral = JSON.stringify(JSON.stringify(input === undefined ? null : input));
       ctx.unwrapResult(ctx.evalCode(`globalThis.input = JSON.parse(${inputLiteral});`, 'input.js')).dispose();
 
-      deadline = Date.now() + timeoutMs;
+      deadline = Date.now() + SANDBOX_WALL_CAP_MS;
+      cpuStart = threadCpuMs();
+      hostCpuMs = 0;
       const evaluated = ctx.evalCode(code, 'plugin.js');
       if (evaluated.error) {
         const err = ctx.dump(evaluated.error) as unknown;
