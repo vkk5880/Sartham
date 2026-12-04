@@ -59,7 +59,11 @@ The full test suites, `next build` and the release build run on GitHub Actions. 
 
 ## End-to-end recordings
 
-Every `CI` run records the Playwright end-to-end specs on video. The recordings play automatically at <https://vkk5880.github.io/Sartham/>, and the same files are attached to the [`e2e-videos` release](https://github.com/vkk5880/Sartham/releases/tag/e2e-videos), which is replaced on each run.
+Every `CI` run records the Playwright end-to-end specs on video. Each run's videos are kept in their own `e2e-videos-run-<N>` release until you delete them, and the latest ones play below.
+
+<!-- e2e-videos:start -->
+No recordings yet. They appear here after the next `CI` run.
+<!-- e2e-videos:end -->
 
 ## Deployment
 

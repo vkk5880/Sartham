@@ -19,8 +19,6 @@ const PINNED = new Set([
   'actions/setup-go@v7.1.0',
   'actions/upload-artifact@v7.0.2',
   'actions/download-artifact@v8.0.2',
-  'actions/upload-pages-artifact@v5.0.0',
-  'actions/deploy-pages@v5.0.1',
 ]);
 
 type Step = { uses?: string; run?: string; env?: Record<string, string>; with?: Record<string, unknown> };
