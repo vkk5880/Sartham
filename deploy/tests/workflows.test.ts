@@ -94,8 +94,24 @@ test('every uses: is pinned to an exact allowed tag', () => {
   }
 });
 
-test('.github/workflows is not created', () => {
-  assert.equal(existsSync(path.join(repoRoot, '.github', 'workflows')), false);
+test('.github/workflows holds manual-only copies of the staged templates', () => {
+  const liveDir = path.join(repoRoot, '.github', 'workflows');
+  assert.ok(existsSync(liveDir));
+  for (const [file, removed] of [
+    ['ci.yml', '  push:\n  pull_request:\n'],
+    ['build-release.yml', "  push:\n    branches: [main]\n    paths-ignore:\n      - '**/*.md'\n      - 'docs/**'\n"],
+  ] as const) {
+    const live = text(path.join(liveDir, file));
+    const staged = text(path.join(repoRoot, 'deploy', 'github-workflows', file));
+    const onBlock = /^on:\n((?:[ \t]+.*\n|\n)*?)(?=^\S)/m.exec(live)?.[1] ?? '';
+    // Only workflow_dispatch (with optional inputs) may trigger the live copy.
+    assert.match(onBlock, /^  workflow_dispatch:/m, `${file}: workflow_dispatch`);
+    assert.doesNotMatch(onBlock, /^  (push|pull_request|pull_request_target|schedule|workflow_run|release):/m, `${file}: automatic trigger`);
+    // Apart from the header comment and the removed automatic triggers, the copy equals the template.
+    const body = live.replace(/^# .*\n/, '');
+    const expected = file === 'ci.yml' ? staged.replace(`on:\n${removed}`, 'on:\n  workflow_dispatch:\n') : staged.replace(removed, '');
+    assert.equal(body, expected, `${file}: drifted from /deploy/github-workflows/${file}`);
+  }
 });
 
 test('no secret in run blocks and no literal credentials', { skip: yqSkip }, () => {

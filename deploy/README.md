@@ -2,14 +2,14 @@
 
 ## GitHub Actions templates
 
-`deploy/github-workflows/` holds two workflow templates. They are not active until you copy them:
+`deploy/github-workflows/` holds the two workflow templates. Manual-only copies of both are active in `.github/workflows/`: they have no `push` or `pull_request` trigger and run only from the Actions tab (`workflow_dispatch`). To refresh a copy after changing a template:
 
 ```bash
 mkdir -p .github/workflows
 cp deploy/github-workflows/ci.yml deploy/github-workflows/build-release.yml .github/workflows/
 ```
 
-Pushing files under `.github/workflows/` needs a token with the `workflow` scope.
+Then restore the manual-only `on:` block (`deploy/tests/workflows.test.ts` checks it). Pushing files under `.github/workflows/` needs a token with the `workflow` scope.
 
 - `ci.yml` (`CI`): lint, typecheck, tests, theme license check, deploy template tests, and Go tests with `-race` for the gateway and analytics.
 - `build-release.yml` (`Build Release`): verifies, builds the CMS, packages `rev_<N>.tar.gz` and `release.json`, uploads the tarball, then signs and POSTs `release.json` to the gateway.

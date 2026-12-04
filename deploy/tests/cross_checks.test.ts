@@ -184,13 +184,19 @@ test('X-Gateway-HMAC header and exact-bytes signing agree (Go, SDK, workflow, cm
   assert.match(RELEASE_WF, /\/internal\/deploy/)
 })
 
-test('workflows are templates only: no .github/workflows exists and nothing under .github is tracked', () => {
-  assert.equal(existsSync(join(repoRoot, '.github', 'workflows')), false)
-  assert.equal(existsSync(join(repoRoot, '.github')), false)
+test('.github/workflows holds only the two manual-only workflow copies', () => {
+  assert.ok(existsSync(join(repoRoot, '.github', 'workflows')))
   if (have('git')) {
     const r = spawnSync('git', ['ls-files', '--', '.github'], { cwd: repoRoot, encoding: 'utf8' })
     assert.equal(r.status, 0, r.stderr)
-    assert.equal(r.stdout.trim(), '')
+    const tracked = r.stdout.trim().split('\n').filter(Boolean).sort()
+    // Before the files are committed the list is empty; after, it is exactly the two copies.
+    if (tracked.length > 0) assert.deepEqual(tracked, ['.github/workflows/build-release.yml', '.github/workflows/ci.yml'])
+  }
+  for (const f of ['ci.yml', 'build-release.yml']) {
+    const live = read(`.github/workflows/${f}`)
+    assert.match(live, /^on:\n {2}workflow_dispatch:/m, `${f} must be manual-only`)
+    assert.doesNotMatch(live, /^ {2}(push|pull_request|pull_request_target|schedule|workflow_run):/m, `${f} has an automatic trigger`)
   }
   assert.match(read('deploy/README.md'), /cp deploy\/github-workflows\/ci\.yml deploy\/github-workflows\/build-release\.yml \.github\/workflows\//)
   assert.match(CI_WF, /deploy\/tests\/\*\.test\.ts/)
