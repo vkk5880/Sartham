@@ -228,7 +228,8 @@ describe('systemd unit', () => {
     writeFileSync(copy, patched);
     chmodSync(copy, 0o644); // systemd warns on world-writable units; do not depend on the host umask
     const r = spawnSync(analyze as string, ['verify', copy], { encoding: 'utf8', timeout: 20_000 });
-    const out = `${r.stdout}${r.stderr}`;
+    // systemd-analyze also lints the runner's own installed units; only findings about our unit count.
+    const out = `${r.stdout}${r.stderr}`.split('\n').filter((l) => !/^\/(usr\/)?lib\/systemd\/|^\/etc\/systemd\//.test(l)).join('\n');
     assert.equal(r.status, 0, out);
     assert.equal(out.trim(), '', `unexpected systemd-analyze output:\n${out}`);
   });
@@ -237,7 +238,7 @@ describe('systemd unit', () => {
     // Documented acceptable note: the gateway binary is installed on the target host, not here.
     if (existsSync('/usr/local/bin/gateway')) return;
     const r = spawnSync(analyze as string, ['verify', unitPath], { encoding: 'utf8', timeout: 20_000 });
-    const lines = `${r.stdout}${r.stderr}`.split('\n').filter((l) => l.trim());
+    const lines = `${r.stdout}${r.stderr}`.split('\n').filter((l) => l.trim() && !/^\/(usr\/)?lib\/systemd\/|^\/etc\/systemd\//.test(l));
     assert.deepEqual(
       lines.filter((l) => !/\/usr\/local\/bin\/gateway is not executable/.test(l)),
       [],

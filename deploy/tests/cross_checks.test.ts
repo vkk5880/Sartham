@@ -326,10 +326,10 @@ test('compose files parse and carry the Mode A / Mode B contracts', { skip: skip
   // Mode B never starts a Postgres/Valkey service, Mode A never mounts the SQLite litestream config.
   assert.deepEqual(Object.keys(vps.services).sort(), ['analytics', 'gateway'])
   assert.ok(!JSON.stringify(cloud).includes('litestream'))
-  // Analytics service exists in both, behind the same profile and the same command.
+  // Analytics service exists in both, behind the same profile, running the V2-M6 `--serve` daemon.
   for (const c of [vps, cloud]) {
     assert.deepEqual(c.services.analytics.profiles, ['analytics'])
-    assert.deepEqual(c.services.analytics.command, ['analytics'])
+    assert.deepEqual(c.services.analytics.command, ['analytics', '--serve'])
   }
 })
 
@@ -347,10 +347,12 @@ test('compose healthchecks use tools that exist in the image they run in', { ski
       assert.match(c.services[s].healthcheck.test.join(' '), /wget -q -O \/dev\/null/)
     }
   }
-  // The services that use the bookworm analytics image (only on --target analytics-runtime builds)
-  // must not run a wget check: the Dockerfile disables HEALTHCHECK there and compose defines none.
+  // The bookworm analytics image has no wget (the Dockerfile sets HEALTHCHECK NONE there), so compose
+  // checks the daemon with the analytics binary's own `--healthcheck` probe.
   for (const path of ['deploy/docker-compose.vps.yml', 'deploy/docker-compose.cloud.yml']) {
-    assert.equal(yqJson(path).services.analytics.healthcheck, undefined)
+    const test = yqJson(path).services.analytics.healthcheck.test as string[]
+    assert.deepEqual(test.slice(0, 3), ['CMD', '/usr/local/bin/analytics', '--healthcheck'])
+    assert.ok(!test.join(' ').includes('wget'))
   }
   assert.match(DOCKERFILE, /HEALTHCHECK NONE/)
   // valkey and postgres checks use tools shipped in their own images.
@@ -405,12 +407,11 @@ test('the PM2 config runs apps/cms/server.js', () => {
   assert.match(PM2, /apps\/cms\/server\.js/)
 })
 
-test('KNOWN upstream finding (deferred): Go ExecRunner default is `node server.js`, so CMS_WORKER_CMD must always be set', () => {
-  // apps/gateway/internal/supervisor/pool_manager.go falls back to "node server.js" when CMS_WORKER_CMD is
-  // empty. That is V1-M5 code outside V2-M5 scope and is deferred; the default is never relied on because
-  // every V2-M5 launcher sets CMS_WORKER_CMD explicitly. This test passes whatever the Go default is.
+test('Go ExecRunner default worker command matches the launchers (node apps/cms/server.js)', () => {
+  // apps/gateway/internal/supervisor/pool_manager.go falls back to this command when CMS_WORKER_CMD is empty.
+  // Every launcher still sets CMS_WORKER_CMD explicitly.
   const goDefault = GO_POOL.match(/fields = \[\]string\{"node", "([^"]+)"\}/)?.[1]
-  assert.ok(goDefault, 'Go default worker command not found in pool_manager.go')
+  assert.equal(goDefault, 'apps/cms/server.js')
   assert.match(VPS, /^\s*CMS_WORKER_CMD:\s*\S+/m)
   assert.match(SYSTEMD, /^Environment="CMS_WORKER_CMD=\S+/m)
   assert.match(ENTRYPOINT, /CMS_WORKER_CMD="\$\{CMS_WORKER_CMD:-\S+/)
@@ -465,7 +466,9 @@ test(
   () => {
     const unit = join(repoRoot, 'deploy', 'systemd', 'cms.service')
     const first = spawnSync('systemd-analyze', ['verify', unit], { encoding: 'utf8' })
-    const lines = `${first.stdout}${first.stderr}`.split('\n').filter((l) => l.trim() !== '')
+    // systemd-analyze also lints the runner's own installed units; only findings about our unit count.
+    const fromHost = (l: string) => /^\/(usr\/)?lib\/systemd\/|^\/etc\/systemd\//.test(l)
+    const lines = `${first.stdout}${first.stderr}`.split('\n').filter((l) => l.trim() !== '' && !fromHost(l))
     const unexpected = lines.filter((l) => !/Command \/usr\/local\/bin\/gateway is not executable/.test(l))
     assert.deepEqual(unexpected, [], `unexpected systemd-analyze findings:\n${unexpected.join('\n')}`)
     assert.ok(lines.length <= 1)
@@ -477,7 +480,7 @@ test(
       writeFileSync(copy, SYSTEMD.replace('ExecStart=/usr/local/bin/gateway', 'ExecStart=/bin/true'))
       chmodSync(copy, 0o644) // systemd warns on world-writable units; do not depend on the host umask
       const second = spawnSync('systemd-analyze', ['verify', copy], { encoding: 'utf8' })
-      assert.equal(`${second.stdout}${second.stderr}`.trim(), '')
+      assert.equal(`${second.stdout}${second.stderr}`.split('\n').filter((l) => !fromHost(l)).join('\n').trim(), '')
       assert.equal(second.status, 0)
     } finally {
       rmSync(dir, { recursive: true, force: true })
