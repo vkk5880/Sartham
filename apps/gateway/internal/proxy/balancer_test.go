@@ -278,3 +278,28 @@ func TestBalancerStartAndClose(t *testing.T) {
 	}
 	t.Fatal("prober never marked the node healthy")
 }
+
+func TestProbeAcceptsCMSHealthContract(t *testing.T) {
+	for body, want := range map[string]bool{
+		`{"status":"healthy","draining":false}`: true,
+		`{"status":"ok"}`:                       true,
+		`{}`:                                    true,
+		`{"status":"unhealthy","draining":false}`: false,
+	} {
+		srv := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
+			rw.Header().Set("Content-Type", "application/json")
+			_, _ = rw.Write([]byte(body))
+		}))
+		u, _ := url.Parse(srv.URL)
+		p, _ := NewUpstreamPool(UpstreamPoolConfig{DBDriver: "postgres"}, []*url.URL{u})
+		p.ProbeOnce(context.Background())
+		_, rel, err := p.SelectForRequest(req("GET", "/"))
+		if got := err == nil; got != want {
+			t.Errorf("%s: selectable=%v, want %v", body, got, want)
+		}
+		if rel != nil {
+			rel()
+		}
+		srv.Close()
+	}
+}

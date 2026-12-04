@@ -283,7 +283,8 @@ func (p *UpstreamPool) probe(ctx context.Context, n *UpstreamNode) {
 	defer resp.Body.Close()
 	var hb healthBody
 	_ = json.NewDecoder(io.LimitReader(resp.Body, 4096)).Decode(&hb)
-	ok := resp.StatusCode == http.StatusOK && (hb.Status == "" || strings.EqualFold(hb.Status, "ok"))
+	// The CMS worker contract (V1-M1 /api/health) answers "healthy"; "ok" and an empty status are also accepted.
+	ok := resp.StatusCode == http.StatusOK && (hb.Status == "" || strings.EqualFold(hb.Status, "ok") || strings.EqualFold(hb.Status, "healthy"))
 	n.draining.Store(hb.Draining)
 	n.healthy.Store(ok)
 }
